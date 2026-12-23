@@ -24,6 +24,7 @@ const trace = (...packets) => msg(packets.map((p) => [1, p]))
 
 /** A sequence's first packet: its state is new, its clock 64 counts microseconds from 1000. */
 const start = (seq, track) => [
+  [60, [[1, track], [4, [[5, `thread ${track}`]]]]],
   [10, seq],
   [13, 1],
   [6, [[1, [[1, 64], [2, 1000], [3, 1], [4, 1000]]]]],
@@ -36,7 +37,7 @@ const end = (seq, us, ...more) => [[10, seq], [13, 2], [8, us], ...more, [11, [[
 describe('traceSlices reads the traces Electron 45 writes', () => {
   it('a slice has its name, categories, length and where its task was posted from', () => {
     expect(traceSlices(trace(start(5, 9), begin(5, 10, names), end(5, 1_300_000)))).toEqual([
-      { name: 'RunTask', cats: ['toplevel'], from: 'Post (a.cc)', ms: 1300 }
+      { thread: 'thread 9', name: 'RunTask', cats: ['toplevel'], from: 'Post (a.cc)', ms: 1300 }
     ])
   })
 
@@ -45,6 +46,14 @@ describe('traceSlices reads the traces Electron 45 writes', () => {
       trace(start(5, 9), start(6, 9), start(7, 8), end(6, 500), begin(5, 100, names), begin(7, 50, names), end(7, 1050))
     )
     expect(slices.map((s) => s.ms)).toEqual([0.4, 1.05])
+  })
+
+  it('a task still running when the recording stopped runs to the end of the trace, and says so', () => {
+    const slices = traceSlices(trace(start(5, 9), begin(5, 10, names), start(7, 8), begin(7, 1_000_000, names), end(7, 10)))
+    expect(slices).toMatchObject([
+      { thread: 'thread 8', ms: 0.01 },
+      { thread: 'thread 9', ms: 1000, open: true }
+    ])
   })
 
   it('what the ring buffer cut is left out, never guessed at', () => {

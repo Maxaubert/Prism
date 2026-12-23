@@ -27834,7 +27834,7 @@ async function diagLogScenario(fixtures) {
       }
     })()
     // The spin's own length, not merely a long one: a clock read wrong says hours.
-    const longTask = Array.isArray(traced) ? traced.find((s) => s.cats.includes('toplevel') && s.ms >= 1250 && s.ms < lag.ms + 1000) : null
+    const longTask = Array.isArray(traced) ? traced.find((s) => s.thread === 'CrBrowserMain' && s.cats.includes('toplevel') && s.ms >= 1250 && s.ms < lag.ms + 1000) : null
     ok(!!longTask, `and the trace holds the long task (${Array.isArray(traced) ? `${traced.length} slices, ${longTask ? `${Math.round(longTask.ms)} ms ${longTask.name}` : 'none as long as the lag'}` : traced})`)
     ok(/\(.+\)$/.test(longTask?.from ?? ''), `which says where it was posted from (${longTask?.from})`)
 

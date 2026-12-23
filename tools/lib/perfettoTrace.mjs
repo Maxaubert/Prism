@@ -1,12 +1,12 @@
 // READS A CHROMIUM TRACE (Perfetto protobuf). Electron 45's contentTracing
 // writes only this format (it was JSON before), so the e2e needs a reader to
 // check that a lag's trace holds the task that blocked main. Only what that
-// takes: the slices, each with its name, categories, length and where its
-// task was posted from. To look at a trace by eye, open it in
+// takes: the slices, each with its thread, name, categories, length and where
+// its task was posted from. To look at a trace by eye, open it in
 // https://ui.perfetto.dev.
 //
 // Field numbers: perfetto's protos/perfetto/trace/trace_packet.proto,
-// track_event/track_event.proto, interned_data/interned_data.proto,
+// track_event/track_event.proto and track_descriptor.proto, interned_data/interned_data.proto,
 // clock_snapshot.proto and trace_packet_defaults.proto.
 
 /** A message's fields as { number: [values] }: a varint or fixed64 is a
@@ -45,12 +45,16 @@ const text = (bytes) => bytes?.toString('utf8')
 const CLEARED = 1
 const NEEDS_STATE = 2
 
-/** Every finished slice: `{ name, cats, ms, from }`, in the order they end. */
+/** Every slice: `{ thread, name, cats, ms, from }`, in the order they end. One
+ *  still running when the recording stopped runs to the trace's end and says
+ *  `open: true`, as Perfetto's own page draws it: a lag is dumped the moment it
+ *  is seen, which can be inside the very task that made it. */
 export function traceSlices(buf) {
   const events = []
+  const threads = new Map() // track -> its thread's name
   // Names, clocks and defaults are per packet sequence (one per thread's writer).
   const seqs = new Map()
-  const fresh = () => ({ cats: new Map(), names: new Map(), places: new Map(), clocks: new Map(), clock: 0, track: 0n })
+  const fresh = () => ({ cats: new Map(), names: new Map(), places: new Map(), clocks: new Map(), clock: 0, track: 0n, last: 0n })
   for (const raw of fields(buf)[1] ?? []) {
     const p = fields(raw)
     const id = Number(one(p, 10) ?? 0n)
@@ -58,7 +62,17 @@ export function traceSlices(buf) {
     // The ring buffer drops old packets, and with them the names and the clock
     // later ones count on: nothing of that sequence is read until it says
     // them again. A guess there could look like a very long task.
-    if (one(p, 42)) seqs.delete(id)
+    if (one(p, 42) && seqs.has(id)) {
+      // Nor is what was running then known to have ended.
+      const { last, track } = seqs.get(id)
+      events.push({ ns: last, type: 'cut', track: `${track}` })
+      seqs.delete(id)
+    }
+    if (p[60]) {
+      const d = fields(one(p, 60))
+      const name = d[4] && text(one(fields(one(d, 4)), 5))
+      if (name) threads.set(`${one(d, 1)}`, name)
+    }
     if (flags & CLEARED || one(p, 41)) seqs.set(id, fresh())
     if (flags & NEEDS_STATE && !seqs.has(id)) continue
     const seq = seqs.get(id) ?? fresh()
@@ -98,6 +112,7 @@ export function traceSlices(buf) {
       clock.sum = (clock.sum ?? clock.at * clock.unit) + ns
       ns = clock.sum
     }
+    seq.last = ns
     const e = fields(one(p, 11))
     const task = e[5] ? fields(one(e, 5)) : null
     events.push({
@@ -113,14 +128,14 @@ export function traceSlices(buf) {
   events.sort((a, b) => (a.ns < b.ns ? -1 : a.ns > b.ns ? 1 : 0))
   const slices = []
   const open = new Map()
+  const close = ({ ns, ...s }, at, more) => slices.push({ ...s, ms: Number(at - ns) / 1e6, ...more })
   for (const { ns, type, track, name, cats, from } of events) {
     if (!open.has(track)) open.set(track, [])
     const stack = open.get(track)
-    if (type === 1) stack.push({ ns, name, cats, from })
-    else if (type === 2 && stack.length) {
-      const began = stack.pop()
-      slices.push({ name: began.name, cats: began.cats, from: began.from, ms: Number(ns - began.ns) / 1e6 })
-    }
+    if (type === 1) stack.push({ ns, thread: threads.get(track) ?? '', name, cats, from })
+    else if (type === 2 && stack.length) close(stack.pop(), ns)
+    else if (type === 'cut') stack.length = 0
   }
+  for (const stack of open.values()) for (const s of stack.reverse()) close(s, events.at(-1).ns, { open: true })
   return slices
 }
