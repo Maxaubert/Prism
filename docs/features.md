@@ -195,7 +195,9 @@ changing a feature: each entry records what the owner decided, why, and what hol
   real Windows clipboard on a window station of its own, never the owner's. (2) Screen capture is asked for as
   `display-capture`, refused like `media`. (3) A `window.open` child of the page needs `sandbox: false` to share
   its process, or the preview window cannot open (`previewWindow.test.ts`). (4) `contentTracing` writes Perfetto
-  only: a lag's trace is `lag-<time>.pftrace`, and the e2e `diagLog` reads it (`tools/lib/perfettoTrace.mjs`).
+  only: a lag's trace is `lag-<time>.pftrace`, and the e2e `diagLog` reads it (`tools/lib/perfettoTrace.mjs`). Found with it: the
+  recording had never been a ring buffer (`record_mode` is the key, not the documented `recording_mode`), so it
+  stopped when its 2 MB were first full and no later freeze was in it; it is one now.
 - **7-Zip 26.06** (audit #24): the bundled `7z.exe` moved from 25.00 to 26.06, which has the fix for
   CVE-2025-55188 (an archive link written outside the extraction folder). The MSI is pinned by its SHA-256 in
   `tools/fetch-7zip.mjs`. Held by `src/main/sevenZipPin.test.ts`.

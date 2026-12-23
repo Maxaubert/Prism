@@ -27747,6 +27747,15 @@ async function diagLogScenario(fixtures) {
     await win.locator('[role="tablist"] [data-pinned] [role="tab"]').click()
     ok(!!(await diagHas((l) => l.k === 'crumb' && l.a === 'tab-switch' && l.src === 'page')), 'putting the Explorer tab in front is a tab-switch crumb, from the page')
 
+    // THE TRACE BUFFER FILLED, more than once over, so the lag's trace below
+    // shows it holds the newest events and not the first ones after launch.
+    await win.evaluate(async () => {
+      for (let i = 0; i < 20_000; i++) {
+        await window.prism.appVersion()
+        if (i % 10 === 0) await new Promise((r) => setTimeout(r, 1))
+      }
+    })
+
     // A STALL: 2.5 s of the page's thread, started by a named timer.
     await win.evaluate(() => {
       setTimeout(function diagE2eBusy() {

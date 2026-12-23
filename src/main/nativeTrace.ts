@@ -150,7 +150,11 @@ export function startNativeTrace(deps: NativeTraceDeps): NativeTrace {
     if (stopped) return
     tracing
       .startRecording({
-        recording_mode: 'record-continuously',
+        // `record_mode` is the key Chromium reads. Electron's docs say
+        // `recording_mode`, which is ignored: the trace then stopped at the
+        // first full buffer, seconds after launch, and no later lag was in
+        // it (measured on 43 and 45, 2026-12-23; e2e diagLog fills it first).
+        record_mode: 'record-continuously',
         trace_buffer_size_in_kb: TRACE_BUFFER_KB,
         included_categories: TRACE_CATEGORIES
       })

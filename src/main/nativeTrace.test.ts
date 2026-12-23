@@ -101,7 +101,7 @@ describe('nativeTrace', () => {
     trace.stop()
     expect(TRACE_BUFFER_KB).toBeLessThanOrEqual(2 * 1024)
     expect(tracing.options[0]).toMatchObject({
-      recording_mode: 'record-continuously',
+      record_mode: 'record-continuously',
       trace_buffer_size_in_kb: TRACE_BUFFER_KB
     })
     expect(TRACE_CATEGORIES).toContain('toplevel')
