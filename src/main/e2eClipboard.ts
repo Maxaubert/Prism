@@ -9,26 +9,28 @@
  *     terminal core and the harness (`app.evaluate(({ clipboard }) => ...)`)
  *     all read and write the same fake;
  *   - the file drop list (`fileClipboard.ts`), which is otherwise PowerShell;
- *   - the page's `navigator.clipboard` and the preload's image copy, which
- *     reach this over `CALL.e2eClipboard` (see `renderer/src/lib/e2eClipboard.ts`).
- * Like the real one, a write REPLACES what was there.
+ *   - the page's `navigator.clipboard`, which reaches this over
+ *     `CALL.e2eClipboard` (see `renderer/src/lib/e2eClipboard.ts`).
+ * Like the real one, a write REPLACES what was there. It has the methods
+ * Electron 44 left (all promises but `clear`) and no others; `realClipboard`
+ * in the e2e holds Prism's use of them against the real thing.
  */
+import { pathToFileURL } from 'url'
+import { rawFormat } from './ownClipboard'
+
 export interface FakeClip {
   text: string
-  html: string
-  image: { png: Buffer; empty: boolean } | null
   files: { paths: string[]; cut: boolean } | null
-  buffers: Map<string, Buffer>
+  /** Everything else, by the type a reader asks for (a picture, Prism's token). */
+  data: Map<string, Blob>
 }
 
-const clip: FakeClip = { text: '', html: '', image: null, files: null, buffers: new Map() }
+const clip: FakeClip = { text: '', files: null, data: new Map() }
 
 function reset(): void {
   clip.text = ''
-  clip.html = ''
-  clip.image = null
   clip.files = null
-  clip.buffers.clear()
+  clip.data.clear()
 }
 
 /** What the fake holds, for the file half (`fileClipboard.ts`). */
@@ -42,7 +44,7 @@ export function fakeCopyFiles(paths: string[], cut: boolean, text?: string, toke
   reset()
   clip.files = { paths: [...paths], cut }
   if (text) clip.text = text
-  if (token) clip.buffers.set(token.format, Buffer.from(token.id, 'utf8'))
+  if (token) clip.data.set(rawFormat(token.format), new Blob([token.id]))
 }
 
 export function fakeText(): string {
@@ -54,66 +56,53 @@ export function fakeWriteText(text: string): void {
   clip.text = text
 }
 
-export function fakeWriteImage(png: Buffer): void {
-  reset()
-  clip.image = { png, empty: png.length === 0 }
-}
-
-/** The formats a reader sees, in the names Electron reports. */
+/** The types a reader sees, in the names Electron reports. */
 export function fakeFormats(): string[] {
   const out: string[] = []
   if (clip.text) out.push('text/plain')
-  if (clip.html) out.push('text/html')
-  if (clip.image && !clip.image.empty) out.push('image/png')
   if (clip.files) out.push('text/uri-list')
-  out.push(...clip.buffers.keys())
+  out.push(...clip.data.keys())
   return out
 }
 
-interface NativeImageLike {
-  toPNG(): Buffer
-  isEmpty(): boolean
+interface ClipItem {
+  readonly types: string[]
+  getType(type: string): Promise<unknown>
 }
 
-/**
- * Patch Electron's clipboard object in place. `image` builds a NativeImage
- * from PNG bytes (`nativeImage.createFromBuffer`), passed in so this file
- * needs no Electron to be tested.
- */
-export function installFakeClipboard(
-  target: Record<string, unknown>,
-  image: (png: Buffer) => NativeImageLike
-): void {
+/** What `clipboard.read()` answers: one item, read when asked, like the real one. */
+const readItem = (): ClipItem => {
+  const types = fakeFormats()
+  return {
+    types,
+    getType: async (type) => {
+      if (!types.includes(type)) throw new Error(`The type '${type}' was not found in the ClipboardItem`)
+      if (type === 'text/plain') return new Blob([clip.text], { type })
+      if (type === 'text/uri-list')
+        return new Blob([(clip.files?.paths ?? []).map((p) => pathToFileURL(p).href).join('\r\n')], { type })
+      return clip.data.get(type) ?? new Blob([])
+    }
+  }
+}
+
+/** Patch Electron's clipboard object in place. */
+export function installFakeClipboard(target: Record<string, unknown>): void {
   const fns: Record<string, (...a: never[]) => unknown> = {
-    readText: () => clip.text,
-    writeText: (t: string) => fakeWriteText(String(t ?? '')),
-    readHTML: () => clip.html,
-    writeHTML: (h: string) => {
+    readText: async () => clip.text,
+    writeText: async (t: string) => fakeWriteText(String(t ?? '')),
+    read: async () => [readItem()],
+    write: async (items: ClipItem[]) => {
+      const all = await Promise.all(
+        items.flatMap((item) => item.types.map(async (type) => [type, (await item.getType(type)) as Blob] as const))
+      )
       reset()
-      clip.html = String(h ?? '')
+      for (const [type, blob] of all) {
+        if (type === 'text/plain') clip.text = await blob.text()
+        else clip.data.set(type, blob)
+      }
     },
-    readImage: () => image(clip.image?.png ?? Buffer.alloc(0)),
-    writeImage: (img: NativeImageLike) => fakeWriteImage(img.isEmpty() ? Buffer.alloc(0) : img.toPNG()),
-    write: (data: { text?: string; html?: string; image?: NativeImageLike }) => {
-      reset()
-      if (data.text) clip.text = data.text
-      if (data.html) clip.html = data.html
-      if (data.image && !data.image.isEmpty()) clip.image = { png: data.image.toPNG(), empty: false }
-    },
-    clear: () => reset(),
-    availableFormats: () => fakeFormats(),
-    has: (format: string) => fakeFormats().includes(format),
-    readBuffer: (format: string) => clip.buffers.get(format) ?? Buffer.alloc(0),
-    writeBuffer: (format: string, buf: Buffer) => {
-      reset()
-      clip.buffers.set(format, Buffer.from(buf))
-    },
-    readBookmark: () => ({ title: '', url: '' }),
-    writeBookmark: () => {},
-    readFindText: () => '',
-    writeFindText: () => {},
-    readRTF: () => '',
-    writeRTF: () => {}
+    has: async (type: string) => fakeFormats().includes(type),
+    clear: () => reset()
   }
   for (const [name, fn] of Object.entries(fns)) {
     try {
@@ -129,11 +118,10 @@ export function resetFakeClipboard(): void {
   reset()
 }
 
-/** Under --e2e only: the page's and the preload's clipboard calls, answered
+/** Under --e2e only: the page's clipboard calls, answered
  *  from the fake (`ipcMain.handle(CALL.e2eClipboard, answerE2eClipboard)`). */
 export function answerE2eClipboard(_e: unknown, verb: unknown, value: unknown): string | undefined {
   if (verb === 'readText') return fakeText()
   if (verb === 'writeText') return void fakeWriteText(String(value ?? ''))
-  if (verb === 'writeImage') return void fakeWriteImage(Buffer.from(value as ArrayBuffer))
   return undefined
 }

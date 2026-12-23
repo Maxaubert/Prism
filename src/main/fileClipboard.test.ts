@@ -24,18 +24,19 @@ describe('a clipboard write says where it got to and why it failed (#484)', () =
 })
 
 describe('hasWindowsFiles', () => {
-  it('answers from the format list and spawns nothing (2026-10-16: a PowerShell per right-click)', () => {
-    expect(hasWindowsFiles(() => ['text/plain', 'text/uri-list'])).toBe(true)
-    expect(hasWindowsFiles(() => ['text/plain', 'image/png'])).toBe(false)
-    expect(hasWindowsFiles(() => [])).toBe(false)
+  it('asks the clipboard for its files and spawns nothing (2026-10-16: a PowerShell per right-click)', async () => {
+    const asked: string[] = []
+    const has = (answer: boolean) => async (type: string): Promise<boolean> => {
+      asked.push(type)
+      return answer
+    }
+    expect(await hasWindowsFiles(has(true))).toBe(true)
+    expect(await hasWindowsFiles(has(false))).toBe(false)
+    expect(asked).toEqual(['text/uri-list', 'text/uri-list'])
     expect(execFile).not.toHaveBeenCalled()
   })
 
-  it('a clipboard that will not answer has no files', () => {
-    expect(
-      hasWindowsFiles(() => {
-        throw new Error('clipboard busy')
-      })
-    ).toBe(false)
+  it('a clipboard that will not answer has no files', async () => {
+    expect(await hasWindowsFiles(() => Promise.reject(new Error('clipboard busy')))).toBe(false)
   })
 })

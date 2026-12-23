@@ -10,7 +10,7 @@ import type {
   BrowseShortcut,
   SavedBrowse
 } from '@shared/browse'
-import { clipboard, contextBridge, ipcRenderer, nativeImage, webUtils } from 'electron'
+import { contextBridge, ipcRenderer, nativeImage, webUtils } from 'electron'
 
 /** Started by the e2e harness (#356: its clipboard is main's fake). Main
  *  passes --prism-e2e through additionalArguments: the renderer has its own argv. */
@@ -465,23 +465,13 @@ const api = {
    *
    * For a HEIC, a camera RAW or any of the ffmpeg-decoded formats, copying
    * the file hands the other application bytes it cannot open. This hands it
-   * pixels, which is what "copy this photo" means everywhere else. Done here
-   * rather than over IPC because the PNG is already in the renderer and
-   * shipping a few MB through main to put it back on the clipboard buys
-   * nothing.
+   * pixels, which is what "copy this photo" means everywhere else. Main
+   * writes it (Electron 44 took the clipboard out of the page's process), but
+   * the bytes are checked here: the write drops a picture it cannot decode
+   * without a word.
    */
-  copyImageToClipboard: (png: ArrayBuffer): boolean => {
-    const img = nativeImage.createFromBuffer(Buffer.from(png))
-    if (img.isEmpty()) return false
-    // Under --e2e the clipboard is main's in-memory one (#356).
-    if (E2E_RUN) {
-      void ipcRenderer.invoke(CALL.e2eClipboard, 'writeImage', png)
-      return true
-    }
-    clipboard.clear()
-    clipboard.writeImage(img)
-    return true
-  },
+  copyImageToClipboard: async (png: ArrayBuffer): Promise<boolean> =>
+    !nativeImage.createFromBuffer(Buffer.from(png)).isEmpty() && ipcRenderer.invoke(CALL.imageCopyClip, png),
   /**
    * Save the picture as an ordinary PNG or JPEG. Main asks where, and that
    * dialog is the consent that lets it land outside every root. The dialog

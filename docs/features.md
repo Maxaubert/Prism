@@ -188,6 +188,16 @@ changing a feature: each entry records what the owner decided, why, and what hol
   `src/shared/installerOwnFolder.test.ts`.
 - **Electron 43.8.12** (audit #25): the shipped Chromium and Node moved from 43.2.0 to the newest 43.x patch;
   `build:sweep` still builds and self-tests against it. Held by `src/main/electronVersion.test.ts`.
+- **Electron 45.8.2** (PR #578, 2026-12-23): what its 44 and 45 majors changed for Prism. (1) `clipboard` is
+  main's only and every read is a promise: Copy image goes over `image:copy-clip` (`copyPicture`), Paste asks
+  `clipboard.has('text/uri-list')`, and a file copy's PowerShell write waits for Prism's look at the clipboard
+  as it was (`ownClipboard.test.ts`, `clipCopy.test.ts`). The e2e `realClipboard` holds those calls against the
+  real Windows clipboard on a window station of its own, never the owner's. (2) Screen capture is asked for as
+  `display-capture`, refused like `media`. (3) A `window.open` child of the page needs `sandbox: false` to share
+  its process, or the preview window cannot open (`previewWindow.test.ts`). (4) `contentTracing` writes Perfetto
+  only: a lag's trace is `lag-<time>.pftrace`, and the e2e `diagLog` reads it (`tools/lib/perfettoTrace.mjs`). Found with it: the
+  recording had never been a ring buffer (`record_mode` is the key, not the documented `recording_mode`), so it
+  stopped when its 2 MB were first full and no later freeze was in it; it is one now.
 - **7-Zip 26.06** (audit #24): the bundled `7z.exe` moved from 25.00 to 26.06, which has the fix for
   CVE-2025-55188 (an archive link written outside the extraction folder). The MSI is pinned by its SHA-256 in
   `tools/fetch-7zip.mjs`. Held by `src/main/sevenZipPin.test.ts`.
@@ -4383,7 +4393,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   stages"). Four things, one PR: (1) the CPU profiler runs in EVERY session (`lagProfiler.ts`,
   `enabled: () => true`). (2) A `main-lag` of 1 s or more also dumps a Chromium trace
   (`nativeTrace.ts`): `contentTracing` records `toplevel`, IPC, mojo, GPU and loading events
-  into an 8 MB ring buffer all session, and the lag stops it into `logs\lag-<time>.trace.json`
+  into an 8 MB ring buffer all session, and the lag stops it into `logs\lag-<time>.pftrace`
   (open in ui.perfetto.dev), named in the line's `trace`; one dump a minute at most, newest five
   kept (`nativeTrace.test.ts`). (3) Detailed logging is ON until the owner switches it off
   (`verboseByDefault`, a switch flipped in Settings is kept; the e2e keeps the quiet default;

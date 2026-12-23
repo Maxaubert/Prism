@@ -1,7 +1,7 @@
 import { startLagProfiler } from './lagProfiler'
 import { startNativeTrace } from './nativeTrace'
 import { CALL, PUSH } from '@shared/channels'
-import { app, protocol, shell, BrowserWindow, ipcMain, contentTracing, crashReporter, utilityProcess, Menu, powerMonitor, powerSaveBlocker, session, clipboard, nativeImage } from 'electron'
+import { app, protocol, shell, BrowserWindow, ipcMain, contentTracing, crashReporter, utilityProcess, Menu, powerMonitor, powerSaveBlocker, session, clipboard } from 'electron'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import { answerE2eClipboard, installFakeClipboard } from './e2eClipboard'
 import { rm } from 'fs/promises'
@@ -149,7 +149,7 @@ if (process.argv.includes('--e2e')) app.commandLine.appendSwitch('mute-audio')
 // THE E2E NEVER TOUCHES THE REAL CLIPBOARD (#356): every clipboard the app
 // has is one in memory under --e2e (e2eClipboard.ts).
 if (process.argv.includes('--e2e')) {
-  installFakeClipboard(clipboard as unknown as Record<string, unknown>, (png) => nativeImage.createFromBuffer(png))
+  installFakeClipboard(clipboard as unknown as Record<string, unknown>)
   ipcMain.handle(CALL.e2eClipboard, answerE2eClipboard)
 }
 

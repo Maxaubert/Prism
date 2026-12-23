@@ -245,7 +245,7 @@ const implemented: Shim = {
   // The picture's copy and save verbs are the PC's clipboard and dialogs;
   // they answer "did not happen" here without a warning, since PR 3 hides
   // them behind `capabilities` and until then a tap must not crash.
-  copyImageToClipboard: () => false,
+  copyImageToClipboard: () => Promise.resolve(false),
   saveImageCopy: () => Promise.resolve({ canceled: true as const }),
   // A phone has no window material: the theme paints and nothing else moves.
   setWindowMaterial: () => {},

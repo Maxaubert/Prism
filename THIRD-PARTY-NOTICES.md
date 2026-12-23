@@ -10,7 +10,7 @@ Paths are relative to the install folder (`%LOCALAPPDATA%\Programs\Prism` by def
 ## Shipped in the product
 
 ### Electron and Chromium (MIT, and Chromium's own licences)
-Electron 43, which carries Chromium, Node.js and V8. `Prism.exe` is Electron's executable.
+Electron 45, which carries Chromium, Node.js and V8. `Prism.exe` is Electron's executable.
 Electron's licence is `LICENSE.electron.txt`; Chromium's and those of everything it bundles are
 `LICENSES.chromium.html`, both in the install folder. https://www.electronjs.org/
 

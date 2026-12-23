@@ -167,7 +167,7 @@ export function videoMenu(ctx: VideoMenuContext): MenuItem[] {
             // the seam.
             onPick: () =>
               void pngFromVideo(el).then((png) => {
-                if (png) window.prism.copyImageToClipboard(png)
+                if (png) void window.prism.copyImageToClipboard(png)
               })
           }
         ]
