@@ -15,8 +15,8 @@ import { LAG_PROFILE_MIN_MS } from './lagProfiler'
  * Tracing runs from app ready for the whole session into a ring buffer
  * (`record-continuously`, TRACE_BUFFER_KB): nothing is written until a
  * `main-lag` of LAG_PROFILE_MIN_MS or more. Then the buffer is stopped into
- * `lag-<time>.trace.json` in the log folder (open it in https://ui.perfetto.dev
- * or chrome://tracing), the line names it in `trace`, and recording starts
+ * `lag-<time>.pftrace` in the log folder (Perfetto's format, the only one since
+ * Electron 45; open it in https://ui.perfetto.dev), the line names it in `trace`, and recording starts
  * again RESTART_MS later. A `lag-trace` line says when a dump failed.
  *
  * A DUMP NEVER ADDS TO THE STALL IT RECORDS (performance review, 2026-10-28:
@@ -80,9 +80,9 @@ export interface NativeTrace {
   stop(): void
 }
 
-/** `lag-2026-10-27T08-12-17-745Z.trace.json`, beside the lag's cpuprofile. */
+/** `lag-2026-10-27T08-12-17-745Z.pftrace`, beside the lag's cpuprofile. */
 export function lagTraceName(at: Date): string {
-  return `lag-${at.toISOString().replace(/[:.]/g, '-')}.trace.json`
+  return `lag-${at.toISOString().replace(/[:.]/g, '-')}.pftrace`
 }
 
 /** A log folder entry, with its size and time when it was looked at. */
@@ -92,7 +92,8 @@ export interface TraceFile {
   mtimeMs?: number
 }
 
-const isTrace = (name: string): boolean => /^lag-.*\.trace\.json$/.test(name)
+/** `.trace.json` is a dump from before Electron 45, still pruned. */
+const isTrace = (name: string): boolean => /^lag-.*\.(pftrace|trace\.json)$/.test(name)
 
 /** Of a log folder's entries, the traces to remove: those beyond the newest
  *  `keep`, then the oldest while the rest add up to more than `maxBytes`. The

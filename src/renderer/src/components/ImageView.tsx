@@ -470,7 +470,7 @@ export function ImageView({
 
   const copyImage = useCallback(async (): Promise<void> => {
     const png = await pngFromBlob(img?.blob ?? null)
-    const ok = !!png && window.prism.copyImageToClipboard(png)
+    const ok = !!png && (await window.prism.copyImageToClipboard(png))
     if (ok) say('Image copied', { op: 'copy-image', level: 'info' })
     else say('That image is too large to copy', { op: 'copy-image', level: 'warn' })
   }, [img])

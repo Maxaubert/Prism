@@ -22,7 +22,7 @@ import { launch } from '../spawnWorker'
 import { systemExe } from '../systemBin'
 import { performance } from 'perf_hooks'
 import { hasWindowsFiles, readWindowsFiles } from '../fileClipboard'
-import { clipWriter, ownClip } from '../clipCopy'
+import { clipWriter, copyPicture, ownClip } from '../clipCopy'
 import type { PasteSource } from '../ownClipboard'
 import { copyLine, pasteLine, writeOp } from '../opLog'
 import { insideDesktop } from '../desktopAccess'
@@ -377,7 +377,7 @@ export function registerShellIpc(ctx: MainCtx): void {
     const copy = ownClip.begin(paths, cut)
     const kinds = paths.map((x) => (insideDesktop(x) ? ('disk' as const) : ('zip-member' as const)))
     void clipWriter
-      .write({ paths, cut, text: address, token: copy.id })
+      .write({ paths, cut, text: address, token: copy.id, before: copy.before })
       .then((write) => {
         ownClip.settle(copy.id, write.ok, write.reason)
         writeOp(copyLine({ paths, cut, kinds, write, address: address !== undefined }))
@@ -424,11 +424,12 @@ export function registerShellIpc(ctx: MainCtx): void {
    *  process per right-click made the row late (2026-10-16). */
   //  Prism's own copy counts (#484): a copy whose Windows write is still
   //  running has files to paste.
-  ipcMain.handle(CALL.clipboardHasFiles, () => {
-    const own = ownClip.source()
-    return (own.from === 'prism' && own.paths.length > 0) || hasWindowsFiles(() => clipboard.availableFormats())
+  ipcMain.handle(CALL.clipboardHasFiles, async () => {
+    const own = await ownClip.source()
+    return (own.from === 'prism' && own.paths.length > 0) || hasWindowsFiles((type) => clipboard.has(type))
   })
 
+  ipcMain.handle(CALL.imageCopyClip, (_e, png: unknown): Promise<boolean> => copyPicture(png))
 
   /** The paste engine (pasteJob.ts), told where to send its progress. */
   const paste = (sender: Electron.WebContents, destDir: string, src: string[], moving: boolean, jobId?: string): Promise<PasteResult> =>
@@ -451,7 +452,7 @@ export function registerShellIpc(ctx: MainCtx): void {
     }
     // Prism's own copy first (#484): it is what the user just copied here,
     // and reading Windows' clipboard back is a PowerShell of its own.
-    const source = ownClip.source()
+    const source = await ownClip.source()
     let src: string[]
     let moving: boolean
     if (source.from === 'prism') {

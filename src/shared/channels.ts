@@ -158,6 +158,7 @@ export const CALL = {
   tailStop: 'tail:stop',
 
   imagePhotoInfo: 'image:photo-info',
+  imageCopyClip: 'image:copy-clip',
   imageSaveCopy: 'image:save-copy',
   imageSaveCopies: 'image:save-copies',
   imageSaveCopiesCancel: 'image:save-copies-cancel',

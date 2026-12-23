@@ -59,27 +59,29 @@ const GUID = '4dd63f03-0899-4941-94c8-1416ebe141ec'
 describe('nativeTrace', () => {
   it('names files by time, prunes the oldest beyond keep', () => {
     expect(lagTraceName(new Date('2026-10-27T08:12:17.745Z'))).toBe(
-      'lag-2026-10-27T08-12-17-745Z.trace.json'
+      'lag-2026-10-27T08-12-17-745Z.pftrace'
     )
     const names = [
-      'lag-a.trace.json',
-      'lag-b.trace.json',
-      'lag-c.trace.json',
+      'lag-a.pftrace',
+      'lag-b.pftrace',
+      'lag-c.pftrace',
       'lag-a.cpuprofile',
       'diag.jsonl'
     ]
-    expect(tracesToPrune(names, 2)).toEqual(['lag-a.trace.json'])
+    expect(tracesToPrune(names, 2)).toEqual(['lag-a.pftrace'])
+    // One from before Electron 45 goes the same way.
+    expect(tracesToPrune(['lag-0.trace.json', ...names], 3)).toEqual(['lag-0.trace.json'])
   })
 
   it('also prunes the oldest while the kept traces add up to too much, never the newest', () => {
     const mb = 1024 * 1024
     const files = [
-      { name: 'lag-a.trace.json', size: 20 * mb },
-      { name: 'lag-b.trace.json', size: 20 * mb },
-      { name: 'lag-c.trace.json', size: 20 * mb }
+      { name: 'lag-a.pftrace', size: 20 * mb },
+      { name: 'lag-b.pftrace', size: 20 * mb },
+      { name: 'lag-c.pftrace', size: 20 * mb }
     ]
-    expect(tracesToPrune(files, 5, 50 * mb)).toEqual(['lag-a.trace.json'])
-    expect(tracesToPrune([{ name: 'lag-z.trace.json', size: 90 * mb }], 5, 50 * mb)).toEqual([])
+    expect(tracesToPrune(files, 5, 50 * mb)).toEqual(['lag-a.pftrace'])
+    expect(tracesToPrune([{ name: 'lag-z.pftrace', size: 90 * mb }], 5, 50 * mb)).toEqual([])
   })
 
   it('finds the .tmp an unfinished dump left, only from before this session (review, 2026-10-28)', () => {
@@ -87,7 +89,7 @@ describe('nativeTrace', () => {
       { name: `${GUID}.tmp`, mtimeMs: 1000 },
       { name: `${GUID.replace('4', '5')}.tmp`, mtimeMs: 9000 },
       { name: 'notes.tmp', mtimeMs: 1000 },
-      { name: 'lag-a.trace.json', mtimeMs: 1000 }
+      { name: 'lag-a.pftrace', mtimeMs: 1000 }
     ]
     expect(leftoverTraceTmps(files, 5000)).toEqual([`${GUID}.tmp`])
   })
@@ -122,11 +124,11 @@ describe('nativeTrace', () => {
     log.write('main', 'main-lag', { ms: 300 })
     expect(log.lines.at(-1)?.fields?.trace).toBeUndefined()
     log.write('main', 'main-lag', { ms: 3980 })
-    expect(log.lines.at(-1)?.fields?.trace).toBe('lag-2026-10-27T08-12-17-745Z.trace.json')
+    expect(log.lines.at(-1)?.fields?.trace).toBe('lag-2026-10-27T08-12-17-745Z.pftrace')
     // Recording restarts after the prune's readdir, which is real disk work:
     // wait for it, never count ticks (the release run's CI was slower).
     await vi.waitFor(() => expect(tracing.starts).toBe(2))
-    expect(readdirSync(log.dir)).toContain('lag-2026-10-27T08-12-17-745Z.trace.json')
+    expect(readdirSync(log.dir)).toContain('lag-2026-10-27T08-12-17-745Z.pftrace')
     // A lag just after the dump is marked as the dump's own, with no dump.
     t += 10_000
     log.write('main', 'main-lag', { ms: 2000 })

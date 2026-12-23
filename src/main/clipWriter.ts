@@ -45,7 +45,7 @@ export function createClipWriter<R>(
     /** Asked before a retry: false when a second write would do harm (the
      *  clipboard changed outside Prism since the copy began, and the retry
      *  would overwrite what the user copied there). */
-    retryIf?: (req: R) => boolean
+    retryIf?: (req: R) => boolean | Promise<boolean>
   } = {}
 ): { write(req: R): Promise<ClipWrite> } {
   const now = opts.now ?? Date.now
@@ -85,7 +85,10 @@ export function createClipWriter<R>(
           attempts += 1
           last = await attempt(req, stop.signal)
           if (stop.signal.aborted) return superseded(last.via, attempts)
-          if (last.ok || !retryable(last.reason) || attempts > retries || !retryIf(req)) break
+          if (last.ok || !retryable(last.reason) || attempts > retries) break
+          const again = await retryIf(req)
+          if (stop.signal.aborted) return superseded(last.via, attempts)
+          if (!again) break
           first ??= last
         }
         return {

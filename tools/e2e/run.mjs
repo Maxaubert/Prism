@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { BIG, buildBigFixtures, buildFixtures, FFMPEG, OTHER_ROOT } from './fixtures.mjs'
 import { assertCoreLink } from '../lib/coreLink.mjs'
+import { traceSlices } from '../lib/perfettoTrace.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HERE, '..', '..')
@@ -23167,7 +23168,13 @@ async function previewWindowScenario(fixtures) {
     await rightClick('img')
     ok(await until(async () => (await menuState()).inWindow, 2000), 'a right-click opens it again')
     ok(await pickRow('Copy image'), 'Copy image is there to pick')
-    const pixels = () => app.evaluate(({ clipboard }) => { const i = clipboard.readImage(); return i.isEmpty() ? 0 : i.getSize().width })
+    const pixels = () =>
+      app.evaluate(async ({ clipboard, nativeImage }) => {
+        const [item] = await clipboard.read()
+        if (!item.types.includes('image/png')) return 0
+        const png = await (await item.getType('image/png')).arrayBuffer()
+        return nativeImage.createFromBuffer(Buffer.from(png)).getSize().width
+      })
     ok(await until(async () => (await pixels()) > 0, 4000), `Copy image puts the picture on the clipboard (${await pixels()} px wide)`)
     ok(!(await menuState()).inWindow && (await isOpen()), 'the menu closes on the pick, the window stays')
     await rightClick('img')
@@ -27803,22 +27810,24 @@ async function diagLogScenario(fixtures) {
       `and a lag-profile line says it was JavaScript, in that function (${JSON.stringify(said && { jsMs: said.jsMs, nativeMs: said.nativeMs, top: said.top?.[0] })})`
     )
     // AND A CHROMIUM TRACE (2026-10-27, nativeTrace.ts): the same lag names a
-    // .trace.json whose toplevel events hold the 1.3 s task, the view a
-    // freeze outside JavaScript needs.
-    ok(typeof lag?.trace === 'string' && /^lag-.*\.trace\.json$/.test(lag.trace), `the main-lag names its Chromium trace (${lag?.trace})`)
+    // .pftrace whose toplevel events hold the 1.3 s task and where it was
+    // posted from, the view a freeze outside JavaScript needs.
+    ok(typeof lag?.trace === 'string' && /^lag-.*\.pftrace$/.test(lag.trace), `the main-lag names its Chromium trace (${lag?.trace})`)
     // Chromium writes the file from every process, which took more than 15 s
     // on the CI runner: wait for the dump's own `lag-trace` line, then read.
     const dumped = await diagHas((l) => l.k === 'lag-trace' && l.trace === lag?.trace, 90000)
     ok(!!dumped && !dumped.missing, `the trace dump finished (${JSON.stringify(dumped && { dumpMs: dumped.dumpMs, err: dumped.err })})`)
     const traced = (() => {
       try {
-        return JSON.parse(readFileSync(join(DIAG_DIR, lag.trace), 'utf8'))
-      } catch {
-        return null
+        return traceSlices(readFileSync(join(DIAG_DIR, lag.trace)))
+      } catch (e) {
+        return String(e)
       }
     })()
-    const longTask = (traced?.traceEvents ?? []).find((e) => String(e.cat).includes('toplevel') && e.dur >= 1_000_000)
-    ok(!!longTask, `and the trace holds the long task (${traced ? `${traced.traceEvents?.length} events, ${longTask ? `${Math.round(longTask.dur / 1000)} ms ${longTask.name}` : 'none over 1 s'}` : 'not written'})`)
+    // The spin's own length, not merely a long one: a clock read wrong says hours.
+    const longTask = Array.isArray(traced) ? traced.find((s) => s.cats.includes('toplevel') && s.ms >= 1250 && s.ms < lag.ms + 1000) : null
+    ok(!!longTask, `and the trace holds the long task (${Array.isArray(traced) ? `${traced.length} slices, ${longTask ? `${Math.round(longTask.ms)} ms ${longTask.name}` : 'none as long as the lag'}` : traced})`)
+    ok(/\(.+\)$/.test(longTask?.from ?? ''), `which says where it was posted from (${longTask?.from})`)
 
     // ERRORS: thrown in a timer, so it reaches the page's own handler (one
     // thrown inside evaluate is Playwright's), and a rejection nobody holds.
@@ -27879,6 +27888,64 @@ async function diagLogScenario(fixtures) {
     await sleep(600)
     // Whatever happened above, the scenarios after this one start quiet.
     rmSync(join(PROFILE, 'diag.json'), { force: true })
+  }
+}
+
+/**
+ * THE REAL CLIPBOARD, NEVER THE OWNER'S (Electron 44 replaced its clipboard
+ * API, 2026-12-23). Every other scenario has the in-memory fake (#356), so
+ * nothing held Prism's calls against Windows. Here Prism's own modules
+ * (clipCopy, ownClipboard, fileClipboard) run in a bare Electron on a window
+ * station of its own, which has its own clipboard (PrivateStation.cs).
+ */
+async function realClipboardScenario(fixtures) {
+  console.log("the real clipboard: Prism's calls, on a clipboard of their own")
+  const dir = join(fixtures, 'real-clipboard')
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  const files = [join(dir, 'first.txt'), join(dir, 'second.txt')]
+  for (const f of files) writeFileSync(f, 'x')
+  const out = join(dir, 'seen.json')
+  try {
+    const { build } = await import('vite')
+    await build({
+      root: ROOT,
+      configFile: false,
+      logLevel: 'error',
+      resolve: { alias: { '@shared': join(ROOT, 'src', 'shared') } },
+      build: {
+        ssr: join(HERE, 'realClipboard.mjs'),
+        outDir: join(dir, 'app'),
+        rollupOptions: { external: ['electron', 'original-fs'], output: { format: 'cjs', entryFileNames: 'main.cjs' } }
+      }
+    })
+    writeFileSync(join(dir, 'app', 'package.json'), JSON.stringify({ name: 'prism-real-clipboard', main: 'main.cjs' }))
+    const env = { ...process.env, PRISM_CLIP_OUT: out, PRISM_CLIP_PROFILE: join(dir, PROFILE_NAME), PRISM_CLIP_FILES: JSON.stringify(files) }
+    delete env.ELECTRON_RUN_AS_NODE
+    const child = spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `Add-Type -Path '${join(HERE, 'PrivateStation.cs')}'; exit [PrivateStation]::Run('"${electronPath}" "${join(dir, 'app')}"', '${dir}', 90000)`
+      ],
+      { env, windowsHide: true, stdio: ['ignore', 'inherit', 'inherit'] }
+    )
+    const code = await new Promise((done) => child.once('exit', done))
+    const seen = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : { error: `nothing written, exit ${code}` }
+    ok(!seen.error, `it ran (${seen.error ?? 'exit ' + code})`)
+    ok(seen.pictureSaid === true && seen.picture?.width === 64 && seen.picture?.height === 48, `Copy image puts the picture on the clipboard (${JSON.stringify(seen.picture)}, ${seen.pictureTypes})`)
+    ok(seen.textAfterPicture === '', `in place of what was there (${JSON.stringify(seen.textAfterPicture)})`)
+    ok(seen.filesWithPicture === false && seen.filesWithFiles === true, `Paste is live for files only (picture ${seen.filesWithPicture}, files ${seen.filesWithFiles})`)
+    ok(seen.pending?.why === 'write-pending', `a paste before the write has landed uses Prism's record (${seen.pending?.why})`)
+    ok(seen.wrote?.ok && seen.landed?.why === 'clipboard-holds-it', `after it, Prism's token is read back (${JSON.stringify(seen.wrote)}, ${seen.landed?.why})`)
+    ok(seen.windows?.paths?.[0] === files[0] && seen.windows?.cut === true, `and Windows has the files and the cut (${JSON.stringify(seen.windows)})`)
+    ok(seen.unchanged === true && seen.sameFiles === true, `a clipboard nobody touched is unchanged (${seen.unchanged}, ${seen.sameFiles})`)
+    ok(seen.otherFiles?.why === 'changed-outside', `other files copied outside Prism are a change (${seen.otherFiles?.why})`)
+    ok(seen.otherText?.why === 'changed-outside', `and so is text (${seen.otherText?.why})`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
 }
 
@@ -31001,6 +31068,7 @@ await run(backShortListScenario)
 await run(busyQuickScenario)
 await run(busyHoldScenario)
 await run(busyPasteScenario)
+await run(realClipboardScenario)
 await run(busyCancelScenario)
 await run(busyFailScenario)
 await run(busyBackdropScenario)

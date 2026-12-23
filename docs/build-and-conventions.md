@@ -54,11 +54,13 @@ record and each cause: `docs/features.md`, "Unit tests wait on events".
 run pasted as fixture paths. Under `--e2e` every clipboard the app has is one in memory
 (`src/main/e2eClipboard.ts`): Electron's `clipboard` in main is patched in place (so the
 harness's `app.evaluate(({ clipboard }) => ...)` share it), the file drop
-list skips PowerShell, and the page's `navigator.clipboard` and the preload's image copy reach it
-over `e2e:clipboard` (`renderer/src/lib/e2eClipboard.ts`). A scenario reads the app's clipboard
+list skips PowerShell, and the page's `navigator.clipboard` reaches it over `e2e:clipboard`
+(`renderer/src/lib/e2eClipboard.ts`). A scenario reads the app's clipboard
 and never puts the owner's back. Not covered: a NATIVE copy (`document.execCommand('copy')`, the
 code viewer's Copy row), which no scenario presses; one that does must stub it first. The
 `hotkeys` scenario reads the real clipboard (read-only) and fails if fixture paths reached it.
+The one scenario that calls the REAL clipboard is `realClipboard` (2026-12-23): it runs Prism's clipboard
+modules on a window station of their own (`tools/e2e/PrivateStation.cs`), which has its own clipboard.
 
 **THE E2E STAYS HEADLESS** (owner, 2026-10-03, after a windowed suite flashed the screen and
 was deleted): whatever is added to the e2e is added to `tools/e2e/run.mjs` and keeps its nature,

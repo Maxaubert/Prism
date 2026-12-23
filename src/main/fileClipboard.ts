@@ -168,13 +168,13 @@ interface WindowsFileClipboard {
  * whether to draw Paste. It used to go through `readWindowsFiles` - a
  * PowerShell with WinForms per right-click, so the Paste row arrived hundreds
  * of ms late and shifted the menu, and fast clicks stacked processes
- * (2026-10-16). Presence needs no list: Chromium reports CF_HDROP as
- * 'text/uri-list' in `availableFormats()` (and the e2e fake does the same).
+ * (2026-10-16). Presence needs no list: Electron reports CF_HDROP as
+ * 'text/uri-list' (`clipboard.has`, and the e2e fake does the same).
  * PowerShell stays for the paste itself, which needs every path.
  */
-export function hasWindowsFiles(availableFormats: () => string[]): boolean {
+export async function hasWindowsFiles(has: (type: string) => Promise<boolean>): Promise<boolean> {
   try {
-    return availableFormats().includes('text/uri-list')
+    return await has('text/uri-list')
   } catch {
     return false
   }
