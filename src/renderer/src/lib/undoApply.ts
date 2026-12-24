@@ -244,7 +244,8 @@ export async function undoEntry(entry: UndoEntry, ops: UndoOps): Promise<UndoEnt
     case 'archive-in': {
       // Both halves, the originals FIRST: a delete inside a zip is for good,
       // so a member goes only once its original is on disk again (or never
-      // left; main looks before it deletes). One the bin no longer has stays in the archive, and that is said.
+      // left; main looks before it deletes). One the bin no longer has stays
+      // in the archive, and that is said.
       // A folder member has no entry of its own, which deleteMember now
       // handles by taking its subtree; a refusal is worth saying out loud
       // rather than leaving a copy behind silently.

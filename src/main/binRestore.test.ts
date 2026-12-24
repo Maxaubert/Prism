@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { parseInfo, restoreFromBin, restoreInput, restoreScript, sidOf, swapFromBin } from './binRestore'
@@ -161,5 +161,20 @@ describe('swapFromBin', () => {
     expect(await swapFromBin(p, refuse, [w.binDir])).toBe(false)
     expect(readFileSync(p, 'utf8')).toBe('here')
     expect(existsSync(join(w.binDir, '$RAAA.txt'))).toBe(true)
+  })
+
+  it('puts the file back where it was when the other one will not come', async () => {
+    const w = world()
+    const p = join(w.dir, 'a.txt')
+    writeFileSync(p, 'here')
+    w.bin('AAA.txt', p, 1n, 'binned')
+    // The other file leaves the bin while this one is on its way in.
+    const trash = async (): Promise<void> => {
+      rmSync(join(w.binDir, '$RAAA.txt'))
+      rmSync(p)
+      w.bin('BBB.txt', p, 2n, 'here')
+    }
+    expect(await swapFromBin(p, trash, [w.binDir])).toBe(false)
+    expect(readFileSync(p, 'utf8')).toBe('here')
   })
 })
