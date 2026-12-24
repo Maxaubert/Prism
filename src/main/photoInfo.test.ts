@@ -32,6 +32,19 @@ describe('photoInfo', () => {
     expect(info.exposure).toBe('1/250s  f/1.8  ISO 64  24mm')
   })
 
+  it.each([
+    [[1, 250], '1/250s'],
+    [[1, 4], '1/4s'],
+    [[3, 10], '0.3s'],
+    [[4, 10], '0.4s'],
+    [[6, 10], '0.6s'],
+    [[8, 10], '0.8s'],
+    [[25, 10], '2.5s']
+  ] as Array<[[number, number], string]>)('a shutter time of %j reads %s', async ([a, b], text) => {
+    const p = await file(`shutter-${a}-${b}.jpg`, jpegWith({ tags: { make: 'X', exposure: [a, b] } }))
+    expect((await photoInfo(p)).exposure).toBe(text)
+  })
+
   it('the ICC profile name wins over the EXIF colour space (#78, D8)', async () => {
     const p = await file(
       'p3.jpg',

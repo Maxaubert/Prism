@@ -70,6 +70,8 @@ export function killSidecars(): void {
 interface Deps {
   /** The root wall: only files the window may see get decoded. */
   allowed: (p: string) => boolean
+  /** Asked before `warm` and `allowed`, by name alone (pathWall.ts `named`). */
+  named: (p: string) => boolean
   /** Resolve the path off main's thread first (mediaProtocol's `warm`). */
   warm?: (p: string) => Promise<void>
   packaged: boolean
@@ -94,6 +96,7 @@ export function shortfall(missing: number): 'none' | 'pad' | 'error' {
 export async function serveSidecarAudio(request: Request, deps: Deps): Promise<Response> {
   const req = parseSidecarUrl(request.url)
   if (!req) return new Response(null, { status: 400 })
+  if (!deps.named(req.file)) return new Response(null, { status: 403 })
   await deps.warm?.(req.file)
   if (!deps.allowed(req.file)) return new Response(null, { status: 403 })
   const there = await access(req.file).then(

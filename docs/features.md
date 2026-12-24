@@ -1242,6 +1242,28 @@ place".
   `media-500` line in the diag log names the URL and the error (review, 2026-11-01), so media that will not
   play leaves a trace. The wall is still asked first, before the file is touched, so a wall that throws
   serves nothing.
+- **Audit fixes in media reading** (2026-12-24). Every ffmpeg and ffprobe call names its file through
+  `src/main/ffmpegInput.ts`, which lists the formats Prism reads; an ffmpeg update that brings a new one fails
+  `ffmpegInput.test.ts` until it is placed in a list. The media protocols ask `named` (pathWall.ts) before
+  anything resolves a path: a drive path may be looked at, any other must be granted by name. A markdown
+  document names a local file by relative path only, never by an `fsmedia:` address. A song's cover is not a
+  film (`attached_pic`), so ALAC and WMA with a cover get their decoded sound and the phone plays an MP3 with a
+  cover directly. Decoded sound that starts late starts late (`aresample=async=1:first_pts=0`). A WAV header
+  past 4 GiB says the maximum. A probe that answered nothing is not remembered. A restarted HLS job forces its
+  keyframes from its own start (`expr:gte(t,n_forced*4)`, measured: ffmpeg's `t` starts at 0 after a seek). A
+  page reloaded in place gets its thumbnails. Held by `ffmpeg.ffmpeg.test.ts` with the bundled ffmpeg, and the
+  unit tests beside each.
+- **Audit fixes in the player, camera raw and the converted copies** (2026-12-24). A converted film is never
+  evicted right after it was made, whatever its size. Rendered MIDI has a ceiling of its own (1 GB, oldest
+  first), is written as `.part` and renamed when whole, and a write error on stderr is a failure. A camera raw
+  is read as JPEG headers, not marker pairs, so the preview's own thumbnail does not end it and lossless sensor
+  data is passed over (checked on 15 real files: 6 of them showed a 160 px thumbnail or a picture Chromium
+  cannot draw before). A 4K live film goes to 1080 when the GPU encoder refuses and software takes over
+  (`softwareHeight`). A subtitle file picked by hand is offered again after a restart: main keeps its own list
+  of what its dialog chose (`Positions.notePicked`), which a page or a phone cannot write. A subtitle track that
+  cannot be read is turned off with a toast, and a pick is remembered once it shows. The audio-track picker
+  survives the blind fallback. Only a viewer that is waiting for a conversion can cancel it. Shutter times from
+  0.3 s up are decimals. Held by the unit tests beside each, and `ipc/media.test.ts`.
 - **A second launch's paths are relative to ITS shell** (#21, `src/main/argv.ts`): `second-instance` hands
   over the launching process's `workingDirectory`, and the handoff reads argv against it, awaited, and opens
   absolute paths. A quit's relaunch passes the paths made absolute (`argsAgainst`), since the new Prism
@@ -2199,7 +2221,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   copy, so seeking, speed and subtitles all work afterwards. Most cost nothing to convert -
   a .flv/.m2ts/.vob usually holds H.264 and only its container is wrong, so the streams are
   COPIED - and only a genuinely undecodable picture is re-encoded (libopenh264, since the
-  LGPL build has no x264). Copies live in `userData/converted`, LRU-evicted at 6GB. The
+  LGPL build has no x264). Copies live in `userData/converted`, LRU-evicted at 6GB (never the one just made). The
   "No picture" note is now only the fallback for when no ffmpeg is found at all. `.ts`/`.m2ts`/`.mts` stay unsupported, MEASURED not
   assumed: Chromium has no MPEG-TS demuxer for `<video src>` (picture missing, error banner up,
   though the AC-3 decoded fine), and `.ts`/`.mts` are TypeScript to the code viewer anyway.
@@ -3824,7 +3846,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   same record holds the audio track, the subtitle track and the aspect ratio picked for the
   file (`FileMemory`); `set` MERGES a patch and null CLEARS a field, which is itself a
   memory: a film whose subtitles you turned off opens with them off whatever the global
-  "subtitles wanted" says, and a remembered track that is no longer beside the file falls
+  "subtitles wanted" says, and a remembered track that is no longer there falls
   back to that rule. Read with the tracks, in ONE `Promise.all`, so the auto-pick and the
   memory cannot race. The phone reads its remembered track BEFORE it asks for the stream,
   so the film opens on it rather than swapping to it, and the phone's own picks are

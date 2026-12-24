@@ -25,6 +25,9 @@ export type PlayPlan =
       tonemap: boolean
       /** Scale an encode down to this height; null keeps the source size. */
       height: number | null
+      /** The height to use instead once the software encoder does the work,
+       *  which cannot keep up with a size the GPU can. Left out: `height`. */
+      softwareHeight?: number
       /** The picture is taller than wide as shown: the height is a ceiling on
        *  the WIDTH (the short side), see `scaleTo` in hls.ts. */
       portrait?: boolean

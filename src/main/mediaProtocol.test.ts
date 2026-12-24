@@ -15,6 +15,7 @@ const url = (p: string): string => `fsmedia://local/${encodeURIComponent(p)}`
 function server(allowed = (p: string) => p === file) {
   return createMediaServer({
     allowed,
+    named: () => true,
     ffmpeg: () => null,
     heic: () => Promise.reject(new Error('no'))
   })
@@ -30,12 +31,26 @@ describe('fsmedia://', () => {
     const order: string[] = []
     const res = await createMediaServer({
       allowed: (p) => (order.push(`allowed ${p}`), p === file),
+      named: (p) => (order.push(`named ${p}`), true),
       warm: async (p) => void order.push(`warm ${p}`),
       ffmpeg: () => null,
       heic: () => Promise.reject(new Error('no'))
     })(new Request(url(file)))
     expect(res.status).toBe(200)
-    expect(order).toEqual([`warm ${file}`, `allowed ${file}`])
+    expect(order).toEqual([`named ${file}`, `warm ${file}`, `allowed ${file}`])
+  })
+
+  it('answers 403 from the name alone: nothing resolves a path that is not named', async () => {
+    const asked: string[] = []
+    const res = await createMediaServer({
+      allowed: (p) => (asked.push(p), true),
+      named: () => false,
+      warm: async (p) => void asked.push(p),
+      ffmpeg: () => null,
+      heic: () => Promise.reject(new Error('no'))
+    })(new Request(url(file)))
+    expect(res.status).toBe(403)
+    expect(asked).toEqual([])
   })
 
   it('answers 404 for a missing file inside the wall', async () => {
@@ -123,6 +138,7 @@ describe('fsmedia://', () => {
       allowed: () => {
         throw new Error('wall broke')
       },
+      named: () => true,
       ffmpeg: () => null,
       heic: () => Promise.reject(new Error('no'))
     })(new Request(url(file)))
@@ -136,6 +152,7 @@ describe('fsmedia://', () => {
       allowed: () => {
         throw new Error('wall broke')
       },
+      named: () => true,
       ffmpeg: () => null,
       heic: () => Promise.reject(new Error('no')),
       onError: (fields) => lines.push(fields)
@@ -182,6 +199,7 @@ describe('a picture main made', () => {
     const jpeg = Buffer.alloc(WHOLE_BUFFER_MAX + 1)
     const res = await createMediaServer({
       allowed: () => true,
+      named: () => true,
       ffmpeg: () => null,
       heic: () => Promise.resolve(jpeg)
     })(new Request(url(heic)))
@@ -205,6 +223,7 @@ describe('fsmedia://thumb/', () => {
   const thumbServer = (): ((r: Request) => Promise<Response>) =>
     createMediaServer({
       allowed: (p) => (walled.push(p), false),
+      named: () => true,
       ffmpeg: () => null,
       heic: () => Promise.reject(new Error('no')),
       thumbsDir: () => cache
@@ -250,6 +269,7 @@ describe('fsmedia://thumb/', () => {
   it('does not answer when the server has no cache folder', async () => {
     const res = await createMediaServer({
       allowed: () => false,
+      named: () => true,
       ffmpeg: () => null,
       heic: () => Promise.reject(new Error('no'))
     })(new Request(`fsmedia://thumb/${key}`))

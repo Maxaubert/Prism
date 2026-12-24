@@ -1,6 +1,7 @@
 import { execFile } from './spawnWorker'
 import { existsSync } from 'fs'
 import { delimiter, join } from 'path'
+import { inputArgs, probeArgs } from './ffmpegInput'
 import { vendorDirs } from './vendorDirs'
 import { parseByteRange } from './byteRange'
 
@@ -71,11 +72,16 @@ export function needsSidecar(codec: string | undefined, ext?: string): boolean {
   return !CHROMIUM_AUDIO.has(codec.toLowerCase())
 }
 
+/** The most a WAV's 32-bit size field can say (4 GiB, 6 h 12 min of our PCM).
+ *  It is also what a WAV of unknown length says, so a longer track is read to
+ *  the end of the stream, which the Content-Length gives. */
+const WAV_MAX = 0xffffffff
+
 /** The 44-byte RIFF/WAVE header for `dataBytes` of our PCM. */
 export function wavHeader(dataBytes: number): Buffer {
   const b = Buffer.alloc(WAV_HEADER_BYTES)
   b.write('RIFF', 0, 'ascii')
-  b.writeUInt32LE(36 + dataBytes, 4)
+  b.writeUInt32LE(Math.min(WAV_MAX, 36 + dataBytes), 4)
   b.write('WAVE', 8, 'ascii')
   b.write('fmt ', 12, 'ascii')
   b.writeUInt32LE(16, 16) // PCM fmt chunk size
@@ -86,7 +92,7 @@ export function wavHeader(dataBytes: number): Buffer {
   b.writeUInt16LE(BYTES_PER_FRAME, 32)
   b.writeUInt16LE(BYTES_PER_SAMPLE * 8, 34)
   b.write('data', 36, 'ascii')
-  b.writeUInt32LE(dataBytes, 40)
+  b.writeUInt32LE(Math.min(WAV_MAX, dataBytes), 40)
   return b
 }
 
@@ -126,9 +132,12 @@ export function sidecarArgs(file: string, streamIndex: number, at: number): stri
     // -ss BEFORE -i: ffmpeg seeks the container and decodes from there, which
     // is what keeps a seek cheap on a 4K movie.
     ...(at > 0 ? ['-ss', at.toFixed(6)] : []),
-    '-i', file,
+    ...inputArgs(file),
     '-vn', '-sn', '-dn',
     '-map', streamIndex === FIRST_AUDIO ? '0:a:0' : `0:${streamIndex}`,
+    // Byte N is second N: sound that starts late, or stops for a while, is
+    // silence there, never the next sound pulled forward.
+    '-af', 'aresample=async=1:first_pts=0',
     '-ac', String(SIDECAR_CHANNELS),
     '-ar', String(SIDECAR_RATE),
     '-acodec', 'pcm_s16le',
@@ -199,7 +208,8 @@ interface ProbeStream {
   color_transfer?: string
   profile?: string
   side_data_list?: Array<{ side_data_type?: string; rotation?: number }>
-  disposition?: { default?: number }
+  /** Only `attached_pic` is asked for (PROBE_ARGS). */
+  disposition?: { default?: number; attached_pic?: number }
   tags?: { language?: string; title?: string }
 }
 
@@ -222,7 +232,8 @@ export function readProbe(json: string): MediaInfo | null {
   // decoder): offered in the picker it was a second row that plays silence
   // (2026-11-08, the owner's own film). It is not a track Prism can play.
   const audios = streams.filter((s) => s.codec_type === 'audio' && !UNDECODABLE_AUDIO.has(s.codec_name ?? ''))
-  const video = streams.find((s) => s.codec_type === 'video')
+  // A cover is stored as a video stream of one picture; it is not a film.
+  const video = streams.find((s) => s.codec_type === 'video' && s.disposition?.attached_pic !== 1)
   const pick = audios.find((s) => s.disposition?.default === 1) ?? audios[0]
   const toTrack = (s: ProbeStream): AudioTrack | null =>
     typeof s.index === 'number' && s.codec_name
@@ -326,7 +337,7 @@ const PROBE_ARGS = [
   '-v', 'error',
   '-print_format', 'json',
   '-show_entries',
-  'stream=index,codec_type,codec_name,profile,channels,channel_layout,disposition,avg_frame_rate,r_frame_rate,width,height,pix_fmt,color_transfer:stream_side_data=rotation:stream_tags=language,title:format=duration'
+  'stream=index,codec_type,codec_name,profile,channels,channel_layout,avg_frame_rate,r_frame_rate,width,height,pix_fmt,color_transfer:stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=language,title:format=duration'
 ]
 
 /**
@@ -350,7 +361,7 @@ function frameRate(video: ProbeStream | undefined): number | null {
 /** Ask ffprobe what a file carries. null when it cannot say. */
 export async function probeMedia(ffprobe: string, file: string): Promise<MediaInfo | null> {
   const json = await new Promise<string | null>((resolve) => {
-    execFile(ffprobe, [...PROBE_ARGS, file], { timeout: 15000, maxBuffer: 4 << 20 }, (err, stdout) =>
+    execFile(ffprobe, [...PROBE_ARGS, ...probeArgs(file)], { timeout: 15000, maxBuffer: 4 << 20 }, (err, stdout) =>
       resolve(err ? null : stdout)
     )
   })

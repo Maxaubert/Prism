@@ -25,11 +25,12 @@ import type { PhotoInfo } from '@shared/ipcTypes'
 
 export type { PhotoInfo }
 
-/** "1/250" for a fast shutter, "2.5s" for a slow one. */
+/** "1/250s" for a fast shutter, "2.5s" for a slow one. From 0.3 s up it is a
+ *  decimal, as cameras write it: 1/round(1/s) made 0.7 s read "1/1s". */
 function shutter(seconds: unknown): string | null {
   const s = typeof seconds === 'number' && Number.isFinite(seconds) ? seconds : null
   if (s === null || s <= 0) return null
-  return s >= 1 ? `${Number(s.toFixed(1))}s` : `1/${Math.round(1 / s)}s`
+  return s >= 0.3 ? `${Number(s.toFixed(1))}s` : `1/${Math.round(1 / s)}s`
 }
 
 const trim = (v: unknown): string | null => {

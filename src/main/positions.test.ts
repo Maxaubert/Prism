@@ -100,6 +100,25 @@ describe('Positions', () => {
     expect(await p.get('C:\\films\\b.mkv')).toBeNull()
   })
 
+  it('keeps the subtitle files main saw chosen, apart from what a patch can write', async () => {
+    const file = join(dir, 'positions.json')
+    const p = new Positions(file)
+    p.set('C:\\a.mkv', { subs: 'D:\\x.srt', picked: ['D:\\y.srt'] } as never)
+    expect(await p.pickedFor('C:\\a.mkv')).toEqual([])
+    await p.notePicked('C:\\a.mkv', 'D:\\one.srt')
+    await p.notePicked('C:\\a.mkv', 'D:\\two.srt')
+    await p.notePicked('C:\\a.mkv', 'd:\\ONE.srt') // again: one entry, now the newest
+    await p.notePicked('C:\\b.mkv', 'D:\\b.srt')
+    p.set('C:\\a.mkv', { subs: null })
+    await p.flush()
+    const again = new Positions(file)
+    expect(await again.pickedFor('c:\\A.mkv')).toEqual(['D:\\two.srt', 'd:\\ONE.srt'])
+    expect(await again.get('C:\\a.mkv')).toEqual({ subs: null }) // never handed to a page
+    expect(await again.get('C:\\b.mkv')).toBeNull()
+    await again.rename('C:\\a.mkv', 'C:\\c.mkv')
+    expect(await again.pickedFor('C:\\c.mkv')).toHaveLength(2)
+  })
+
   it('survives a missing folder and a broken file', async () => {
     const file = join(dir, 'deep', 'positions.json')
     const p = new Positions(file)

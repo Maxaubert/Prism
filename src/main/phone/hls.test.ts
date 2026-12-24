@@ -40,12 +40,12 @@ describe('playlist', () => {
 
 describe('hlsArgs', () => {
   const base = { ffmpeg: 'f', file: 'C:\\f\\a.mkv', outDir: 'C:\\u\\phone\\hls\\j', audioIndex: 1 }
-  it('seeks before the input, keeps absolute timestamps, forces keyframes at the boundary from the start time', () => {
+  it('seeks before the input, keeps absolute timestamps, forces keyframes every segment from the start of the job', () => {
     const a = hlsArgs({ ...base, plan, startSegment: 3, encoder: { video: 'nvenc' } })
     expect(a.indexOf('-ss')).toBeLessThan(a.indexOf('-i'))
     expect(a[a.indexOf('-ss') + 1]).toBe('12.000000')
     expect(a).toContain('-copyts')
-    expect(a[a.indexOf('-force_key_frames') + 1]).toBe('expr:gte(t,12+n_forced*4)')
+    expect(a[a.indexOf('-force_key_frames') + 1]).toBe('expr:gte(t,n_forced*4)')
     expect(a[a.indexOf('-start_number') + 1]).toBe('3')
     expect(a).toContain('h264_nvenc')
     expect(a).toContain('-hwaccel')
@@ -60,7 +60,7 @@ describe('hlsArgs', () => {
   it('starts at the beginning with no seek at all', () => {
     const a = hlsArgs({ ...base, plan, startSegment: 0, encoder: { video: 'nvenc' } })
     expect(a).not.toContain('-ss')
-    expect(a[a.indexOf('-force_key_frames') + 1]).toBe('expr:gte(t,0+n_forced*4)')
+    expect(a[a.indexOf('-force_key_frames') + 1]).toBe('expr:gte(t,n_forced*4)')
   })
   it('hands ffmpeg forward slashes, never backslashes', () => {
     const a = hlsArgs({ ...base, plan, startSegment: 0, encoder: { video: 'nvenc' } })

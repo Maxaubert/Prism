@@ -67,7 +67,7 @@ const SCHEMA = {
   },
   protocols: {
     ...defaultSchema.protocols,
-    src: [...(defaultSchema.protocols?.src ?? []), 'data', 'fsmedia']
+    src: [...(defaultSchema.protocols?.src ?? []), 'data']
   }
 }
 
@@ -232,14 +232,8 @@ export function MarkdownView({
       followAnchor(href.slice(1))
     } else {
       // A relative link, already resolved by urlTransform: back to its path.
-      // The prefix is the fallback for an fsmedia:// link written into the
-      // document itself, which passes through the transform untouched.
-      const local =
-        localHrefs.current.get(href) ??
-        (href.startsWith('fsmedia://local/')
-          ? decodeURIComponent(href.slice('fsmedia://local/'.length))
-          : null)
-      if (local !== null) onOpenLocal(local)
+      const local = localHrefs.current.get(href)
+      if (local !== undefined) onOpenLocal(local)
     }
   }
 

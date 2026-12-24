@@ -7,8 +7,11 @@
  * timestamps say where in the film it is: without that a job restarted at
  * minute 30 would produce a segment claiming to be minute 0. Keyframes are
  * FORCED on the boundary (measured: `-hls_time 4` alone gave 10.4s segments,
- * NVENC's GOP deciding) and the expression carries the start time, or every
- * frame after a restart becomes a keyframe until n_forced catches up. AND
+ * NVENC's GOP deciding) and the expression counts from the JOB's first frame:
+ * ffmpeg's `t` there starts at 0 after a seek, `-copyts` or not. With the
+ * start time added (until 2026-12-24) no keyframe was forced before another
+ * `start` seconds were encoded, so a restart at 6:00 gave one 6 minute segment
+ * on openh264 and 10s ones on NVENC, where the playlist says 4s. AND
  * NVENC NEEDS `-forced-idr 1` TO OBEY: measured through the real route on
  * the 4K Zoolander, `-force_key_frames` alone still gave 10.5s segments
  * (the forced frames come out as plain I-frames, which the HLS muxer does
@@ -23,6 +26,7 @@
  */
 import { createHash } from 'crypto'
 import { join } from 'path'
+import { inputArgs } from '../ffmpegInput'
 import type { PlayPlan } from './decide'
 
 export const SEGMENT_SECONDS = 4
@@ -133,20 +137,23 @@ export function hlsArgs(o: {
     else if (turned) pre.push('-hwaccel', 'cuda')
     else pre.push('-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda')
   }
+  // Read at every start, because the encoder flips to software mid-session.
+  const height = gpu ? plan.height : (plan.softwareHeight ?? plan.height)
   let filter: string
-  if (plan.tonemap) filter = gpu ? TONEMAP_GPU(plan.height, portrait) : TONEMAP_CPU(plan.height, portrait)
-  else if (gpu && !turned) filter = `scale_cuda=${plan.height ? (portrait ? `${plan.height}:-2` : `-2:${plan.height}`) : 'iw:ih'}:format=nv12`
-  else filter = `${plan.height ? `${scaleTo(plan.height, portrait)},` : ''}format=yuv420p`
+  if (plan.tonemap) filter = gpu ? TONEMAP_GPU(height, portrait) : TONEMAP_CPU(height, portrait)
+  else if (gpu && !turned) filter = `scale_cuda=${height ? (portrait ? `${height}:-2` : `-2:${height}`) : 'iw:ih'}:format=nv12`
+  else filter = `${height ? `${scaleTo(height, portrait)},` : ''}format=yuv420p`
+  // V, not v: the film, never a cover that comes before it (readProbe skips covers too).
   const video: string[] = plan.audioOnly
     ? ['-vn']
     : plan.copyVideo
       ? // `hvc1`, not the muxer's default `hev1`: same bytes, and Safari
         // plays one and refuses the other, which on an iPhone is the whole
         // copy path (an HEVC film it can play natively) with no picture.
-        ['-map', '0:v:0', '-c:v', 'copy', ...(plan.hevcCopy ? ['-tag:v', 'hvc1'] : [])]
+        ['-map', '0:V:0', '-c:v', 'copy', ...(plan.hevcCopy ? ['-tag:v', 'hvc1'] : [])]
       : [
           '-map',
-          '0:v:0',
+          '0:V:0',
           '-vf',
           filter,
           ...(gpu
@@ -154,7 +161,7 @@ export function hlsArgs(o: {
             : // libopenh264, since the bundled build is LGPL and has no x264.
               ['-c:v', 'libopenh264', '-b:v', '6000k', '-profile:v', 'high']),
           '-force_key_frames',
-          `expr:gte(t,${start}+n_forced*${SEGMENT_SECONDS})`
+          `expr:gte(t,n_forced*${SEGMENT_SECONDS})`
         ]
   const audio: string[] =
     o.audioIndex === null
@@ -168,8 +175,7 @@ export function hlsArgs(o: {
     '-y',
     ...pre,
     ...(start > 0 ? ['-ss', start.toFixed(6)] : []),
-    '-i',
-    o.file,
+    ...inputArgs(o.file),
     ...video,
     ...audio,
     '-sn',

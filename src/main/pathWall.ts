@@ -21,6 +21,8 @@ import { inBinFolder } from '@shared/binPath'
  */
 export interface WallDeps {
   insideDesktop: (p: string) => boolean
+  /** The same question by name alone, no disk touched (`namedInDesktop`). */
+  namedInDesktop: (p: string) => boolean
   memberOwns: (p: unknown) => boolean
   /** Where the renderer's own files live (pdf.js fetches its cmaps, fonts,
    *  wasm and icc profiles through fsmedia://). */
@@ -111,6 +113,13 @@ export interface PathWall {
    * `.cbz` is not the archive kind is that its verbs are the wrong menu.
    */
   comicOk(p: unknown): p is string
+  /**
+   * ASKED FIRST, BEFORE ANYTHING TOUCHES THE DISK (2026-12-24): may the media
+   * protocols look at this path at all? A path on a drive letter may; any
+   * other must already be granted by name. Never an answer on its own:
+   * `mediaAllowed` or `readable` still decides.
+   */
+  named(p: string): boolean
   /** fsmedia:// (2026-08-28): a root, an extracted member, something main
    *  made itself, the app's own asset tree, or the comics folder. */
   mediaAllowed(p: string): boolean
@@ -196,6 +205,14 @@ export function createPathWall(deps: WallDeps): PathWall {
       fileKind(extname(p)) === 'archive',
     comicOk: (p): p is string =>
       typeof p === 'string' && deps.insideDesktop(p) && fileKind(extname(p)) === 'comic',
+    named: (p) =>
+      /^[a-z]:[\\/]/i.test(p) ||
+      deps.namedInDesktop(p) ||
+      extracted(p) ||
+      servable.has(p) ||
+      binGranted(p) ||
+      underDir(deps.rendererDir, p) ||
+      (!!comics && underDir(comics, p)),
     mediaAllowed: (p) =>
       deps.insideDesktop(p) ||
       extracted(p) ||

@@ -16,7 +16,7 @@ import { lastWindowClosed, standbyWanted, type QuitReason } from './standby'
 import { startWakePipe, wakePipeName } from './wakePipe'
 import { createWindowPreferences } from './windowPreferences'
 import { forgetCanonical, listDir, toViewerFile, warmCanonical } from './dirList'
-import { grantDesktopDirectory, insideDesktop } from './desktopAccess'
+import { grantDesktopDirectory, insideDesktop, namedInDesktop } from './desktopAccess'
 import { type BrowseRead } from './browse'
 import { MemberTemp } from './memberTemp'
 import { createArchiveBrowse } from './archiveBrowse'
@@ -181,6 +181,7 @@ const RENDERER_DIR = resolve(join(__dirname, '..', 'renderer'))
  */
 const wall = createPathWall({
   insideDesktop,
+  namedInDesktop,
   memberOwns: (p) => memberTemp.owns(p),
   rendererDir: RENDERER_DIR
 })
@@ -190,6 +191,7 @@ const { readable, editable, movable, archiveOk, archiveReadOk, comicOk } = wall
 const warmWall = (p: string): Promise<void> => warmCanonical([p, dirname(p)])
 const serveMediaNow = createMediaServer({
   allowed: wall.mediaAllowed,
+  named: wall.named,
   warm: warmWall,
   ffmpeg: ffmpegTools,
   heic: heicToJpeg,
@@ -1028,6 +1030,7 @@ if (!haveInstanceLock()) {
     protocol.handle(AUDIO_SCHEME, (request) =>
       serveSidecarAudio(request, {
         allowed: readable,
+        named: wall.named,
         warm: warmWall,
         packaged: app.isPackaged,
         resourcesPath: process.resourcesPath,

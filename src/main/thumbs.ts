@@ -38,6 +38,7 @@ import { extname, join } from 'path'
 import { thumbKeepsAlpha } from '@shared/thumbAlpha'
 import { fileKind } from '@shared/fileKind'
 import type { ThumbTier } from '@shared/thumbTypes'
+import { inputArgs } from './ffmpegInput'
 import { createLru } from './lru'
 import { isHdr } from './phone/decide'
 import { isRaw } from './rawPreview'
@@ -149,8 +150,7 @@ export function thumbArgs(
     '-y',
     ...(kind === 'video' && seek > 0 ? ['-ss', String(seek), ...(fast ? ['-noaccurate_seek'] : [])] : []),
     ...(fast ? ['-threads', '2'] : []),
-    '-i',
-    how.source ?? file,
+    ...inputArgs(how.source ?? file),
     '-frames:v',
     '1',
     '-vf',

@@ -53,6 +53,30 @@ export interface Playable {
   goLive: (why: string) => void
 }
 
+/**
+ * One viewer's ask for a converted copy. `leave` cancels it only while it is
+ * open: main counts the viewers of a film, so a cancel from one that never
+ * asked, or already has its answer, would end another tab's conversion.
+ */
+export function conversionAsk<R>(
+  bridge: { convertVideo: (path: string) => Promise<R>; cancelConvert: (path: string) => void },
+  path: string
+): { ask: () => Promise<R>; leave: () => void } {
+  let open = false
+  return {
+    ask: () => {
+      open = true
+      return bridge.convertVideo(path).finally(() => {
+        open = false
+      })
+    },
+    leave: () => {
+      if (open) bridge.cancelConvert(path)
+      open = false
+    }
+  }
+}
+
 export function usePlayableVideo(path: string, url: string, allowLive = true, shut = false): Playable {
   const [state, setState] = useState<{
     path: string
@@ -89,6 +113,7 @@ export function usePlayableVideo(path: string, url: string, allowLive = true, sh
 
   useEffect(() => {
     let alive = true
+    const conversion = conversionAsk(window.prism, path)
     void window.prism.probeMedia(path).then((probe) => {
       if (!alive) return
       setFps({ path, fps: probe.fps ?? null })
@@ -117,7 +142,7 @@ export function usePlayableVideo(path: string, url: string, allowLive = true, sh
       }
       if (!probe.convert) return
       setState({ path, converting: true, pct: null, quick: probe.convert.quick, error: null })
-      void window.prism.convertVideo(path).then((r) => {
+      void conversion.ask().then((r) => {
         if (!alive) return
         setState((prev) => ({
           path,
@@ -132,9 +157,8 @@ export function usePlayableVideo(path: string, url: string, allowLive = true, sh
     return () => {
       alive = false
       // Arrowing past a WMV used to leave a whole film re-encoding behind the
-      // viewer, for nobody (2026-08-28). Cancelling a conversion that already
-      // finished is a no-op, so this is safe to say every time.
-      window.prism.cancelConvert(path)
+      // viewer, for nobody (2026-08-28).
+      conversion.leave()
     }
   }, [path, allowLive])
 

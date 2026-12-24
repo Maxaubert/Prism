@@ -36,12 +36,11 @@ describe('resolveMdUrl', () => {
     expect(resolveMdUrl('a.png', 'C:\\Repo\\Prism\\')).toBe(local('C:\\Repo\\Prism\\a.png'))
   })
 
-  it('passes web, data-image and fsmedia URLs through untouched', () => {
+  it('passes web and data-image URLs through untouched', () => {
     const badge = 'https://img.shields.io/badge/License-MIT-22b364?style=flat-square'
     expect(resolveMdUrl(badge, BASE)).toBe(badge)
     expect(resolveMdUrl('http://example.com/x.png', BASE)).toBe('http://example.com/x.png')
     expect(resolveMdUrl('data:image/png;base64,AAAA', BASE)).toBe('data:image/png;base64,AAAA')
-    expect(resolveMdUrl('fsmedia://local/x', BASE)).toBe('fsmedia://local/x')
   })
 
   it('passes in-page anchors through', () => {
@@ -53,6 +52,16 @@ describe('resolveMdUrl', () => {
     expect(resolveMdUrl('vbscript:x', BASE)).toBe('')
     expect(resolveMdUrl('file:///C:/Windows', BASE)).toBe('')
     expect(resolveMdUrl('data:text/html,<script>', BASE)).toBe('')
+  })
+
+  it('drops the scheme of the app itself: only a relative path names a local file', () => {
+    expect(resolveMdUrl('fsmedia://local/x', BASE)).toBe('')
+    expect(resolveMdUrl('FSMEDIA://local/C%3A%5Cx.png', BASE)).toBe('')
+  })
+
+  it('.. stops at the root of a network folder as it does at a drive', () => {
+    expect(resolveMdUrl('../../../../a/b/x.png', '\\\\nas\\docs\\one')).toBe(local('\\\\nas\\docs\\a\\b\\x.png'))
+    expect(resolveMdUrl('../../../../x.png', 'C:\\one')).toBe(local('C:\\x.png'))
   })
 
   it('drops protocol-relative URLs', () => {

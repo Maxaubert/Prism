@@ -29,11 +29,15 @@ export function createProbeCache(
       info = probe(p)
       if (cache.size > max) cache.clear()
       cache.set(key, info)
-      // A probe that threw is not an answer to keep: the next ask tries again.
+      // A probe that threw, or came back with nothing (a timeout on a sleeping
+      // disk answers null), is not an answer to keep: the next ask tries again.
       const mine = info
-      info.catch(() => {
+      const forget = (): void => {
         if (cache.get(key) === mine) cache.delete(key)
-      })
+      }
+      info.then((got) => {
+        if (!got) forget()
+      }, forget)
     }
     return info
   }

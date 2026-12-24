@@ -1,6 +1,8 @@
+import { inputArgs } from './ffmpegInput'
 import { execFile } from './spawnWorker'
 import { readdir, readFile, stat } from './userFs'
 import { basename, dirname, extname, join } from 'path'
+import { exists, sleep } from './fsUtil'
 import { decodeText, sniffEncoding } from './textFile'
 import type { SubtitleTrack } from '@shared/ipcTypes'
 
@@ -68,7 +70,8 @@ export function srtToVtt(srt: string): string {
     .replace(/^\uFEFF/, '')
     .replace(/\r\n?/g, '\n')
     // "00:01:02,345 --> 00:01:04,000" - the comma is the whole disagreement.
-    .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')
+    // Some tools write the hours with one digit; WebVTT wants two.
+    .replace(/(\d{1,3})(:\d{2}:\d{2}),(\d{3})/g, (_m, h: string, ms: string, f: string) => `${h.padStart(2, '0')}${ms}.${f}`)
   return 'WEBVTT\n\n' + body.trim() + '\n'
 }
 
@@ -104,6 +107,24 @@ export async function sidecarsFor(videoPath: string): Promise<SubTrack[]> {
     }
   }
   return out
+}
+
+/** How long a picked file may take to answer: it can be on a share that is off,
+ *  and the tracks beside the film must not wait for that. */
+const PICKED_WAIT_MS = 1500
+
+/** The files the user picked by hand for a film that are still there and are
+ *  not among `beside`, the ones found by name. */
+export async function pickedTracks(
+  beside: SubTrack[],
+  picked: string[],
+  waitMs = PICKED_WAIT_MS,
+  there: (p: string) => Promise<boolean> = exists
+): Promise<SubTrack[]> {
+  const listed = new Set(beside.map((t) => t.path.toLowerCase()))
+  const rest = picked.filter((p) => SUB_EXTS.has(extname(p).toLowerCase()) && !listed.has(p.toLowerCase()))
+  const found = await Promise.all(rest.map((p) => Promise.race([there(p), sleep(waitMs).then(() => false)])))
+  return rest.filter((_p, i) => found[i]).map((path) => ({ path, label: basename(path) }))
 }
 
 // A subtitle file is kilobytes; a "subtitle file" this big is something else
@@ -163,5 +184,5 @@ export async function readAsVtt(path: string, ffmpeg?: string | null): Promise<s
 
 /** ffmpeg argv for "this subtitle file, as WebVTT, on stdout". */
 export function assToVttArgs(path: string): string[] {
-  return ['-hide_banner', '-loglevel', 'error', '-nostdin', '-i', path, '-map', '0:s:0', '-f', 'webvtt', 'pipe:1']
+  return ['-hide_banner', '-loglevel', 'error', '-nostdin', ...inputArgs(path), '-map', '0:s:0', '-f', 'webvtt', 'pipe:1']
 }

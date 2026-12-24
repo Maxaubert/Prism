@@ -50,6 +50,16 @@ describe('the virtual WAV', () => {
     expect(h.readUInt16LE(34)).toBe(16) // bits
   })
 
+  it('says the most a WAV can when the track is past 4 GiB, instead of throwing', () => {
+    const h = wavHeader(sidecarSize(30_000) - WAV_HEADER_BYTES) // 8 h 20 min
+    expect(h.readUInt32LE(4)).toBe(0xffffffff)
+    expect(h.readUInt32LE(40)).toBe(0xffffffff)
+    // The RIFF size is 36 more than the data, so it runs out first.
+    const edge = wavHeader(0xffffffff - 3)
+    expect(edge.readUInt32LE(4)).toBe(0xffffffff)
+    expect(edge.readUInt32LE(40)).toBe(0xffffffff - 3)
+  })
+
   it('sizes a track from its duration', () => {
     expect(sidecarSize(1)).toBe(WAV_HEADER_BYTES + BYTES_PER_SEC)
     expect(sidecarSize(0)).toBe(WAV_HEADER_BYTES)

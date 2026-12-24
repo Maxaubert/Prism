@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { setPlayerPref, usePlayerPrefs } from '../lib/prefs/playerPrefs'
+import { say } from '../lib/say'
 
 // Sidecar subtitles for the video player. Main finds the tracks (same name
 // beside the file, or in Subs/); this hook remembers whether subtitles are
@@ -23,18 +24,44 @@ export interface Subtitles {
   add: () => void
 }
 
+/** The track on for one film. `byHand`: the user picked it, just now. */
+export interface ChosenTrack {
+  path: string
+  track: string | null
+  byHand?: boolean
+}
+
+/**
+ * What a track's text (null: it could not be read) means for the choice.
+ * `chosen` is the choice as it is now, `asked` the one the text was read for.
+ * A track that cannot be read is turned off, so the menu never ticks one that
+ * shows nothing. It is not remembered as "off": nobody chose that, and a file
+ * on a share can be back tomorrow. A pick is remembered once it shows.
+ */
+export function trackRead(
+  chosen: ChosenTrack | null,
+  asked: ChosenTrack,
+  text: string | null
+): { chosen: ChosenTrack | null; remember: boolean } {
+  if (text !== null) return { chosen, remember: !!asked.byHand }
+  return { chosen: chosen === asked ? { path: asked.path, track: null } : chosen, remember: false }
+}
+
+export const SUBS_UNREADABLE = 'Could not read that subtitle file'
+
 export function useSubtitles(videoPath: string): Subtitles {
   const { subs } = usePlayerPrefs()
   // Everything here is keyed by path: the player is NOT remounted between
   // videos (the viewer is keyed by kind), so un-keyed state would carry one
   // file's subtitles onto the next while the lookup is still in flight.
   const [found, setFound] = useState<{ path: string; tracks: SubTrackInfo[] } | null>(null)
-  const [chosen, setChosen] = useState<{ path: string; track: string | null } | null>(null)
+  const [chosen, setChosen] = useState<ChosenTrack | null>(null)
   const [vtt, setVtt] = useState<{ track: string; url: string } | null>(null)
   const urlRef = useRef<string | null>(null)
 
   const tracks = found?.path === videoPath ? found.tracks : []
-  const active = chosen?.path === videoPath ? chosen.track : null
+  const current = chosen?.path === videoPath ? chosen : null
+  const active = current?.track ?? null
 
   useEffect(() => {
     let alive = true
@@ -68,17 +95,24 @@ export function useSubtitles(videoPath: string): Subtitles {
   // `vtt` is keyed by track, and vttUrl below only hands it out while it still
   // matches `active`, so turning subtitles off needs no reset here.
   useEffect(() => {
-    if (!active) return
+    const track = current?.track
+    if (!current || !track) return
     let alive = true
-    void window.prism.readSubs(active).then((text) => {
-      if (!alive || text === null) return
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }))
-      setVtt({ track: active, url })
-    })
+    void window.prism
+      .readSubs(track)
+      .catch(() => null)
+      .then((text) => {
+        if (!alive) return
+        setChosen((c) => trackRead(c, current, text).chosen)
+        if (trackRead(current, current, text).remember) window.prism.memorySet(current.path, { subs: track }) // for THIS film (#124)
+        if (text === null) return say(SUBS_UNREADABLE, { op: 'subtitles', level: 'warn' })
+        const url = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }))
+        setVtt({ track, url })
+      })
     return () => {
       alive = false
     }
-  }, [active])
+  }, [current])
 
   // One live object URL at a time; the previous one is released when replaced,
   // and the last on unmount.
@@ -96,9 +130,10 @@ export function useSubtitles(videoPath: string): Subtitles {
 
   const pick = useCallback(
     (path: string | null) => {
-      setChosen({ path: videoPath, track: path })
+      setChosen({ path: videoPath, track: path, byHand: true })
       setPlayerPref('subs', path !== null) // remembered for the next file
-      window.prism.memorySet(videoPath, { subs: path }) // ...and for THIS one (#124)
+      // ...and for THIS one (#124): off at once, a track when its text is in.
+      if (path === null) window.prism.memorySet(videoPath, { subs: null })
     },
     [videoPath]
   )
@@ -114,9 +149,8 @@ export function useSubtitles(videoPath: string): Subtitles {
         const merged = list.some((t) => t.path === track.path) ? list : [...list, track]
         return { path: videoPath, tracks: merged }
       })
-      setChosen({ path: videoPath, track: track.path })
+      setChosen({ path: videoPath, track: track.path, byHand: true })
       setPlayerPref('subs', true)
-      window.prism.memorySet(videoPath, { subs: track.path })
     })
   }, [videoPath])
 

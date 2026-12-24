@@ -1,4 +1,5 @@
 import { spawnStream } from './spawnWorker'
+import { inputArgs } from './ffmpegInput'
 import { holders } from './holders'
 import { stat } from './userFs'
 import { createLru } from './lru'
@@ -28,7 +29,7 @@ export const PEAKS_RATE = 8000
 export function peaksArgs(file: string): string[] {
   return [
     '-v', 'error',
-    '-i', file,
+    ...inputArgs(file),
     '-map', '0:a:0?',
     '-ac', '1',
     '-ar', String(PEAKS_RATE),

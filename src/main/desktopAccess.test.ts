@@ -8,6 +8,7 @@ import {
   grantDesktopDirectory,
   insideDesktop,
   insideDesktopAll,
+  namedInDesktop,
   ownsDesktopDirectory,
   resetDesktopAccess,
   validDesktopRoot
@@ -151,4 +152,22 @@ describe('the Recycle Bin is never granted as a folder (D12)', () => {
     grantDesktopDirectory('tab', ok)
     expect(ownsDesktopDirectory('tab', ok)).toBe(true)
   })
+})
+
+it('says by name alone whether a path is a granted folder or directly in one, with no disk asked', () => {
+  // Nothing here is resolved for real: the grant's own resolution is a fake.
+  const native = vi.spyOn(realpathSync, 'native')
+  native.mockImplementation(((p: string) => (p === 'N:\\pics' ? '\\\\nas\\photos\\pics' : p)) as never)
+  grantDesktopDirectory('tab', '\\\\NAS\\Photos')
+  grantDesktopDirectory('tab', 'N:\\pics')
+  native.mockClear()
+  expect(namedInDesktop('\\\\nas\\photos')).toBe(true)
+  expect(namedInDesktop('\\\\nas\\photos\\a.jpg')).toBe(true)
+  expect(namedInDesktop('//NAS/Photos/a.jpg')).toBe(true)
+  expect(namedInDesktop('\\\\nas\\photos\\pics\\b.jpg')).toBe(true)
+  expect(namedInDesktop('\\\\nas\\photos\\deep\\a.jpg')).toBe(false)
+  expect(namedInDesktop('\\\\nas\\photosx\\a.jpg')).toBe(false)
+  expect(namedInDesktop('\\\\other\\photos\\a.jpg')).toBe(false)
+  expect(namedInDesktop('')).toBe(false)
+  expect(native).not.toHaveBeenCalled()
 })

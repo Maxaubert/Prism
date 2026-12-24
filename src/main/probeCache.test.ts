@@ -55,6 +55,22 @@ describe('the probe cache', () => {
     expect(calls).toBe(0)
   })
 
+  it('does not keep a probe that said nothing, and still shares it while it runs', async () => {
+    let calls = 0
+    const probed = createProbeCache(
+      async () => {
+        calls += 1
+        return calls === 1 ? null : info
+      },
+      async () => 1
+    )
+    expect(await Promise.all([probed('a.mkv'), probed('a.mkv')])).toEqual([null, null])
+    expect(calls).toBe(1)
+    expect(await probed('a.mkv')).toBe(info)
+    expect(await probed('a.mkv')).toBe(info)
+    expect(calls).toBe(2)
+  })
+
   it('does not keep a probe that threw', async () => {
     let calls = 0
     const probed = createProbeCache(

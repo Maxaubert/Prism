@@ -7,10 +7,10 @@ import { userPaths } from '../paths'
 import { AUDIO_SCHEME } from '../audioSidecar'
 import { FIRST_AUDIO, needsSidecar } from '../ffmpeg'
 import { cancelConversion, convertVideo, planConversion } from '../videoConvert'
-import { createConvertWaiters } from '../convertWaiters'
+import { createConvertWaiters, type ConvertAsk } from '../convertWaiters'
 import { cancelPeaks, loadPeaks } from '../peaks'
 import { isMidi, renderMidi } from '../midi'
-import { readAsVtt, sidecarsFor, type SubTrack } from '../subtitles'
+import { pickedTracks, readAsVtt, sidecarsFor, type SubTrack } from '../subtitles'
 import type { MediaProbe } from '@shared/types'
 import { exists } from '../fsUtil'
 import { MEDIA_SCHEME } from '../mediaProtocol'
@@ -32,7 +32,7 @@ const NO_PICTURE = E2E ? (process.env.PRISM_E2E_NO_PICTURE ?? '') : ''
 /** Subtitles, the audio sidecar, peaks and probes, MIDI, video conversion, documents. */
 export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
   const { pickedSubs, readable, wall } = ctx
-  const { docHtmlOf, probeCached, live } = ready
+  const { docHtmlOf, probeCached, live, positions } = ready
   /* ----- subtitles ----- */
 
   // Sidecar tracks for a video (same name, same folder or Subs/), and their
@@ -44,7 +44,12 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
       dirname(p),
       tracks.map((track) => dirname(track.path))
     )
-    return tracks
+    // The ones chosen by hand before, in the dialog below: that choice still
+    // stands after a restart. Only the files, never their folders, and only
+    // from main's own record, not from what a page says was chosen.
+    const picked = await pickedTracks(tracks, await positions.pickedFor(p))
+    for (const t of picked) pickedSubs.add(t.path)
+    return [...tracks, ...picked]
   })
   /**
    * A subtitle file the user points at (2026-08-27), for the tracks the
@@ -69,6 +74,7 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
     if (r.canceled || !r.filePaths.length) return null
     const p = r.filePaths[0]
     pickedSubs.add(p)
+    if (typeof near === 'string') void positions.notePicked(near, p)
     return { path: p, label: basename(p) }
   })
   ipcMain.handle(CALL.subsRead, async (_e, p: string): Promise<string | null> =>
@@ -200,29 +206,34 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
   /**
    * WHAT EACH WINDOW IS STILL WAITING FOR (tab tear-off step 1, 2026-10-29):
    * a page that closes never sends its cancel, so its asks are cancelled
-   * here when it goes, or a film nobody can see goes on converting. Counted
-   * per source: settled by the page's own cancel or by the answer.
+   * here when it goes, or a film nobody can see goes on converting. The asks
+   * themselves, per source: each is over once, by the page's own cancel or by
+   * its answer. A count took a cancelled ask off twice when its ffmpeg ended
+   * after the user had come back, and the new ask could not be cancelled.
    */
-  const pageAsks = new Map<number, Map<string, number>>()
-  const asksOf = (sender: Electron.WebContents): Map<string, number> => {
+  const pageAsks = new Map<number, Map<string, Set<ConvertAsk>>>()
+  const asksOf = (sender: Electron.WebContents): Map<string, Set<ConvertAsk>> => {
     let asks = pageAsks.get(sender.id)
     if (!asks) {
       const id = sender.id
       asks = new Map()
       pageAsks.set(id, asks)
       sender.once('destroyed', () => {
-        for (const [source, n] of pageAsks.get(id) ?? [])
-          for (let i = 0; i < n; i += 1) converting.cancel(source)
+        for (const [source, open] of pageAsks.get(id) ?? []) for (let i = open.size; i > 0; i -= 1) converting.cancel(source)
         pageAsks.delete(id)
       })
     }
     return asks
   }
-  const settle = (page: number, source: string): void => {
+  /** One of this page's asks is over: this one, or the oldest when the page
+   *  only names the film. False when it was not open any more. */
+  const settle = (page: number, source: string, ask?: ConvertAsk): boolean => {
     const asks = pageAsks.get(page)
-    const n = asks?.get(source) ?? 0
-    if (n > 1) asks?.set(source, n - 1)
-    else asks?.delete(source)
+    const open = asks?.get(source)
+    const over = ask ?? open?.values().next().value
+    if (!open || !over || !open.delete(over)) return false
+    if (!open.size) asks?.delete(source)
+    return true
   }
   ipcMain.handle(
     CALL.videoConvert,
@@ -240,7 +251,7 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
       // 2026-10-16). The probe is the shared one the player already asked.
       const ask = converting.join(p)
       const mine = asksOf(e.sender)
-      mine.set(p, (mine.get(p) ?? 0) + 1)
+      mine.set(p, (mine.get(p) ?? new Set<ConvertAsk>()).add(ask))
       try {
         const info = await probeCached(p)
         const plan = planConversion(info, extname(p))
@@ -267,7 +278,7 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
         return { error: err instanceof Error ? err.message : 'conversion failed' }
       } finally {
         converting.done(ask)
-        settle(page, p)
+        settle(page, p, ask)
       }
     }
   )
@@ -275,8 +286,9 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
   // file while a whole film was being re-encoded behind it (2026-08-28).
   ipcMain.on(CALL.videoCancel, (e, source: string) => {
     if (typeof source !== 'string') return
-    settle(e.sender.id, source)
-    converting.cancel(source)
+    // Only a page that asked can take its ask back: a cancel that crossed the
+    // answer on the way must not count against another window's film.
+    if (settle(e.sender.id, source)) converting.cancel(source)
   })
 
   /* ----- a picture this PC cannot decode (2026-11-08, liveVideo.ts) ----- */
