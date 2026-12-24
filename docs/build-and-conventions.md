@@ -2,8 +2,8 @@
   `app.asar` takes `out/`, `package.json` and the modules `dependencies` reach, nothing else, and
   `tools/check-packed.mjs` fails the build on any other entry or on a missing licence in `resources/bin`.
   Page scripts are minified with function names kept, so the diagnostics log still names them. Only the
-  `en-US` and `nb` Chromium packs ship; the order of names follows Windows' own locale in every language
-  (`shared/path.ts`), while a page's default formats fall back to English where there is no pack.
+  `en-US` and `nb` Chromium packs ship. In another language a page's default formats fall back to English,
+  and main tells it which locale to sort names in (`src/main/sortLocale.ts`).
 - **After a re-pin of ffmpeg or FluidSynth**, update the list in `tools/gather-licences.mjs` and run it: it
   gathers the licence texts of the libraries built into them into `build/licences/`, which ships.
 # Build, test, release and conventions

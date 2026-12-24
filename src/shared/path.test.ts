@@ -213,7 +213,7 @@ describe('the language names are sorted in', () => {
   }
   afterEach(() => vi.unstubAllGlobals())
 
-  it('is the one main says Windows uses, not the page default', async () => {
+  it('is the one main says, not the page default', async () => {
     expect(await sortedIn('nb-NO')).toEqual(['apple', 'zebra', 'ål'])
     expect(await sortedIn('sv-SE')).toEqual(['apple', 'zebra', 'ål'])
     expect(await sortedIn('en-GB')).toEqual(['ål', 'apple', 'zebra'])

@@ -127,11 +127,9 @@ export function volumeOf(p: string): string {
 const collator = nameCollator()
 
 /**
- * In Windows' own language, in main and in the page alike. A page's default is
- * Chromium's, which is English for every language whose pack Prism does not ship
- * (2026-12-24, `electronLanguages`), and a Swedish or Danish list would then sort
- * its å under a. Main says the locale to the page (`window.prism.sortLocale`);
- * main itself and the phone page have none and use their own default.
+ * In the default language, except in a page whose language has no Chromium pack
+ * (2026-12-24, `electronLanguages`): its default is then English, and main says
+ * which locale to sort in instead (`window.prism.sortLocale`, main/sortLocale.ts).
  */
 function nameCollator(): Intl.Collator {
   const { prism } = globalThis as { prism?: { sortLocale?: string } }
