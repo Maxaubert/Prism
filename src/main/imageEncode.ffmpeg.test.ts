@@ -1,5 +1,5 @@
 import { execFile as nodeExecFile, execFileSync } from 'child_process'
-import { existsSync, mkdtempSync, writeFileSync } from 'fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -94,6 +94,37 @@ describe.skipIf(!HAS)('the copy encoder, for real (#474)', () => {
     expect(await encodeImage(TOOLS, opaque, join(dir, 'opaque.avif'), 'avif')).toBe(true)
     expect(streams(join(dir, 'clear.avif'))).toBe(2)
     expect(streams(join(dir, 'opaque.avif'))).toBe(1)
+  }, 60000)
+
+  it("no copy carries the camera's EXIF (the filter names it by number, which an ffmpeg update could move)", async () => {
+    const plain = join(dir, 'plain.jpg')
+    ff('-f', 'lavfi', '-i', 'color=c=red:s=32x16', '-frames:v', '1', plain)
+    // One big-endian TIFF directory: Make, and Orientation 6 (a quarter turn).
+    const make = Buffer.from('SECRETCAM\0', 'latin1')
+    const tiff = Buffer.alloc(38)
+    tiff.write('MM\0*', 0, 'latin1')
+    tiff.writeUInt32BE(8, 4)
+    tiff.writeUInt16BE(2, 8)
+    tiff.writeUInt16BE(0x010f, 10)
+    tiff.writeUInt16BE(2, 12)
+    tiff.writeUInt32BE(make.length, 14)
+    tiff.writeUInt32BE(38, 18)
+    tiff.writeUInt16BE(0x0112, 22)
+    tiff.writeUInt16BE(3, 24)
+    tiff.writeUInt32BE(1, 26)
+    tiff.writeUInt16BE(6, 30)
+    const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff, make])
+    const jpeg = readFileSync(plain)
+    const src = join(dir, 'camera.jpg')
+    writeFileSync(src, Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, body.length + 2]), body, jpeg.subarray(2)]))
+    // The control: a plain convert to PNG does carry it.
+    ff('-i', src, join(dir, 'leaks.png'))
+    expect(readFileSync(join(dir, 'leaks.png')).includes('SECRETCAM')).toBe(true)
+    for (const [format, ext] of [['jpeg', 'jpg'], ['png', 'png'], ['webp', 'webp'], ['avif', 'avif'], ['jxl', 'jxl']] as const) {
+      const out = join(dir, `clean.${ext}`)
+      expect(await encodeImage(TOOLS, src, out, format), format).toBe(true)
+      expect(readFileSync(out).includes('SECRETCAM'), format).toBe(false)
+    }
   }, 60000)
 
   it('a file ffmpeg cannot read is no copy', async () => {

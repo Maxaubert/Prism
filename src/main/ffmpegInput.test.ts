@@ -30,7 +30,18 @@ describe('the input arguments', () => {
     const a = inputArgs('C:\\f\\a, b.mkv')
     expect(a.slice(-2)).toEqual(['-i', 'C:\\f\\a, b.mkv'])
     expect(a[0]).toBe('-format_whitelist')
-    expect(probeArgs('C:\\f\\a.mkv')).toEqual([a[0], a[1], 'C:\\f\\a.mkv'])
+    expect(probeArgs('C:\\f\\a.mkv')).toEqual([...a.slice(0, -2), 'C:\\f\\a.mkv'])
+  })
+
+  it('allow the disk and no other protocol', () => {
+    const a = inputArgs('C:\\f\\a.mkv')
+    expect(a[a.indexOf('-protocol_whitelist') + 1]).toBe('file')
+  })
+
+  it('leave out image2 for an SVG name, which would pick the SVG decoder', () => {
+    const formats = (f: string): string[] => inputArgs(f)[1].split(',')
+    for (const f of ['C:\\f\\a.svg', 'C:\\f\\A.SVGZ']) expect(formats(f), f).not.toContain('image2')
+    for (const f of ['C:\\f\\a.tga', 'C:\\f\\svg.png', 'C:\\f.svg\\a.tga']) expect(formats(f), f).toContain('image2')
   })
 
   it('name no format twice, and none that is made of several files', () => {
@@ -122,5 +133,82 @@ describe.skipIf(!HAS)('the formats, with the bundled ffmpeg', () => {
     expect(formatOf([list])).toBe('dash')
     expect(() => formatOf(probeArgs(list))).toThrow()
     expect(() => ff(...inputArgs(list), '-frames:v', '1', '-f', 'null', '-')).toThrow()
+  })
+
+  it('never run a VapourSynth script, nor open one as anything else', () => {
+    const script = join(dir, 'film.vpy')
+    writeFileSync(script, 'import vapoursynth as vs\nvs.core.std.BlankClip().set_output()\n')
+    expect(() => formatOf(probeArgs(script))).toThrow()
+    // Even when the format is named, the list refuses it before it is read.
+    expect(() => ff('-f', 'vapoursynth', ...inputArgs(script), '-frames:v', '1', '-f', 'null', '-')).toThrow(
+      /Format not on whitelist/
+    )
+  })
+
+  it('never reach the SVG decoder, by content or by name', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48" fill="red"/></svg>'
+    // A comment longer than what ffmpeg looks at first: only the name says SVG.
+    const hidden = `<!-- ${'x'.repeat(9000)} -->${svg}`
+    const all: [string, string][] = [
+      ['plain.svg', svg],
+      ['a{b}.svg', svg],
+      ['hidden.svg', hidden],
+      ['HIDDEN2.SVG', hidden],
+      ['plain.png', svg],
+      ['a{b}.png', svg],
+      ['n%d.png', svg],
+      ['hidden.png', hidden]
+    ]
+    for (const [name, text] of all) {
+      const file = join(dir, name)
+      writeFileSync(file, text)
+      expect(() => ff(...inputArgs(file), '-frames:v', '1', '-f', 'null', '-'), name).toThrow()
+    }
+    // The control: without the lists this build does draw it.
+    ff('-i', join(dir, 'hidden.svg'), '-frames:v', '1', '-f', 'null', '-')
+  }, 60_000)
+
+  it('open no address, whatever protocol the build has', () => {
+    // Refused by the list, before anything is asked of the network.
+    for (const url of ['http://127.0.0.1:9/a.mp4', 'https://127.0.0.1:9/a.mp4', 'libcurl:http://127.0.0.1:9/a.mp4', 'tcp://127.0.0.1:9', 'concat:a.mp4', 'data:text/plain,x'])
+      expect(() => ff(...inputArgs(url), '-f', 'null', '-'), url).toThrow(/not on whitelist 'file'/)
+  }, 60_000)
+
+  it('open a photo that holds more pictures (a gain map, a preview) as its main one', () => {
+    ff('-f', 'lavfi', '-i', 'color=c=red:s=64x48', '-frames:v', '1', 'main.jpg')
+    ff('-f', 'lavfi', '-i', 'color=c=blue:s=128x96', '-frames:v', '1', 'second.jpg')
+    const main = readFileSync(join(dir, 'main.jpg'))
+    const second = readFileSync(join(dir, 'second.jpg'))
+    // CIPA DC-007: an APP2 "MPF" segment with an index of the pictures,
+    // whose offsets count from the segment's own TIFF header.
+    const tiff = Buffer.alloc(82)
+    tiff.write('MM\0*', 0, 'latin1')
+    tiff.writeUInt32BE(8, 4)
+    tiff.writeUInt16BE(3, 8)
+    const entry = (at: number, tag: number, type: number, count: number): void => {
+      tiff.writeUInt16BE(tag, at)
+      tiff.writeUInt16BE(type, at + 2)
+      tiff.writeUInt32BE(count, at + 4)
+    }
+    entry(10, 0xb000, 7, 4)
+    tiff.write('0100', 18, 'latin1')
+    entry(22, 0xb001, 4, 1)
+    tiff.writeUInt32BE(2, 30)
+    entry(34, 0xb002, 7, 32)
+    tiff.writeUInt32BE(50, 42)
+    const whole = main.length + 8 + tiff.length
+    tiff.writeUInt32BE(0x20030000, 50)
+    tiff.writeUInt32BE(whole, 54)
+    tiff.writeUInt32BE(0x00010001, 66)
+    tiff.writeUInt32BE(second.length, 70)
+    tiff.writeUInt32BE(whole - 10, 74)
+    const head = Buffer.from([0xff, 0xe2, 0, 6 + tiff.length, 0x4d, 0x50, 0x46, 0])
+    const photo = join(dir, 'photo.jpg')
+    writeFileSync(photo, Buffer.concat([main.subarray(0, 2), head, tiff, main.subarray(2), second]))
+    expect(formatOf(probeArgs(photo))).toBe('jpeg_mpf')
+    const size = (vf: string[]): number =>
+      ff(...inputArgs(photo), '-frames:v', '1', ...vf, '-f', 'rawvideo', '-pix_fmt', 'gray', '-').length
+    expect(size([])).toBe(64 * 48)
+    expect(size(['-filter_complex', '[0:v]null[v]', '-map', '[v]'])).toBe(64 * 48)
   })
 })
