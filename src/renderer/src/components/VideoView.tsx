@@ -544,7 +544,9 @@ export function VideoView({
       // and the bar unmounting is such a change - so the controls hid and
       // woke themselves a frame later, for ever. Real movement arrives on the
       // window's pointermove, which content changes do not fire.
-      style={{ cursor: chromeOn ? 'default' : 'none' }}
+      // A size container: the forced ratios measure themselves against it
+      // (lib/videoFit).
+      style={{ cursor: chromeOn ? 'default' : 'none', containerType: 'size' }}
       // Right-click anywhere on the picture: the menu VLC taught everyone to
       // expect. The controls come up with it, as VLC's do.
       onContextMenu={(e) => {

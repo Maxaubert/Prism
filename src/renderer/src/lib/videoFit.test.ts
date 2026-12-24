@@ -18,6 +18,10 @@ describe('the picture-fit modes', () => {
     const r = fitStyle('16:9')
     expect(r.style.aspectRatio).toBe('16 / 9')
     expect(r.className).toContain('max-h-full')
+    // The largest box of that shape that fits BOTH ways: a full height with a
+    // max width squashed the picture in a stage narrower than the ratio.
+    expect(r.style.width).toBe('min(100cqw, 100cqh * 16 / 9)')
+    expect(r.style.height).toBe('auto')
     expect(fitStyle('4:3').style.aspectRatio).toBe('4 / 3')
   })
 
