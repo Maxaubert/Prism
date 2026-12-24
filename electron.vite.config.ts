@@ -115,7 +115,21 @@ export default defineConfig({
     optimizeDeps: { exclude: ['prism-term-core'] },
     plugins: [react(), tailwindcss(), pdfSideData()],
     build: {
+      // Smaller scripts to read and parse at every window's start (2026-12-24).
+      // Functions and classes keep their names, so the stacks in the diagnostics
+      // log still say where a page was. The styles stay as they are.
+      minify: 'oxc',
+      cssMinify: false,
       rollupOptions: {
+        output: {
+          minify: {
+            compress: { keepNames: { function: true, class: true } },
+            mangle: { keepNames: true },
+            codegen: true
+          },
+          // The licence notices in the libraries travel with them.
+          comments: { legal: true }
+        },
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           // The phone page (#104): served over the LAN by src/main/phone, out

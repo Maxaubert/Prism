@@ -47,4 +47,10 @@ describe('bundled licences', () => {
     for (const text of [notices, read('README.md')])
       for (const [, name] of text.matchAll(/resources\/bin\/(LICEN[^`\s]+|License[^`\s]+)`/g)) expect(shipped).toContain(name)
   })
+
+  // The build drops plain comments, and hls.js keeps these two notices in one.
+  it('carry the notices of the parts inside hls.js', () => {
+    expect(notices).toContain('Copyright (c) 2015-2016, DASH Industry Forum.')
+    expect(notices).toContain('Copyright 2013 vtt.js Contributors')
+  })
 })
