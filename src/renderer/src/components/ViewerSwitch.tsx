@@ -119,7 +119,7 @@ export function ViewerSwitch(props: ViewerSwitchProps): JSX.Element {
           path={mode === 'member' ? undefined : file.path}
           dragPath={mode === 'member' || readOnlyFile(file) ? undefined : file.path}
           name={file.name}
-          onToggleFullscreen={toggle}
+          onToggleFullscreen={props.onToggleFullscreen}
           onStep={props.onStep}
           canStep={props.canStep}
           fullscreen={props.fullscreen}
@@ -152,7 +152,7 @@ export function ViewerSwitch(props: ViewerSwitchProps): JSX.Element {
             url={url}
             path={mode === 'member' ? undefined : file.path}
             fullscreen={props.fullscreen}
-            onToggleFullscreen={toggle}
+            onToggleFullscreen={props.onToggleFullscreen}
           />
         </Suspense>
       )
@@ -170,7 +170,7 @@ export function ViewerSwitch(props: ViewerSwitchProps): JSX.Element {
           <ComicView
             path={file.path}
             name={file.name}
-            onToggleFullscreen={toggle}
+            onToggleFullscreen={props.onToggleFullscreen}
             fullscreen={props.fullscreen ?? false}
           />
         </Suspense>

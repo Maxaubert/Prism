@@ -33,11 +33,17 @@ export function fitStyle(fit: VideoFit): { className: string; style: React.CSSPr
     case '16:9':
     case '4:3':
       // The picture is forced to that shape, and still kept inside the window:
-      // object-fill does the forcing, aspect-ratio does the shape, and the max
-      // rules stop a wide window from pushing it off the top and bottom.
+      // object-fill does the forcing, aspect-ratio does the shape, and the
+      // width is the largest that fits BOTH ways, measured against the stage
+      // (VideoView makes it a size container). A full height with a max width
+      // squashed the picture to any stage narrower than the ratio.
       return {
         className: 'max-h-full max-w-full object-fill',
-        style: { aspectRatio: fit.replace(':', ' / '), height: '100%', width: 'auto' }
+        style: {
+          aspectRatio: fit.replace(':', ' / '),
+          height: 'auto',
+          width: `min(100cqw, 100cqh * ${fit.replace(':', ' / ')})`
+        }
       }
     default:
       return { className: 'h-full w-full object-contain', style: {} }

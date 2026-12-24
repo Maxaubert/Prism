@@ -1,5 +1,6 @@
 import type { OpenPayload } from '@shared/types'
 import type { TabCarry } from '@shared/tabTear'
+import type { Mark } from '../playState'
 import type { Tab } from './tabs'
 
 /**
@@ -22,7 +23,7 @@ export interface CarrySources {
   level(tabId: string): { vol: number; muted: boolean }
   rate(tabId: string): number
   mediaKey(path: string): string
-  mark(key: string): { t: number; paused: boolean } | undefined
+  mark(key: string): Mark | undefined
   docPos(path: string): number
   passwords(paths: readonly string[]): Array<{ path: string; password: string }>
   listing(path: string): { path: string; listing: NonNullable<OpenPayload['listing']>['listing'] } | null
@@ -32,8 +33,7 @@ export interface CarrySources {
 export interface CarrySinks {
   setLevel(tabId: string, level: { vol: number; muted: boolean }): void
   setRate(tabId: string, rate: number): void
-  rememberTime(key: string, t: number): void
-  rememberPaused(key: string, paused: boolean): void
+  restoreMark(key: string, mark: Mark): void
   rememberDocPos(key: string, value: number): void
   rememberPassword(path: string, password: string): void
 }
@@ -107,7 +107,7 @@ export function carryOf(tab: Tab, src: CarrySources): TabCarry {
     },
     buffers,
     level: { ...src.level(tab.id), rate: src.rate(tab.id) },
-    ...(key && mark ? { marks: [{ key, t: mark.t, paused: mark.paused }] } : {}),
+    ...(key && mark ? { marks: [{ key, ...mark }] } : {}),
     ...(shown && pos > 0 ? { docPos: [{ key: shown, value: pos }] } : {}),
     passwords: src.passwords(places),
     ...(listing ? { listing } : {})
@@ -125,10 +125,7 @@ export function applyCarry(carry: TabCarry, sinks: CarrySinks): OpenPayload {
     sinks.setLevel(id, { vol: carry.level.vol, muted: carry.level.muted })
     sinks.setRate(id, carry.level.rate)
   }
-  for (const m of carry.marks ?? []) {
-    if (m.t > 0) sinks.rememberTime(m.key, m.t)
-    sinks.rememberPaused(m.key, m.paused)
-  }
+  for (const { key, ...mark } of carry.marks ?? []) sinks.restoreMark(key, mark)
   for (const d of carry.docPos ?? []) sinks.rememberDocPos(d.key, d.value)
   for (const p of carry.passwords ?? []) sinks.rememberPassword(p.path, p.password)
   return {

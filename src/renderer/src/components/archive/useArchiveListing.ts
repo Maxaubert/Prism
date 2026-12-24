@@ -8,7 +8,8 @@ import type { Entry } from './entry'
 // container can be written, and the reload (with a password once one is
 // asked for). Re-read whenever App bumps `refreshKey`.
 
-export type Listing = Entry[] | null | 'error' | 'locked'
+/** `cancelled`: locked, and the user closed the password question. */
+export type Listing = Entry[] | null | 'error' | 'locked' | 'cancelled'
 
 export function useArchiveListing(
   path: string,

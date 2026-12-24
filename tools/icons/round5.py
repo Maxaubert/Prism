@@ -10,9 +10,8 @@ falls on a real pixel boundary when the icon renders at 16px, and anything
 meant to be symmetric is centred on 8 with an even width. The rest of the
 round is archive ideas that owe nothing to the folder.
 """
-from PIL import Image, ImageDraw
 
-from icons import S, DARK, WHITE, GREY, ACCENT, ACCENT_HI, tile, done
+from icons import DARK, WHITE, GREY, ACCENT, ACCENT_HI, tile, done
 
 
 def g(n, k):

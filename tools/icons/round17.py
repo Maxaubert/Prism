@@ -86,7 +86,7 @@ def sixteenth(d, n, box, col, _k=None):
 def quarter(d, n, box, col, _k=None):
     """No flag at all: the quietest note, and the one that never smudges."""
     x0, y0, x1, y1 = box
-    w, h = x1 - x0, y1 - y0
+    w = x1 - x0
     hw = w * 0.56
     hx, hy = x0 + hw / 2 + w * 0.08, y1 - (hw / 1.4) / 2
     t = w * 0.17

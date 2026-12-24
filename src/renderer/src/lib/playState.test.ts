@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { forgetPaused, intendToPlay, rememberPaused, rememberTime, sessionTime, wasPaused, wasPlaying, whenIntended, carriesOn, heldPaused, pauseQuietly, wasQuietPause, startsOnIntent } from './playState'
+import { forgetPaused, intendToPlay, rememberPaused, rememberTime, sessionTime, wasPaused, wasPlaying, whenIntended, markOf, restoreMark, carriesOn, heldPaused, pauseQuietly, wasQuietPause, startsOnIntent } from './playState'
 
 beforeEach(() => {
   forgetPaused('a')
@@ -162,5 +162,25 @@ describe('startsOnIntent (audit #22)', () => {
     expect(startsOnIntent(player(true, false), true)).toBe(false)
     expect(startsOnIntent(player(false, false))).toBe(false)
     expect(startsOnIntent(null)).toBe(false)
+  })
+})
+
+describe('a mark that moves with its file or its tab', () => {
+  it('a film that ended is still not one you paused', () => {
+    rememberTime('mark-from', 90)
+    rememberPaused('mark-from', true, false)
+    restoreMark('mark-to', markOf('mark-from'))
+    expect([wasPaused('mark-to'), heldPaused('mark-to'), carriesOn('mark-to')]).toEqual([true, false, true])
+    expect(sessionTime('mark-to')).toBe(90)
+  })
+  it('a film you paused stays paused by you', () => {
+    rememberPaused('mark-mine', true)
+    restoreMark('mark-mine-to', markOf('mark-mine'))
+    expect(heldPaused('mark-mine-to')).toBe(true)
+  })
+  it('a file never seen gets no mark, so it does not start by itself', () => {
+    restoreMark('mark-new', markOf('mark-unseen'))
+    expect(markOf('mark-new')).toBeUndefined()
+    expect(wasPlaying('mark-new')).toBe(false)
   })
 })

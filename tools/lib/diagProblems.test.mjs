@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isContext, isProblem, opSummary } from './diagProblems.mjs'
+import { isContext, isProblem, opSummary, sinceMs } from './diagProblems.mjs'
 
 /** The way the clipboard was written, as the log names it (a word, never a process started here). */
 const PS = 'powershell'
@@ -70,5 +70,19 @@ describe('a stall nobody could see is no problem (owner, 2026-11-06)', () => {
     for (const k of ['session', 'startup', 'win-e', 'second-instance', 'standby', 'quit', 'lock-lost'])
       expect(isContext({ k })).toBe(true)
     expect(isProblem({ k: 'raise-slow', ms: 400 })).toBe(true)
+  })
+})
+
+describe('--since', () => {
+  it('reads a number and a unit, a bare number as minutes, and nothing as no limit', () => {
+    expect(sinceMs('10m')).toBe(600_000)
+    expect(sinceMs('1.5h')).toBe(5_400_000)
+    expect(sinceMs('5')).toBe(300_000)
+    expect(sinceMs(null)).toBeNull()
+  })
+
+  it('refuses what it cannot read instead of showing the whole log', () => {
+    expect(() => sinceMs('10min')).toThrow(/--since "10min" is not a time/)
+    expect(() => sinceMs('')).toThrow(/not a time/)
   })
 })

@@ -16,14 +16,15 @@ markers - the header explaining why Prism never takes a default, the macro
 definitions, the Capabilities keys - is hand-written prose that a generator has
 no business touching.
 
-    python gen_assoc.py
+    python gen_assoc.py            # rewrite assoc.nsh
+    python gen_assoc.py --stdout   # print it instead
 """
 import pathlib
 import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from extmap import kinds  # noqa: E402
+from extmap import ICON_AS, kinds  # noqa: E402
 from langs import EXTS as LANG_EXTS  # noqa: E402
 
 NSH = pathlib.Path(__file__).resolve().parents[2] / "build" / "installer" / "assoc.nsh"
@@ -89,7 +90,7 @@ def blocks():
         reg.append(f'  !insertmacro PRISM_PROGID "{pid}" "{desc}" "{icon}"\n')
     reg.append("\n")
     for e in exts:
-        reg.append(f'  !insertmacro PRISM_PROGID "{progid(e)}" "{describe(e, table[e])}" "{e}"\n')
+        reg.append(f'  !insertmacro PRISM_PROGID "{progid(e)}" "{describe(e, table[e])}" "{ICON_AS.get(e, e)}"\n')
     reg.append("\n")
     for e in exts:
         reg.append(f'  !insertmacro PRISM_EXT "{e}" "{progid(e)}"\n')
@@ -125,20 +126,33 @@ def span(text, macro, first_pat, last_pat):
 
 def splice(text, macro, body, first_pat, last_pat):
     a, b = span(text, macro, first_pat, last_pat)
+    # The markers of the last run go with the lines they wrap, or every run
+    # would add another pair.
+    while text[:a].endswith(BEGIN_REG):
+        a -= len(BEGIN_REG)
+    while text.startswith(END_REG, b):
+        b += len(END_REG)
     return text[:a] + BEGIN_REG + body + END_REG + text[b:]
 
 
-def main():
-    t = NSH.read_text(encoding="utf-8")
-    reg, unreg, n = blocks()
+def render(t):
+    """The installer script `t` with both generated blocks written anew."""
+    reg, unreg, _ = blocks()
     t = splice(t, "PRISM_REGISTER_TYPES", reg,
                "!insertmacro PRISM_PROGID", "!insertmacro PRISM_EXT ")
-    t = splice(t, "PRISM_UNREGISTER_TYPES", unreg,
-               'DeleteRegKey SHELL_CONTEXT "Software\\Classes\\Prism.',
-               "!insertmacro PRISM_UNEXT ")
+    return splice(t, "PRISM_UNREGISTER_TYPES", unreg,
+                  'DeleteRegKey SHELL_CONTEXT "Software\\Classes\\Prism.',
+                  "!insertmacro PRISM_UNEXT ")
+
+
+def main():
+    t = render(NSH.read_text(encoding="utf-8"))
+    if "--stdout" in sys.argv:
+        print(t, end="")
+        return
     NSH.write_text(t, encoding="utf-8")
     defined = len(set(re.findall(r'PRISM_PROGID\s+"([^"]+)"', t)))
-    print(f"{n} extensions, {defined} ProgIDs defined")
+    print(f"{len(kinds())} extensions, {defined} ProgIDs defined")
 
 
 if __name__ == "__main__":

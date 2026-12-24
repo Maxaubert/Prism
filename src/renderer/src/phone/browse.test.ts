@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { answerFor, crumbs, fileFromHit, isLocalPath, parentOf, samePath, scrollCrumbsToEnd, stepFile } from './browse'
+import { describe, expect, it, vi } from 'vitest'
+import { answerFor, crumbs, emptyNote, fileFromHit, isLocalPath, linkedFile, parentOf, samePath, scrollCrumbsToEnd, stepFile } from './browse'
 
 const f = (name: string) => ({
   path: `C:\\r\\${name}`,
@@ -78,5 +78,32 @@ describe('the crumb row and the search answer (audit #38, #48)', () => {
     expect(answerFor(a, 'x', 'C:\\B')).toBeNull()
     expect(answerFor(a, 'y', 'C:\\A')).toBeNull()
     expect(answerFor(null, 'x', 'C:\\A')).toBeNull()
+  })
+})
+
+describe('a folder with nothing to draw (audit #69, #192)', () => {
+  const file = f('a.mp4')
+  it('says why, and says nothing when there are rows', () => {
+    expect(emptyNote({ folders: [], files: [], unreadable: true })).toBe('Prism could not read this folder.')
+    expect(emptyNote({ folders: [], files: [] })).toBe('Nothing Prism can show here.')
+    expect(emptyNote({ folders: [], files: [file] })).toBeNull()
+    expect(emptyNote({ folders: [{ path: 'C:\\a', name: 'a' }], files: [] })).toBeNull()
+  })
+})
+
+describe('a link in a markdown opened from a search (audit #330)', () => {
+  const y = { ...f('y.md'), path: 'C:\\a\\sub\\y.md' }
+  const list = (answer: object) => vi.fn<(dir: string) => Promise<object>>(() => Promise.resolve(answer))
+  it('is looked up in the folder that holds the markdown', async () => {
+    const asked = list({ listing: { folders: [], files: [y] } })
+    await expect(linkedFile('c:\\A\\sub\\Y.md', 'C:\\a\\sub\\x.md', 'C:\\a', asked)).resolves.toBe(y)
+    expect(asked).toHaveBeenCalledWith('C:\\a\\sub')
+    await expect(linkedFile('C:\\a\\sub\\no.md', 'C:\\a\\sub\\x.md', 'C:\\a', asked)).resolves.toBeNull()
+  })
+  it('does not ask for the folder on screen again, and a folder that did not answer opens nothing', async () => {
+    const asked = list({ failed: 'no answer' })
+    await expect(linkedFile('C:\\a\\y.md', 'C:\\a\\x.md', 'c:\\A\\', asked)).resolves.toBeNull()
+    expect(asked).not.toHaveBeenCalled()
+    await expect(linkedFile('C:\\a\\sub\\y.md', 'C:\\a\\sub\\x.md', 'C:\\a', asked)).resolves.toBeNull()
   })
 })

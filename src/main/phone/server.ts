@@ -27,7 +27,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { createReadStream, promises as fsp } from 'fs' // own-fs: serveStatic, the phone bundle in app.asar
 import { stat as userStat, userFs } from '../userFs'
 import { basename, dirname, join, extname, normalize } from 'path'
-import { Readable } from 'node:stream'
+import { Readable, pipeline } from 'node:stream'
 import type {
   ArchiveListing,
   DirListing,
@@ -89,6 +89,32 @@ const REAP_MS = 10_000
 const HERE_SAVE_MS = 2000
 /** The cookie lives as long as a phone may sit idle. */
 const COOKIE_MAX_AGE_S = Math.floor(IDLE_MS / 1000)
+
+/**
+ * What the page and its assets are sent with. The policy is the app window's
+ * own (`index.html`), for a page on http: its scripts, workers and requests are
+ * this server's alone, no other page may frame it, and a picture may also be a
+ * data or blob url or come from https (a markdown's badges). Inline styles are
+ * the viewers' (CodeMirror, documents). `wasm-unsafe-eval` is pdf.js decoding
+ * JPEG 2000 and JBIG2; its worker takes its policy from its OWN answer, so
+ * every asset carries this, not the page alone.
+ */
+const PAGE_HEADERS = {
+  'content-security-policy': [
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: https:",
+    "font-src 'self' data: blob:",
+    "object-src 'none'",
+    "frame-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'"
+  ].join('; '),
+  'x-content-type-options': 'nosniff'
+}
 
 /** What a paired phone may read (`phoneAccess.ts`), handed in so a test can
  *  hold the same rule over its own temp folders. */
@@ -191,6 +217,14 @@ function json(res: ServerResponse, status: number, body: unknown): void {
     'cache-control': 'no-store'
   })
   res.end(text)
+}
+
+/** A stream as the rest of an answer. Whichever side ends first closes the
+ *  other, also when the phone hung up before the stream was made: a plain
+ *  `pipe` stalls there and keeps the file open. */
+function send(from: Readable, res: ServerResponse): void {
+  if (res.destroyed) return void from.destroy()
+  pipeline(from, res, () => undefined)
 }
 
 /** Thrown by `readBody` past the cap; the route turns it into a 413. */
@@ -390,17 +424,19 @@ export class PhoneServer {
       // unused for 30 days is forgotten here; one in use gets a new token
       // about once a day, set on this very answer.
       const now = this.now()
-      const { hit, expired } = resolve(this.state, tokenOf(req.headers.cookie), now)
+      const sent = tokenOf(req.headers.cookie)
+      const { hit, expired } = resolve(this.state, sent, now)
       if (expired.length) {
         for (const p of expired) this.dropGrants(p.id)
         this.deps.onChange()
       }
       if (!hit) return void json(res, 401, { error: 'not paired' })
       const phone = hit.phone
-      if (hit.rotated) {
-        res.setHeader('set-cookie', tokenCookie(phone.token, COOKIE_MAX_AGE_S))
-        this.deps.onChange()
-      }
+      // The new cookie goes on EVERY answer to a request still on the old one,
+      // not only the answer that rotated it: that one may never reach the phone
+      // (a request given up on), and the phone would be out after the grace.
+      if (phone.token !== sent) res.setHeader('set-cookie', tokenCookie(phone.token, COOKIE_MAX_AGE_S))
+      if (hit.rotated) this.deps.onChange()
       touch(this.state, phone.id, now)
       this.seen.set(phone.id, now)
 
@@ -429,19 +465,9 @@ export class PhoneServer {
       return void json(res, 429, { error: 'too many attempts, wait a minute' })
     hits.push(now)
     this.pairHits.set(from, hits)
-    let raw: string
-    try {
-      raw = await readBody(req)
-    } catch (err) {
-      if (err instanceof TooLarge) return void json(res, 413, { error: 'too large' })
-      return void json(res, 400, { error: 'bad request' })
-    }
-    let body: { code?: unknown; name?: unknown }
-    try {
-      body = JSON.parse(raw) as typeof body
-    } catch {
-      return void json(res, 400, { error: 'bad request' })
-    }
+    const read = await readJson(req)
+    if ('status' in read) return void json(res, read.status, { error: read.error })
+    const body = read.body as { code?: unknown; name?: unknown } | null
     if (!body || typeof body !== 'object' || typeof body.code !== 'string') {
       return void json(res, 400, { error: 'no code' })
     }
@@ -765,10 +791,7 @@ export class PhoneServer {
     out['x-content-type-options'] = 'nosniff'
     res.writeHead(r.status, out)
     if (!r.body) return void res.end()
-    const node = Readable.fromWeb(r.body as never)
-    node.on('error', () => res.destroy())
-    res.on('close', () => node.destroy())
-    node.pipe(res)
+    send(Readable.fromWeb(r.body as never), res)
   }
 
   /**
@@ -835,15 +858,13 @@ export class PhoneServer {
     } catch {
       return void json(res, 404, { error: 'not found' })
     }
+    if (res.destroyed) return // the phone hung up while this was being made
     res.writeHead(200, {
       'content-type': type,
       'content-length': String(st.size),
       'cache-control': cache
     })
-    const s = userFs.createReadStream(full)
-    s.on('error', () => res.destroy())
-    res.on('close', () => s.destroy())
-    s.pipe(res)
+    send(userFs.createReadStream(full), res)
   }
 
   /** The phone bundle out of the renderer dir; in dev, out of vite's server. */
@@ -865,8 +886,7 @@ export class PhoneServer {
         'content-type': r.headers.get('content-type') ?? 'application/octet-stream'
       })
       if (!r.body) return void res.end()
-      Readable.fromWeb(r.body as never).pipe(res)
-      return
+      return send(Readable.fromWeb(r.body as never), res)
     }
     const rel = file || 'phone.html'
     const base = normalize(this.deps.rendererDir)
@@ -881,7 +901,9 @@ export class PhoneServer {
       return void json(res, 404, { error: 'not found' })
     }
     if (!st.isFile()) return void json(res, 404, { error: 'not found' })
+    if (res.destroyed) return
     res.writeHead(200, {
+      ...PAGE_HEADERS,
       'content-type': assetMime(full),
       'content-length': String(st.size),
       // Vite hashes its asset names, so those can be cached forever; the page
@@ -890,8 +912,6 @@ export class PhoneServer {
         ? 'public, max-age=31536000, immutable'
         : 'no-cache'
     })
-    const s = createReadStream(full)
-    s.on('error', () => res.destroy())
-    s.pipe(res)
+    send(createReadStream(full), res)
   }
 }

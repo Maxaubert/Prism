@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest'
-import { setStyle, setHeight, setPos, applyPreset, vizState } from './vizStore'
+import { setStyle, applyPreset, vizState, visibleThemes } from './vizStore'
+import { ACCENT_THEME_ID, THEMES } from './styles'
 
 /**
  * A visualizer is a preset, not a shape.
@@ -11,7 +12,7 @@ import { setStyle, setHeight, setPos, applyPreset, vizState } from './vizStore'
  * at less than half its intended size and a wall of bars floated mid-window.
  *
  * The hand-set case is the other half of it: numbers a person chose must survive
- * a change of shape, or the height slider is a trap.
+ * a change of shape. Nothing sets them any more, but a saved look still can.
  */
 
 const preset = (id: string): Parameters<typeof applyPreset>[0] => {
@@ -38,14 +39,14 @@ describe('changing the visualizer shape', () => {
   })
 
   it('leaves a height the user chose alone', () => {
-    setHeight(70)
+    applyPreset({ ...preset('caps'), height: 70 })
     setStyle('ripples')
     expect(vizState().height).toBe(70)
     expect(vizState().style).toBe('ripples')
   })
 
   it('leaves a position the user chose alone', () => {
-    setPos(30)
+    applyPreset({ ...preset('caps'), pos: 30 })
     setStyle('clean-wall')
     expect(vizState().pos).toBe(30)
   })
@@ -54,5 +55,12 @@ describe('changing the visualizer shape', () => {
     const before = vizState().height
     setStyle('not-a-real-style')
     expect(vizState().height).toBe(before)
+  })
+})
+
+describe('the colour schemes on offer', () => {
+  it('are all of them but the accent, whatever an old version hid', () => {
+    localStorage.setItem('prism.viz.removedThemes', JSON.stringify(['neon']))
+    expect(visibleThemes().map((t) => t.id)).toEqual(THEMES.map((t) => t.id).filter((id) => id !== ACCENT_THEME_ID))
   })
 })

@@ -90,9 +90,13 @@ body {
  * have nothing to do with the phone.
  */
 
-/* The bar is never thinner than a row, whatever it is holding. */
+/* The bar is never thinner than a row, whatever it is holding. It ends at the
+   screen's bottom edge, where an iPhone keeps its home indicator (audit #232):
+   the band reaches the edge and the controls stay above the system's strip, as
+   the cog's sheet below already reckons. 10px is the row's own padding. */
 [data-phone-stage] [data-transport-row] {
-  min-height: var(--phone-row);
+  min-height: calc(var(--phone-row) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
 }
 
 /*

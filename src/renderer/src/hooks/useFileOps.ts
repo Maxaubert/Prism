@@ -26,7 +26,7 @@ import {
   movedPath,
   restoreMoveViews
 } from '../lib/moveViews'
-import { sessionTime, wasPaused, wasPlaying, rememberTime, rememberPaused } from '../lib/playState'
+import { markOf, restoreMark, wasPlaying, type Mark } from '../lib/playState'
 import { movedOn } from '../lib/fileOpsFollow'
 import { type UndoOps, undoEntry, redoEntry } from '../lib/undoApply'
 import { entryPlaces, entrySize, entryStoppable, entryVerb, stoppedStep } from '../lib/undo'
@@ -426,20 +426,17 @@ export function useFileOps({
         // Release every tab that holds this cargo, including background previews
         // and pinned players. Read the latest committed tabs after async grants.
         const held = captureMoveViews(moveTabs.current, paths)
-        const marks = new Map<string, { t: number; paused: boolean }>()
+        const marks = new Map<string, Mark | undefined>()
         for (const entry of held) {
           const viewing = entry.live ? [entry.tab.files[entry.tab.index].path] : []
           for (const path of viewing) {
-            const url = window.prism.mediaUrl(path)
-            marks.set(path, { t: sessionTime(url), paused: wasPaused(url) })
+            marks.set(path, markOf(window.prism.mediaUrl(path)))
           }
         }
         setTabState((state) => ({ ...state, tabs: releaseMoveViews(state.tabs, held) }))
         const restore = (moves: FileMove[]): Promise<void> => {
           for (const [path, mark] of marks) {
-            const url = window.prism.mediaUrl(movedPath(path, moves))
-            if (mark.t > 0) rememberTime(url, mark.t)
-            rememberPaused(url, mark.paused)
+            restoreMark(window.prism.mediaUrl(movedPath(path, moves)), mark)
           }
           for (const buffer of [...buffers.current.values()]) {
             const path = movedPath(buffer.path, moves)

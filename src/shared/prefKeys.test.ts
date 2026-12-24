@@ -60,7 +60,6 @@ const SHIPPED: Record<string, 'shared' | 'window'> = {
   'prism.viz.pos': 'shared',
   'prism.viz.presets': 'shared',
   'prism.viz.presetsSeed': 'shared',
-  'prism.viz.removedThemes': 'shared',
   'prism.viz.style': 'shared',
   'prism.viz.theme': 'shared',
   'prism.viz.width': 'shared'
@@ -88,7 +87,8 @@ const RETIRED = [
   'prism.term.shell',
   'prism.term.theme',
   'prism.term.w',
-  'prism.tree.side'
+  'prism.tree.side',
+  'prism.viz.removedThemes'
 ]
 
 /** Every source file under a folder, tests left out. */

@@ -63,13 +63,12 @@ import sys
 from final_icons import BOX as FINAL_BOX
 from final_icons import _code_guide_at
 from langs import BARE_ONLY, EXTS, MARKS
-from round12 import CHIP, CUT, PX0, PX1, PY0, PY1, on_page
+from round12 import CHIP, CUT, PX0, PX1, PY0, PY1
 from round12 import lines as doc_lines
-from round13 import clapper
 from round14 import GLYPHS as R14
-from round15 import AX0, AX1, AY0, AY1, CHIP_A, folder_zip, folder_zip_ink
+from round15 import AX0, AX1, AY1, CHIP_A, folder_zip, folder_zip_ink
 from round17 import quarter
-from round18 import CREAM, CX, CY, INK_A, LEMON_A, PINK_A, _frame, _ink_splat, _splat
+from round18 import CX, CY, INK_A, LEMON_A, PINK_A, _frame, _ink_splat, _splat
 
 SCALE = 1.5          # 16 grid units -> a 24x24 viewBox
 # Where a page kind's mark sits - IMPORTED, not restated. This file used to
@@ -896,6 +895,9 @@ FULL_COLOUR = ("comic", "pdf", "word", "sheet", "slides", "ebook")
 # artwork, and is handled by COMIC_ART rather than by a page colour.
 ALWAYS_COLOUR = ("archive", "iso", "comic")
 
+# Of those, the containers wear the app's own folder colour (owner, 2026-09-20).
+ACCENT_LED = ("archive", "iso")
+
 # COMIC KEEPS ITS EXPLORER SCHEME (owner instruction) and cannot use the rule at
 # all, because its mark is not ink on a page - it is one piece of a five-colour
 # piece of artwork. The .ico's own splat is PINK on a sunburst of LEMON wedges;
@@ -1091,6 +1093,22 @@ def ts_source():
     for ident in ALWAYS_COLOUR:
         L.append(f"  '{ident}',")
     L += ["]", ""]
+
+    L += [
+        "/**",
+        " * And the identities whose page is the STYLE'S, not this set's (owner,",
+        " * 2026-09-20: \"the zip file icon should have dynamically adjusting colours",
+        " * based on the accent, just like folders... and not be hardcoded blue\"). They",
+        " * are the containers, which is what a folder is, so they wear the folder",
+        " * colour (`--p-tree-zip`) with the ink that reads on it. IN THE APP ONLY: the",
+        " * .ico files Explorer draws keep this set's indigo, because those are one",
+        " * picture on every machine and there is no accent out there to follow. The",
+        " * comic is not here - it is artwork rather than a flat page.",
+        " */",
+        "export const ACCENT_LED: readonly IconIdentity[] = ["
+        + ", ".join(f"'{i}'" for i in ACCENT_LED) + "]",
+        "",
+    ]
 
     L += [
         "// How much sheen the page carries. Drawn as a gradient over the page and",

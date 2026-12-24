@@ -12,8 +12,7 @@ EXTENSION, and one flat glyph - no tile behind it and no outline around it,
 because a mid-tone page carries its own contrast on both Explorer grounds.
 ARCHIVE is a landscape container rather than a page (a zip is not one file) and
 COMIC carries pop-art artwork rather than a flat fill; both exceptions are
-recorded in final_icons.py with their reasons. round7.py is left in the tree as
-the record of the tiled set this replaced.
+recorded in final_icons.py with their reasons.
 
 The frames are stored as PNG inside the .ico, which Windows has read since
 Vista and which keeps a 256px frame from costing 256KB.

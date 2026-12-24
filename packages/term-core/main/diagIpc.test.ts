@@ -51,10 +51,9 @@ describe('pageLine', () => {
     expect(pageLine(null, NOW, false)).toBeNull()
     expect(pageLine({ k: 'not a kind!' }, NOW, false)).toBeNull()
   })
-  it("takes the agent indicator's kinds at the quiet level (#152), and no other agent- kind", () => {
+  it('refuses the kinds of the agent indicator, which left with the terminal (2026-10-26)', () => {
     for (const k of ['agent-hook', 'agent-title', 'agent-mark', 'agent-restore'])
-      expect(pageLine({ k, at: NOW, id: 't1' }, NOW, false)?.k).toBe(k)
-    expect(pageLine({ k: 'agent-anything', at: NOW }, NOW, false)).toBeNull()
+      expect(pageLine({ k, at: NOW, id: 't1' }, NOW, false)).toBeNull()
   })
   it("takes an operation's outcome and a note the user was shown, at the quiet level (owner, 2026-11-06)", () => {
     expect(pageLine({ k: 'op', at: NOW, op: 'paste', ok: false }, NOW, false)?.k).toBe('op')

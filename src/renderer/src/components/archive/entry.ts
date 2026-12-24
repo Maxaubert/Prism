@@ -38,5 +38,5 @@ export function countsUnder(entries: Listing): Map<string, number> {
 
 /** The members a listing holds: none while it loads, failed or is locked. */
 export function rowsOf(entries: Listing): Entry[] {
-  return !entries || entries === 'error' || entries === 'locked' ? [] : entries
+  return !entries || typeof entries === 'string' ? [] : entries
 }

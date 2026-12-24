@@ -3,24 +3,13 @@ productName: Prism
 directories:
   buildResources: build
   output: dist
+# Only what the app loads (2026-12-24): the build output, package.json, and the
+# modules `dependencies` reach, which electron-builder adds itself. A list of
+# what to leave out packed a second copy of vendor/ (168 MB) and the repo's own
+# notes. tools/check-packed.mjs fails the build on anything else in the archive.
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!native/**'
-  - '!packages/**'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,.prettierrc.yaml,.prettierignore,eslint.config.js,tsconfig*.json}'
-  - '!{.git,.claude,docs,test}/*'
-  # Recording and render working files. Hundreds of megabytes of takes that have
-  # no business inside the app, and one corrupt one that stopped the build.
-  - '!.demo/**'
-  - '!.e2e/**'
-  - '!test-results/**'
-  - '!playwright-report/**'
-  - '!videos/**'
-  - '!tools/**'
-  - '!build/**'
-  - '!dist/**'
+  - out/**
+  - package.json
   # Package builds main never loads (2026-11-21, audit #47). Main runs as CJS, so
   # each package resolves by its main: xlsx.js (which still needs
   # dist/cpexcel.js), mammoth lib/index.js, exifr dist/full.umd.js, and
@@ -30,8 +19,19 @@ files:
   - '!**/node_modules/mammoth/mammoth.browser*.js'
   - '!**/node_modules/exifr/dist/{*.esm.*,*.legacy.*,lite.*,mini.*,full.umd.cjs}'
   - '!**/node_modules/exifr/src/**'
+  # What mammoth brings (2026-12-24): Node loads lib/ in pako and jszip, and
+  # underscore-node.cjs with underscore-node-f.cjs in underscore.
+  - '!**/node_modules/{pako,jszip}/dist/**'
+  - '!**/node_modules/underscore/{amd,cjs,modules}/**'
+  - '!**/node_modules/underscore/{underscore.js,underscore-min.*,underscore-esm*,underscore-umd*,underscore-node.mjs*,*.map}'
   - '!**/node_modules/libheif-js/libheif/**'
   - '!**/node_modules/libheif-js/libheif-wasm/{libheif.js,libheif.wasm,libheif-bundle.mjs}'
+# Chromium's own words and formats, 55 languages at about 1 MB each (2026-12-24).
+# The app is in English; nb keeps a Norwegian Windows on Norwegian formats. The
+# order of names still follows the other languages (src/main/sortLocale.ts).
+electronLanguages:
+  - en-US
+  - nb
 # No native module is rebuilt at package time (2026-10-26: node-pty went with the
 # terminal). Prism's own addon, native/sweep, is built from source by
 # `npm run build:sweep`; left on, the default @electron/rebuild would insist
@@ -88,6 +88,15 @@ extraResources:
     filter:
       - '**/*'
       - '!.source'
+      - '!LICENSE.txt'
+  # Each licence is named for its program: ffmpeg's LICENSE.txt and 7-Zip's
+  # License.txt are ONE file on Windows, and the second replaced the first.
+  - from: vendor/ffmpeg/LICENSE.txt
+    to: bin/LICENSE-ffmpeg.txt
+  # The libraries built into the ffmpeg DLLs and into sndfile.dll, whose texts
+  # their releases leave out (tools/gather-licences.mjs).
+  - from: build/licences
+    to: bin
   # 7-Zip, for the archives Prism reads but does not write (7z, rar, tar, gz).
   # 7z.exe alone cannot read rar - the format handlers live in 7z.dll.
   - from: vendor/7zip
@@ -95,6 +104,9 @@ extraResources:
     filter:
       - '**/*'
       - '!.source'
+      - '!License.txt'
+  - from: vendor/7zip/License.txt
+    to: bin/LICENSE-7zip.txt
   # FluidSynth and a General MIDI soundfont: a .mid is a score, and nothing
   # else here can make a sound from one.
   - from: vendor/fluidsynth

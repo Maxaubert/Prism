@@ -32,7 +32,7 @@ function sources(over: Partial<CarrySources> = {}): CarrySources {
     level: () => ({ vol: 0.3, muted: true }),
     rate: () => 1.5,
     mediaKey: (p) => `fsmedia://local/${encodeURIComponent(p)}`,
-    mark: (k) => (k.includes('a.mkv') ? { t: 42.5, paused: false } : undefined),
+    mark: (k) => (k.includes('a.mkv') ? { t: 42.5, paused: true, held: false } : undefined),
     docPos: () => 0,
     passwords: (paths) => (paths.some((p) => p.startsWith('C:\\films')) ? [{ path: 'c:\\films\\x.zip', password: 'pw' }] : []),
     listing: (p) => ({ path: p, listing: { files: [], folders: [] } as never }),
@@ -57,9 +57,9 @@ describe('carrying a tab', () => {
   it('takes its volume, mute and speed', () => {
     expect(carryOf(tabAt('t1'), sources()).level).toEqual({ vol: 0.3, muted: true, rate: 1.5 })
   })
-  it('takes where its film had got to, and that it was playing', () => {
+  it('takes where its film had got to, and that it stopped by itself, not by you', () => {
     expect(carryOf(tabAt('t1'), sources()).marks).toEqual([
-      { key: `fsmedia://local/${encodeURIComponent(film)}`, t: 42.5, paused: false }
+      { key: `fsmedia://local/${encodeURIComponent(film)}`, t: 42.5, paused: true, held: false }
     ])
   })
   it('takes a document’s place, the passwords given for it, and the listing on screen', () => {
@@ -82,14 +82,13 @@ describe('arriving with it', () => {
     const sinks: CarrySinks = {
       setLevel: (id, l) => got.push(`level ${id} ${l.vol} ${l.muted}`),
       setRate: (id, r) => got.push(`rate ${id} ${r}`),
-      rememberTime: (_k, t) => got.push(`time ${t}`),
-      rememberPaused: (_k, p) => got.push(`paused ${p}`),
+      restoreMark: (_k, m) => got.push(`mark ${m.t} ${m.paused} ${m.held}`),
       rememberDocPos: (_k, v) => got.push(`doc ${v}`),
       rememberPassword: (p, pw) => got.push(`pw ${p} ${pw}`)
     }
     const c = carryOf(tabAt('t1'), sources({ docPos: () => 9 }))
     const p = applyCarry(c, sinks)
-    expect(got).toEqual(['level t1 0.3 true', 'rate t1 1.5', 'time 42.5', 'paused false', 'doc 9', 'pw c:\\films\\x.zip pw'])
+    expect(got).toEqual(['level t1 0.3 true', 'rate t1 1.5', 'mark 42.5 true false', 'doc 9', 'pw c:\\films\\x.zip pw'])
     expect(p).toMatchObject({ restore: true, restoreTabId: 't1', restoreActive: true, pinned: true, index: 0, root: 'C:\\films' })
     expect(newTab(p, 'fresh').id).toBe('t1')
   })
