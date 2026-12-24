@@ -77,6 +77,22 @@ export function clampPage(page: number, size: number): number {
   return Math.min(Math.max(0, Math.floor(page)), last)
 }
 
+/**
+ * The rows of a page's answer. A refused or missing file answers with an empty
+ * body too, which is not an empty file: it throws, and the view says the bytes
+ * could not be read (2026-12-24). An empty file has no range to give, so its
+ * answer is a 416.
+ */
+export async function pageRows(
+  answer: Pick<Response, 'ok' | 'status' | 'arrayBuffer'>,
+  page: number,
+  size: number
+): Promise<HexRow[]> {
+  if (answer.status === 416 && size === 0) return []
+  if (!answer.ok) throw new Error(`the file answered ${answer.status}`)
+  return hexRows(new Uint8Array(await answer.arrayBuffer()), page * PAGE_BYTES)
+}
+
 /** The Range header for a page: inclusive on both ends, as HTTP wants it. */
 export function pageRange(page: number, size: number): string {
   const from = clampPage(page, size) * PAGE_BYTES

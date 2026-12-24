@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPage, hexRows, offsetLabel, PAGE_BYTES, pageCount, pageRange } from './hexRows'
+import { clampPage, hexRows, offsetLabel, PAGE_BYTES, pageCount, pageRange, pageRows } from './hexRows'
 
 const bytes = (...n: number[]): Uint8Array => Uint8Array.from(n)
 
@@ -69,5 +69,25 @@ describe('the pages', () => {
 
   it('does not ask past the end of a short last page', () => {
     expect(pageRange(1, PAGE_BYTES + 10)).toBe(`bytes=${PAGE_BYTES}-${PAGE_BYTES + 9}`)
+  })
+})
+
+describe('what a page request answered', () => {
+  it('reads the bytes, counted from where the page starts', async () => {
+    const rows = await pageRows(new Response(bytes(1, 2), { status: 206 }), 1, PAGE_BYTES + 2)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].offset).toBe(PAGE_BYTES)
+  })
+
+  it('does not call a missing or refused file empty', async () => {
+    for (const status of [403, 404]) {
+      await expect(pageRows(new Response(null, { status }), 0, 8), String(status)).rejects.toThrow()
+      await expect(pageRows(new Response(null, { status }), 0, 0), String(status)).rejects.toThrow()
+    }
+  })
+
+  it('still calls an empty file empty, which has no range to give', async () => {
+    expect(await pageRows(new Response(null, { status: 416 }), 0, 0)).toEqual([])
+    await expect(pageRows(new Response(null, { status: 416 }), 0, 8)).rejects.toThrow()
   })
 })

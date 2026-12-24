@@ -1,11 +1,10 @@
 import { useEffect, useState, type JSX } from 'react'
 import {
   clampPage,
-  hexRows,
   offsetLabel,
-  PAGE_BYTES,
   pageCount,
   pageRange,
+  pageRows,
   type HexRow
 } from '../lib/hexRows'
 
@@ -44,12 +43,8 @@ export function HexView({
   useEffect(() => {
     let alive = true
     void fetch(window.prism.mediaUrl(path), { headers: { Range: pageRange(at, size) } })
-      .then((r) => r.arrayBuffer())
-      .then(
-        (buf) =>
-          alive &&
-          setGot({ key: `${path}:${at}`, rows: hexRows(new Uint8Array(buf), at * PAGE_BYTES) })
-      )
+      .then((r) => pageRows(r, at, size))
+      .then((rows) => alive && setGot({ key: `${path}:${at}`, rows }))
       .catch(() => alive && setGot({ key: `${path}:${at}`, rows: 'failed' }))
     return () => {
       alive = false
