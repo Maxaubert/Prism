@@ -968,13 +968,15 @@ export function PdfView({
           >
             <FitWidthGlyph on={mode === 'fit-width'} />
           </button>
-          <button
-            className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]"
-            onClick={onToggleFullscreen}
-            title="Fullscreen (F)"
-          >
-            {IconFull}
-          </button>
+          {onToggleFullscreen && (
+            <button
+              className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]"
+              onClick={onToggleFullscreen}
+              title="Fullscreen (F)"
+            >
+              {IconFull}
+            </button>
+          )}
         </div>
       )}
     </div>

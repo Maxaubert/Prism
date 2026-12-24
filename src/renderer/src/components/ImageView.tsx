@@ -729,15 +729,17 @@ export function ImageView({
             </>
           )}
           <div className="mx-1 h-5 w-px bg-[var(--p-divider)]" />
-          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]" onClick={() => setRot((d) => (d + 90) % 360)} title="Rotate (R)">
+          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]" onClick={() => setRot(turnRight)} title="Rotate (R)">
             <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M21 12a9 9 0 1 1-3-6.7" />
               <path d="M21 3v5h-5" />
             </svg>
           </button>
-          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]" onClick={onToggleFullscreen} title="Fullscreen (F)">
-            {IconFull}
-          </button>
+          {onToggleFullscreen && (
+            <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]" onClick={onToggleFullscreen} title="Fullscreen (F)">
+              {IconFull}
+            </button>
+          )}
         </div>
       )}
     </div>
