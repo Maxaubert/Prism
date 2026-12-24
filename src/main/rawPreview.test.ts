@@ -5,15 +5,24 @@ import { describe, expect, it } from 'vitest'
 import { findJpeg, isRaw, rawExtensions, rawPreview } from './rawPreview'
 import { findFluid, fluidDirs, isMidi, midiArgs, renderName, resetFluid } from './midi'
 
-/** A JPEG-shaped run of `size` bytes: SOI, filler, EOI. */
-function jpeg(size: number, fill = 0x41): Buffer {
-  const b = Buffer.alloc(size, fill)
-  b[0] = 0xff
-  b[1] = 0xd8
-  b[2] = 0xff
-  b[size - 2] = 0xff
-  b[size - 1] = 0xd9
-  return b
+/** One header segment: marker, length, body. */
+function segment(marker: number, body: Buffer): Buffer {
+  const head = Buffer.from([0xff, marker, 0, 0])
+  head.writeUInt16BE(body.length + 2, 2)
+  return Buffer.concat([head, body])
+}
+
+/** A JPEG-shaped run of `size` bytes: SOI, optional EXIF, a frame header
+ *  (baseline unless said), a scan of filler, EOI. */
+function jpeg(size: number, fill = 0x41, o: { sof?: number; bits?: number; exif?: Buffer } = {}): Buffer {
+  const head = Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    ...(o.exif ? [segment(0xe1, o.exif)] : []),
+    segment(0xc4, Buffer.alloc(20, 1)),
+    segment(o.sof ?? 0xc0, Buffer.from([o.bits ?? 8, 0, 100, 0, 100, 1, 1, 0x11, 0])),
+    segment(0xda, Buffer.from([1, 1, 0, 0, 63, 0]))
+  ])
+  return Buffer.concat([head, Buffer.alloc(size - head.length - 2, fill), Buffer.from([0xff, 0xd9])])
 }
 
 describe('camera raw', () => {
@@ -63,6 +72,39 @@ describe('camera raw', () => {
     expect(findJpeg(file)?.length).toBe(20000)
   })
 
+  it('steps over the thumbnail inside the preview, as a Fuji or Panasonic file has', () => {
+    const preview = jpeg(90000, 0x33, { exif: Buffer.concat([Buffer.alloc(200, 1), jpeg(8000, 0x22)]) })
+    const file = Buffer.concat([Buffer.alloc(500), preview, Buffer.alloc(500)])
+    expect(findJpeg(file)?.equals(preview)).toBe(true)
+  })
+
+  it('leaves out lossless sensor data, however large, which Chromium cannot draw', () => {
+    const preview = jpeg(20000, 0x33)
+    const sensor = jpeg(200000, 0x44, { sof: 0xc3, bits: 14 })
+    expect(findJpeg(Buffer.concat([preview, sensor]))?.equals(preview)).toBe(true)
+    expect(findJpeg(Buffer.concat([sensor, preview]))?.equals(preview)).toBe(true)
+    expect(findJpeg(sensor)).toBeNull()
+  })
+
+  it('takes a progressive preview, and not one with 12 bits a sample', () => {
+    expect(findJpeg(jpeg(20000, 0x33, { sof: 0xc2 }))?.length).toBe(20000)
+    expect(findJpeg(jpeg(20000, 0x33, { sof: 0xc1, bits: 12 }))).toBeNull()
+  })
+
+  it('falls back to the thumbnail when the preview around it is cut off', () => {
+    const thumb = jpeg(8000, 0x22)
+    const cut = jpeg(90000, 0x33, { exif: thumb }).subarray(0, 50000)
+    expect(findJpeg(cut)?.equals(thumb)).toBe(true)
+  })
+
+  it('answers quickly on bytes made of nothing but starts', () => {
+    const buf = Buffer.alloc(30 << 20)
+    buf.fill(Buffer.from([0xff, 0xd8, 0xff]))
+    const from = performance.now()
+    expect(findJpeg(buf)).toBeNull()
+    expect(performance.now() - from).toBeLessThan(1000)
+  })
+
   it('ignores a fragment too small to be a picture', () => {
     expect(findJpeg(jpeg(200))).toBeNull()
   })
@@ -89,6 +131,7 @@ describe('MIDI', () => {
     const a = midiArgs('bank.sf3', 'song.mid', 'out.wav')
     expect(a).toContain('-ni') // no shell, no live audio
     expect(a.join(' ')).toContain('-F out.wav')
+    expect(a.join(' ')).toContain('-T wav')
     expect(a[a.length - 2]).toBe('bank.sf3')
     expect(a[a.length - 1]).toBe('song.mid')
   })
