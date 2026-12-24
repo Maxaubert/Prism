@@ -62,7 +62,8 @@ export async function uniqueNameAsync(
  * Rename a file within its folder. With `ask` (the default) a name that's taken
  * comes back as a clash plus the name "keep both" would use, so the caller can
  * put the choice to the user rather than guessing. Overwriting bins the file it
- * replaces rather than destroying it.
+ * replaces rather than destroying it, and a rename that then fails still names
+ * that file in `replaced`, so it can be brought back.
  */
 export async function renameFile(
   path: string,
@@ -83,21 +84,23 @@ export async function renameFile(
 
   // Changing only the capitalisation of the same file isn't a clash.
   let replaced: string | undefined
+  let overwrite = false
   if ((await exists(target)) && !sameFile(target, path)) {
     if (onClash === 'ask')
       return { ok: false, reason: 'clash', suggestion: await uniqueNameAsync(dir, wanted) }
     if (onClash === 'keep-both') target = join(dir, await uniqueNameAsync(dir, wanted))
-    else {
-      replaced = target
-      await trash(target)
-    }
+    else overwrite = true
   }
 
   try {
+    if (overwrite) {
+      await trash(target)
+      replaced = target
+    }
     await rename(path, target)
     return { ok: true, path: target, replaced }
   } catch (e) {
-    return { ok: false, reason: 'failed', message: e instanceof Error ? e.message : String(e) }
+    return { ok: false, reason: 'failed', message: e instanceof Error ? e.message : String(e), replaced }
   }
 }
 

@@ -87,6 +87,23 @@ describe('a folder rename carries the unsaved text inside it (audit 2026-11-18, 
   })
 })
 
+describe('a Replace whose rename then fails', () => {
+  it('puts the binned file on the undo stack and says where it is', async () => {
+    vi.stubGlobal('window', {
+      prism: { renameFile: async () => ({ ok: false, reason: 'failed', message: 'It is in use.', replaced: 'C:\\films\\b.txt' }) }
+    })
+    const noteUndo = vi.fn()
+    const setAsk = vi.fn()
+    await ops(vi.fn(async () => true), { noteUndo, setAsk }).runRename('C:\\films\\a.txt', 'b.txt', 'overwrite')
+    expect(noteUndo).toHaveBeenCalledWith({ kind: 'trash', paths: ['C:\\films\\b.txt'] })
+    expect(setAsk).toHaveBeenCalledWith({
+      kind: 'failed',
+      op: 'rename',
+      message: 'It is in use. The file it was to replace is in the Recycle Bin. Undo puts it back.'
+    })
+  })
+})
+
 describe('a rename or delete elsewhere does not start the film on screen (2026-10-16)', () => {
   it('re-shows the paused film without the intent to play after renaming another file', async () => {
     vi.stubGlobal('window', {

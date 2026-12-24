@@ -229,6 +229,8 @@ export type RenameResult =
       message?: string
       /** For a clash: the name "keep both" would use, e.g. "photo (2).jpg". */
       suggestion?: string
+      /** What an overwrite sent to the bin before the rename failed. */
+      replaced?: string
     }
 
 /** What main hands the renderer when a tab is restored or something is opened

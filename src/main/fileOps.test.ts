@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { binIfEmpty, makeFolder, nameError, renameFile, uniqueNameAsync } from './fileOps'
@@ -97,6 +97,22 @@ describe('renameFile', () => {
     // `replaced` is what undo needs to bring the overwritten file back.
     expect(r).toEqual({ ok: true, path: join(dir, 'b.jpg'), replaced: join(dir, 'b.jpg') })
     expect(binned).toEqual([join(dir, 'b.jpg')])
+  })
+
+  it('names what it binned when the rename then fails, so it can come back', async () => {
+    const dir = folder('a.jpg', 'b.jpg')
+    // The source goes while the old file is being binned: the rename fails.
+    const r = await renameFile(join(dir, 'a.jpg'), 'b.jpg', 'overwrite', async () => rmSync(join(dir, 'a.jpg')))
+    expect(r).toMatchObject({ ok: false, reason: 'failed', replaced: join(dir, 'b.jpg') })
+  })
+
+  it('answers when the bin refuses, and touches neither file', async () => {
+    const dir = folder('a.jpg', 'b.jpg')
+    const r = await renameFile(join(dir, 'a.jpg'), 'b.jpg', 'overwrite', async () => {
+      throw new Error('no bin')
+    })
+    expect(r).toEqual({ ok: false, reason: 'failed', message: 'no bin', replaced: undefined })
+    expect(existsSync(join(dir, 'a.jpg')) && existsSync(join(dir, 'b.jpg'))).toBe(true)
   })
 
   it('treats a capitalisation-only change as the same file, not a clash', async () => {

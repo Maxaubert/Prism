@@ -169,7 +169,21 @@ export function useFileOps({
       if (!r.ok) {
         if (r.reason === 'clash')
           setAsk({ kind: 'clash', path, name, suggestion: r.suggestion ?? name })
-        else setAsk({ kind: 'failed', message: r.message ?? 'That could not be renamed.', op: 'rename' })
+        else {
+          // A Replace bins the old file first. The rename failed after that, so
+          // that delete is what there is to undo.
+          if (r.replaced) {
+            if (track) noteUndo({ kind: 'trash', paths: [r.replaced] })
+            setRefreshKey((n) => n + 1)
+          }
+          setAsk({
+            kind: 'failed',
+            message:
+              (r.message ?? 'That could not be renamed.') +
+              (r.replaced ? ' The file it was to replace is in the Recycle Bin. Undo puts it back.' : ''),
+            op: 'rename'
+          })
+        }
         return null
       }
       setAsk(null)
@@ -199,7 +213,7 @@ export function useFileOps({
       else reopen(cur)
       return r.path
     },
-    [file, reopen, rekeyBuffer, buffers, setAsk, setRefreshKey, setUndoState]
+    [file, reopen, rekeyBuffer, buffers, noteUndo, setAsk, setRefreshKey, setUndoState]
   )
 
   /**
@@ -491,6 +505,7 @@ export function useFileOps({
               ],
               busy: again.busy,
               replaced: [...r.replaced, ...again.replaced],
+              left: [...(r.left ?? []), ...(again.left ?? [])],
               refused: r.refused || again.refused,
               cancelled: r.cancelled || again.cancelled
             }
@@ -510,9 +525,9 @@ export function useFileOps({
               items: r.moved,
               replaced: r.replaced?.length ? r.replaced : undefined
             })
-          // Cancel stopped the mover after what it replaced went to the bin:
-          // nothing moved, and that delete is what there is to undo.
-          else if (track && r.cancelled && r.replaced?.length) noteUndo({ kind: 'trash', paths: r.replaced })
+          // Cancel, or a lock, stopped the mover after what it replaced went to
+          // the bin: nothing moved, and that delete is what there is to undo.
+          else if (track && r.replaced?.length) noteUndo({ kind: 'trash', paths: r.replaced })
           moved = r.moved
           if (r.cancelled && running) running.note(stoppedNote('Moved', r.moved.length, paths.length))
           if (r.failed.length)
@@ -525,6 +540,7 @@ export function useFileOps({
                   ? `${r.busy.length === 1 && paths.length === 1 ? 'That file' : `${r.busy.length} of ${paths.length}`} could not be moved: in use by another program.`
                   : `${r.failed.length} of ${paths.length} could not be moved.`
             })
+          else if (r.left?.length) setAsk({ kind: 'failed', op: 'move', message: PASTE_MESSAGES.leftover(r.left.length) })
           return r.moved
         } finally {
           await restore(moved)
