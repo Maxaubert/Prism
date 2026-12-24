@@ -191,7 +191,8 @@ Filesmith's conventions.
   - which files are markdown: `isMarkdown` in `src/shared/fileKind.ts`.
   - main's small fs answers: `src/main/fsUtil.ts` (`exists`, `sleep`, `isBusyError`).
   - a file written whole or not at all: `writeAtomic` / `writeAtomicSync` (quit only) in
-    `src/main/latestWrite.ts`, beside `latestWriter`. Every state file goes through them.
+    `src/main/latestWrite.ts`, beside `latestWriter`. Every state file goes through them. A swap Windows refuses
+    because the file is open is tried again for a second (`latestWrite.test.ts`).
   - userData paths: `src/main/paths.ts` (`userPaths.tabs()`, `.converted()`, `.comics()`, ...).
     Folder icons from a file (2026-10-31): `.folderIcons()` (`folder-icons/<sha256>.png`, Prism's own
     64 px copies) and `.iconPicks()` (`icon-picks.json`, `{ "lastDir" }`, the folder the last pick came
