@@ -19,6 +19,11 @@ files:
   - '!**/node_modules/mammoth/mammoth.browser*.js'
   - '!**/node_modules/exifr/dist/{*.esm.*,*.legacy.*,lite.*,mini.*,full.umd.cjs}'
   - '!**/node_modules/exifr/src/**'
+  # What mammoth brings (2026-12-24): Node loads lib/ in pako and jszip, and
+  # underscore-node.cjs with underscore-node-f.cjs in underscore.
+  - '!**/node_modules/{pako,jszip}/dist/**'
+  - '!**/node_modules/underscore/{amd,cjs,modules}/**'
+  - '!**/node_modules/underscore/{underscore.js,underscore-min.*,underscore-esm*,underscore-umd*,underscore-node.mjs*,*.map}'
   - '!**/node_modules/libheif-js/libheif/**'
   - '!**/node_modules/libheif-js/libheif-wasm/{libheif.js,libheif.wasm,libheif-bundle.mjs}'
 # No native module is rebuilt at package time (2026-10-26: node-pty went with the
