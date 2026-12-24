@@ -25,6 +25,17 @@ changing a feature: each entry records what the owner decided, why, and what hol
   drop preview, and hiding colour schemes (`prism.viz.removedThemes` is retired, so a scheme hidden long ago is
   back). A saved `prism.viz.drop` still picks its variant.
 
+## Audit splits, the last five findings (2026-12-24)
+
+- **TabStrip.tsx split (audit #150, owner's yes 2026-12-24, no behaviour change).** The strip went from 1,077 to
+  931 lines. A tab from another window hovering over this strip moved to `components/useIncomingTabHover.ts`;
+  telling main where the strip is moved to `components/useStripReport.ts`. Code moved, not rewritten: same
+  effects in the same order, same listeners, same DOM. Scrolling the active tab into view moved WITH the report,
+  because its effect runs between the report's own: a render reports and then reveals, a resize reveals and then
+  reports. **The gesture that carries and tears off a tab stays in TabStrip.tsx**: it shares too much state with
+  the drawing. Held by `tabStripSize.test.ts` (each of the three files within 50 lines of today's count),
+  `useIncomingTabHover.test.ts` and `useStripReport.test.ts` (that order included).
+
 ## Audit splits and leftovers (2026-11-21)
 
 - **BrowseList.tsx split (audit #9, no behaviour change).** The list went from 1,724 to 575 lines.
