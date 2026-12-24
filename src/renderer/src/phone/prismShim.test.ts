@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { askPlay, installShim, searchHere, type PlayAnswer } from './prismShim'
+import { askPlay, installShim, listFolder, searchHere, type PlayAnswer } from './prismShim'
+import { NO_CONTACT } from './api'
 import { aliasWindow } from '../testing/host'
 
 aliasWindow()
@@ -103,7 +104,20 @@ describe('the phone shim', () => {
       await expect(window.prism.archiveList('C:\\z.zip')).resolves.toEqual({ ok: false, reason: 'failed' })
       await expect(window.prism.archiveExtract('C:\\z.zip', 'x')).resolves.toEqual({ ok: false, reason: 'failed' })
     })
-    it('searchHere hits /api/search with the query, and a refusal is no hits rather than a throw', async () => {
+    it('listFolder tells a folder that is gone from a PC that did not answer (audit #69)', async () => {
+      const listing = { folders: [], files: [] }
+      answer('/api/dir', listing)
+      await expect(listFolder('C:\\r')).resolves.toEqual({ listing })
+      answer('/api/dir', { error: 'not a folder on this PC' }, 403)
+      await expect(listFolder('C:\\r')).resolves.toEqual({ gone: true })
+      answer('/api/dir', { error: 'EIO' }, 500)
+      await expect(listFolder('C:\\r')).resolves.toEqual({ failed: 'Prism could not read this folder.' })
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+      await expect(listFolder('C:\\r')).resolves.toEqual({ failed: NO_CONTACT })
+      await expect(searchHere('C:\\r', 'a')).resolves.toEqual({ failed: NO_CONTACT })
+      await expect(window.prism.convertVideo('C:\\r\\off.mkv')).resolves.toEqual({ error: NO_CONTACT })
+    })
+    it('searchHere hits /api/search with the query, and a refusal is not read as no matches (audit #69)', async () => {
       const hits = [{ path: 'C:\\r\\a.mp4', name: 'a.mp4', kind: 'video', dir: 'films' }]
       const f = answer('/api/search', { hits, truncated: false })
       await expect(searchHere('C:\\r', 'a mp4')).resolves.toEqual({ hits, truncated: false })
@@ -114,7 +128,7 @@ describe('the phone shim', () => {
       expect(asked(f).searchParams.get('path')).toBeNull()
       expect(asked(f).searchParams.get('t')).toBeNull()
       answer('/api/search', { error: 'no' }, 403)
-      await expect(searchHere('C:\\r', 'a')).resolves.toEqual({ hits: [], truncated: false })
+      await expect(searchHere('C:\\r', 'a')).resolves.toEqual({ failed: 'Prism could not search this folder.' })
     })
     it('statFile hits /api/stat and answers null for a file that is not there', async () => {
       answer('/api/stat', { size: 4, mtimeMs: 1, isFolder: false })

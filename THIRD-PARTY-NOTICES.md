@@ -77,7 +77,7 @@ Compiled into the app or carried in `resources/app.asar`, where each package's o
 sits at `node_modules/<package>/LICENSE`.
 
 - **MIT**: React and React DOM, CodeMirror 6 and its language packages, Lezer, react-markdown, remark-gfm and the unified / rehype / remark family, adm-zip, exifr,
-  qrcode, jszip (dual MIT or GPL-3.0, used under MIT), the stylesheet Tailwind CSS generates,
+  uqr (Project Nayuki, Anthony Fu), jszip (dual MIT or GPL-3.0, used under MIT), the stylesheet Tailwind CSS generates,
   and their MIT dependencies.
 - **Apache-2.0**: pdf.js (`pdfjs-dist`, Mozilla), SheetJS Community Edition (`xlsx` 0.20.3, from SheetJS's own
   CDN since #535; its helpers are built in), hls.js.

@@ -8,7 +8,7 @@
  * which is the places page. A drive's top goes up to it, and nothing goes up
  * from it.
  */
-import type { SearchHit, ViewerFile } from '@shared/types'
+import type { DirListing, SearchHit, ViewerFile } from '@shared/types'
 import { baseName, samePath, trimSep } from '@shared/path'
 
 /** One folder, however the two were spelled: case and a trailing separator do
@@ -70,6 +70,28 @@ export function fileFromHit(hit: SearchHit): ViewerFile {
     size: 0,
     mtimeMs: 0
   }
+}
+
+/** What a listing with nothing to draw says instead, in the list and the grid
+ *  alike; null when there are rows. */
+export function emptyNote(l: DirListing): string | null {
+  if (l.unreadable) return 'Prism could not read this folder.'
+  return l.folders.length || l.files.length ? null : 'Nothing Prism can show here.'
+}
+
+/** The file a link in `from` names, out of the folder that holds `from`. That
+ *  folder is asked for, unless it is `listed`: the folder on screen, whose
+ *  files the caller has looked through already. */
+export async function linkedFile(
+  link: string,
+  from: string,
+  listed: string | null,
+  list: (dir: string) => Promise<{ listing: DirListing } | object>
+): Promise<ViewerFile | null> {
+  const holder = parentOf(from)
+  if (!holder || (listed !== null && samePath(holder, listed))) return null
+  const a = await list(holder)
+  return 'listing' in a ? (a.listing.files.find((f) => samePath(f.path, link)) ?? null) : null
 }
 
 /** The file after (or before) `current` in the folder's own order; null at

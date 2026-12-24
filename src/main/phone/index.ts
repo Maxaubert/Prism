@@ -149,7 +149,7 @@ export function startPhoneService(opts: {
       const live = phoneStore.pairing.codes.find((c) => c.start === start && c.expires > now)
       const { code, expires } = live ?? phone.issue(start)
       const link = pairLink(state.addresses[0], phone.port ?? DEFAULT_PORT, code)
-      state.code = { code, link, svg: await qrSvg(link), expires }
+      state.code = { code, link, svg: qrSvg(link), expires }
     }
     return state
   }

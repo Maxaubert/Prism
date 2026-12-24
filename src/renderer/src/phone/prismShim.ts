@@ -37,7 +37,7 @@ import {
   type PlayAnswer,
   type PosAnswer
 } from '@shared/phoneWire'
-import { apiUrl, getJson, getOr, mediaUrl, postFireAndForget } from './api'
+import { apiUrl, failText, getJson, getOr, mediaUrl, PhoneError, postFireAndForget } from './api'
 import { canCsv } from './canPlay'
 
 /** What `/api/play` answers (#105) and the tracks it lists (#120) are the
@@ -108,11 +108,30 @@ const withPw = (params: Record<string, string>, password?: string): Record<strin
  * The phone's search: the folder the phone is in and everything below it
  * (2026-10-14). It used to ride on the desktop's `searchTree` name (the old
  * sidebar's search); the desktop dropped that call with the tree (2026-10-28),
- * so it is the phone's own export now. A refused or failed ask reads as no
- * hits, which is what the field already draws while nothing matches.
+ * so it is the phone's own export now. A refused or failed ask is `failed`,
+ * in words: drawn as no hits it said "nothing matches" about a search that
+ * was never made (audit #69).
  */
-export const searchHere = (dir: string, query: string): Promise<SearchResult> =>
-  getOr<SearchResult>(routePath(ROUTE.search), { dir, q: query }, { hits: [], truncated: false })
+export const searchHere = (dir: string, query: string): Promise<SearchResult | { failed: string }> =>
+  getJson<SearchResult>(routePath(ROUTE.search), { dir, q: query }).catch((e: unknown) => ({
+    failed: e instanceof PhoneError ? 'Prism could not search this folder.' : failText(e)
+  }))
+
+/** What the PC said about a folder: its listing; `gone` when it refuses it
+ *  (not a folder on this PC any more); or `failed`, in words, when it did not
+ *  answer or fell over, which says nothing about the folder. */
+export type FolderAnswer = { listing: DirListing } | { gone: true } | { failed: string }
+
+export const listFolder = (path: string): Promise<FolderAnswer> =>
+  getJson<DirListing>(routePath(ROUTE.dir), { path }).then(
+    (listing) => ({ listing }),
+    (e: unknown) => {
+      if (!(e instanceof PhoneError)) return { failed: failText(e) }
+      return e.status === 403 || e.status === 404
+        ? { gone: true as const }
+        : { failed: 'Prism could not read this folder.' }
+    }
+  )
 
 const implemented: Shim = {
   capabilities,
@@ -204,7 +223,7 @@ const implemented: Shim = {
     }
   },
   convertVideo: async (path): Promise<ConvertResult> => {
-    const a = await askPlayChosen(path).catch((e: Error): PlayAnswer => ({ mode: 'none', reason: e.message }))
+    const a = await askPlayChosen(path).catch((e: Error): PlayAnswer => ({ mode: 'none', reason: failText(e) }))
     if (a.mode === 'hls') return { url: a.url }
     return { error: a.mode === 'none' && a.reason ? a.reason : 'Prism could not prepare this file' }
   },
