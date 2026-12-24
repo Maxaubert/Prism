@@ -10,6 +10,7 @@ import {
   isFullscreen,
   onFullscreenChange
 } from '../lib/fullscreen'
+import { failText } from './api'
 import { attachHlsJs } from './attachHls'
 import { hlsPlayerHere } from './canPlay'
 import { diag, watchMedia } from './diag'
@@ -78,7 +79,7 @@ function usePlayAnswer(file: ViewerFile, want: boolean, audio: number | null): P
     if (!want) return
     let live = true
     void askPlay(file.path, audio)
-      .catch((e: Error): PlayAnswer => ({ mode: 'none', reason: e.message || 'Prism did not answer' }))
+      .catch((e: unknown): PlayAnswer => ({ mode: 'none', reason: failText(e) }))
       .then((a) => live && setAnswer({ path: file.path, audio, answer: a }))
     return () => {
       live = false

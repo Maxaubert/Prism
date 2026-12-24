@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerFor, crumbs, fileFromHit, isLocalPath, parentOf, samePath, scrollCrumbsToEnd, stepFile } from './browse'
+import { answerFor, crumbs, emptyNote, fileFromHit, isLocalPath, parentOf, samePath, scrollCrumbsToEnd, stepFile } from './browse'
 
 const f = (name: string) => ({
   path: `C:\\r\\${name}`,
@@ -78,5 +78,15 @@ describe('the crumb row and the search answer (audit #38, #48)', () => {
     expect(answerFor(a, 'x', 'C:\\B')).toBeNull()
     expect(answerFor(a, 'y', 'C:\\A')).toBeNull()
     expect(answerFor(null, 'x', 'C:\\A')).toBeNull()
+  })
+})
+
+describe('a folder with nothing to draw (audit #69, #192)', () => {
+  const file = f('a.mp4')
+  it('says why, and says nothing when there are rows', () => {
+    expect(emptyNote({ folders: [], files: [], unreadable: true })).toBe('Prism could not read this folder.')
+    expect(emptyNote({ folders: [], files: [] })).toBe('Nothing Prism can show here.')
+    expect(emptyNote({ folders: [], files: [file] })).toBeNull()
+    expect(emptyNote({ folders: [{ path: 'C:\\a', name: 'a' }], files: [] })).toBeNull()
   })
 })
