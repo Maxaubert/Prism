@@ -5,6 +5,9 @@
   "description": "A fast, universal media viewer for Windows.",
   "author": "Max",
   "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
   "main": "./out/main/index.js",
   "workspaces": [
     "packages/*"
