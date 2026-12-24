@@ -1,12 +1,16 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { FileKind, ViewerFile } from '@shared/types'
 import { ViewerSwitch, type ViewerMode } from './ViewerSwitch'
 
 // KIND TO VIEWER, ONCE. What each host gets for the kinds it decides itself:
 // its own archive, its own "no viewer", and a member's narrower set. (The
 // viewers proper are held by the e2e: phone, phoneDocs, zip and the stage.)
+
+// The viewer chrome hides 2.6 s after its module loads: a busy PC got there first.
+vi.hoisted(() => vi.useFakeTimers({ toFake: ['Date'] }))
+afterAll(() => vi.useRealTimers())
 
 beforeAll(() => {
   const prism = { mediaUrl: (p: string) => `fsmedia://local/${encodeURIComponent(p)}` }
