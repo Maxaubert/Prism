@@ -65,6 +65,22 @@ export const tailOwner = (sender: { id: number }): string => `page-${sender.id}`
  *  (binTrash.ts), so no scenario can reach the real one. */
 const trashItem = (p: string): Promise<void> => trashVia(p, (t) => shell.trashItem(t))
 
+/** A job's progress to the page that started it, throttled like a paste's; a
+ *  call with no job id says nothing. A copy of one file has bytes and no
+ *  `count`. */
+function progressTick(sender: Electron.WebContents, job: string, count = true): (done: number, total: number) => void {
+  let lastSent = 0
+  return (done, total) => {
+    if (!job || Date.now() - lastSent <= PASTE_TICK_MS) return
+    lastSent = Date.now()
+    void windows.sendTo(sender, PUSH.pasteProgress, {
+      jobId: job,
+      pct: pctOf(done, total),
+      ...(count ? { count: { done, total } } : {})
+    })
+  }
+}
+
 export function registerSaveCopyIpc(ctx: MainCtx): void {
   const { editable, written } = ctx
   /**
@@ -549,14 +565,6 @@ export function registerShellIpc(ctx: MainCtx): void {
     trash: trashItem,
     slowMs: slowBinMs()
   })
-  const binTick = (e: Electron.IpcMainInvokeEvent, job: string) => {
-    let lastSent = 0
-    return (done: number, total: number): void => {
-      if (!job || Date.now() - lastSent <= PASTE_TICK_MS) return
-      lastSent = Date.now()
-      void windows.sendTo(e.sender, PUSH.pasteProgress, { jobId: job, pct: pctOf(done, total), count: { done, total } })
-    }
-  }
   const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === 'string') : [])
   ipcMain.handle(
     CALL.binRestore,
@@ -565,7 +573,7 @@ export function registerShellIpc(ctx: MainCtx): void {
       const mode: MoveOnClash = onClash === 'keep-both' || onClash === 'replace' ? onClash : 'ask'
       const stop = startCopies(job)
       try {
-        const r = await restoreItems(binEnv(), strings(paths), mode, stop.signal, binTick(e, job))
+        const r = await restoreItems(binEnv(), strings(paths), mode, stop.signal, progressTick(e.sender, job))
         // Undo and redo of this Restore may bin and restore exactly these.
         ctx.wall.grantPutBack(r.restored)
         if (r.restored.length || r.replaced.length) binReader.clear()
@@ -580,7 +588,7 @@ export function registerShellIpc(ctx: MainCtx): void {
     const job = typeof jobId === 'string' ? jobId : ''
     const stop = startCopies(job)
     try {
-      const r = await deleteItems(binEnv(), strings(paths), stop.signal, binTick(e, job))
+      const r = await deleteItems(binEnv(), strings(paths), stop.signal, progressTick(e.sender, job))
       if (r.deleted) binReader.clear()
       return r
     } finally {
@@ -600,7 +608,7 @@ export function registerShellIpc(ctx: MainCtx): void {
     const job = typeof jobId === 'string' ? jobId : ''
     const stop = startCopies(job)
     try {
-      const r = await emptyBin(binEnv(), stop.signal, binTick(e, job))
+      const r = await emptyBin(binEnv(), stop.signal, progressTick(e.sender, job))
       binReader.clear()
       return r
     } finally {
@@ -667,20 +675,12 @@ export function registerMoveIpc(ctx: MainCtx, ready: ReadyCtx): void {
       // like a paste's.
       const job = typeof jobId === 'string' ? jobId : ''
       const stop = startCopies(job)
-      let lastSent = 0
       const r = await moveEntries(
         wanted,
         destDir,
         onClash === 'ask' ? 'ask' : onClash,
         trashItem,
-        {
-          signal: stop.signal,
-          tick: (done, total) => {
-            if (!job || Date.now() - lastSent <= PASTE_TICK_MS) return
-            lastSent = Date.now()
-            void windows.sendTo(e.sender, PUSH.pasteProgress, { jobId: job, pct: pctOf(done, total), count: { done, total } })
-          }
-        }
+        { signal: stop.signal, tick: progressTick(e.sender, job) }
       ).finally(() => {
         endCopies(job)
         return written(destDir, ...wanted)
@@ -750,25 +750,15 @@ export function registerNewFilesIpc(ctx: MainCtx): void {
     const stop = startCopies(job)
     let copy: string | null = null
     try {
-      const size = (await stat(p)).size
-      if (!(await stat(p)).isFile()) return null // folders are a different feature
+      const st = await stat(p)
+      if (!st.isFile()) return null // folders are a different feature
       const dir = dirname(p)
       // basename, not a slice: dirname keeps its trailing separator at a
       // drive root, and slicing past it ate the name's first character.
       copy = join(dir, await uniqueNameAsync(dir, basename(p)))
       let done = 0
-      let lastSent = 0
-      await copyCounted(
-        p,
-        copy,
-        (b) => {
-          done += b
-          if (!job || Date.now() - lastSent <= PASTE_TICK_MS) return
-          lastSent = Date.now()
-          void windows.sendTo(e.sender, PUSH.pasteProgress, { jobId: job, pct: pctOf(done, size) })
-        },
-        { signal: stop.signal, keep: true }
-      )
+      const tick = progressTick(e.sender, job, false)
+      await copyCounted(p, copy, (b) => tick((done += b), st.size), { signal: stop.signal, keep: true })
       await written(copy)
       return copy
     } catch (err) {
