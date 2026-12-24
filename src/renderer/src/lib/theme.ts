@@ -1177,12 +1177,6 @@ export function cleanDraft(o: Overrides): Overrides {
 }
 
 /**
- * The saved presets as read from storage, through the same checks as the
- * draft. A preset whose Primary or Text is not a colour is dropped (there is
- * nothing to draw it with); an optional colour that is not one is forgotten;
- * a Primary of eight digits becomes the colour plus the glass it stands for.
- */
-/**
  * DARK OR LIGHT IS THE GROUND'S (2026-12-24). A theme's own word stands while
  * its inks read on the ground: white on a dark theme, black on a light one, at
  * 3:1. Past that the colour was edited across to the other side, and an accent
@@ -1202,6 +1196,12 @@ function onItsSide(s: Style): Style {
   return out
 }
 
+/**
+ * The saved presets as read from storage, through the same checks as the
+ * draft. A preset whose Primary or Text is not a colour is dropped (there is
+ * nothing to draw it with); an optional colour that is not one is forgotten;
+ * a Primary of eight digits becomes the colour plus the glass it stands for.
+ */
 export function cleanPresets(raw: unknown): Style[] {
   if (!Array.isArray(raw)) return []
   const out: Style[] = []

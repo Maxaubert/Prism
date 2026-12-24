@@ -128,6 +128,32 @@ describe('Back from a search to its own folder', () => {
     await searchThenBack(b)
     expect(b.h.now().listing?.files).toHaveLength(8)
   })
+  it('a second Back before the folder has answered still ends the wait', async () => {
+    let answer: (() => void) | undefined
+    let slow = false
+    const b = await browsing({
+      browseDirectory: (_tab: string, path: string) => {
+        const done = { path, listing: listingOf(path, path === 'C:\\good' ? 8 : 3) } as BrowseDirectory
+        return slow ? new Promise((r) => (answer = () => r(done))) : Promise.resolve(done)
+      }
+    })
+    await act(async () => b.h.now().searchFor('x'))
+    await b.settle()
+    await act(async () => void (await b.h.now().navigate('C:\\other')))
+    await b.settle()
+    expect(b.path()).toBe('C:\\other')
+    visitedDirectories.clear()
+    slow = true
+    await act(async () => b.h.now().travel(-1))
+    await b.settle()
+    await act(async () => b.h.now().travel(-1))
+    await b.settle()
+    await act(async () => answer!())
+    await b.settle()
+    expect(b.h.now().listing?.files).toHaveLength(8)
+    expect(b.h.now().pendingPath).toBeNull()
+    expect(b.h.now().pending).toBe('none')
+  })
   it('does not wait for a read nobody starts', async () => {
     const b = await browsing()
     await searchThenBack(b)
