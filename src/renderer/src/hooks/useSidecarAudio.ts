@@ -49,6 +49,23 @@ export interface Sidecar {
   tracks: AudioTrackOffer[]
 }
 
+/** What is known about one file's sound. */
+export interface AudioAnswer {
+  path: string
+  state: SidecarState
+  url: string | null
+  videoCodec?: string
+  tracks?: AudioTrackOffer[]
+}
+
+/** Main's answer to the blind ask, laid over what the probe already said: the
+ *  codec and the other tracks still hold. An answer for a film that is no
+ *  longer the one here changes nothing. */
+export function blindAnswer(prev: AudioAnswer | null, path: string, url: string | null): AudioAnswer | null {
+  if (prev?.path !== path) return prev
+  return { ...prev, state: url ? 'on' : 'unavailable', url }
+}
+
 export function useSidecarAudio(
   path: string,
   video: RefObject<HTMLVideoElement | null>,
@@ -63,13 +80,7 @@ export function useSidecarAudio(
   const audio = useRef<HTMLAudioElement>(null)
   // Keyed by the file it is about, so a new file is 'asking' by construction
   // and no effect has to clear anything.
-  const [ans, setAns] = useState<{
-    path: string
-    state: SidecarState
-    url: string | null
-    videoCodec?: string
-    tracks?: AudioTrackOffer[]
-  } | null>(null)
+  const [ans, setAns] = useState<AudioAnswer | null>(null)
   const mine = ans?.path === path ? ans : null
   const offered = mine?.tracks ?? []
   const picked = pick !== null ? offered.find((t) => t.index === pick) : undefined
@@ -116,12 +127,7 @@ export function useSidecarAudio(
       if (!Number.isFinite(el.duration) || el.duration <= 0) return
       asked = true
       void window.prism.audioBlind(path, el.duration).then((u) => {
-        setAns((prev) => ({
-          path,
-          state: u ? 'on' : 'unavailable',
-          url: u,
-          videoCodec: prev?.path === path ? prev.videoCodec : undefined
-        }))
+        setAns((prev) => blindAnswer(prev, path, u))
       })
     }, 1200)
     return () => window.clearInterval(t)
