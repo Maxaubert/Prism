@@ -368,10 +368,16 @@ export async function extractTo(
     }
     // The folders the archive names itself, last: an empty one has no file to
     // bring it along, and a member that fails above must leave none behind.
+    // One that cannot be made (its name is a file's here, or not one Windows
+    // takes) is left out: every file is already on disk, so this did not fail.
     for (const e of hits) {
       const at = e.isDirectory ? landing(norm(e.entryName)) : null
       if (!at) continue
-      await made.mkdir(at.target)
+      const there = await made.mkdir(at.target).then(
+        () => true,
+        () => false
+      )
+      if (!there) continue
       const top = at.rel.split('/')[0]
       if (!landed.has(top)) landed.set(top, resolve(base, top))
     }

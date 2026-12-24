@@ -90,6 +90,18 @@ describe('empty folders', () => {
     expect(existsSync(join(out, 'docs', 'later'))).toBe(true)
     expect(existsSync(join(home, 'outside'))).toBe(false)
   })
+
+  it('one whose name a file already has does not fail the files that landed', async () => {
+    const zip = new AdmZip()
+    zip.addFile('a.txt', Buffer.from('a'))
+    zip.addFile('taken/', Buffer.alloc(0))
+    const at = join(mkdtempSync(join(tmpdir(), 'prism-empty-')), 'e.zip')
+    zip.writeZip(at)
+    const out = mkdtempSync(join(tmpdir(), 'prism-empty-out-'))
+    writeFileSync(join(out, 'taken'), 'mine')
+    expect(await extractTo(at, ['a.txt', 'taken'], out)).toEqual({ ok: true, written: 1, paths: [join(out, 'a.txt')] })
+    expect(readFileSync(join(out, 'taken'), 'utf8')).toBe('mine')
+  })
 })
 
 describe('zip slip', () => {
