@@ -1,6 +1,7 @@
 import { readFile } from './userFs'
-import { extname } from 'path'
+import { extname, posix } from 'path'
 import { workbookToHtml } from './sheetHtml'
+import { decode1252 } from './textFile'
 
 /**
  * Office and ebook documents, turned into HTML the viewer can show.
@@ -65,7 +66,48 @@ export function rtfToHtml(rtf: string): string {
 
 /** Groups that hold no readable text: their whole contents are skipped. */
 const RTF_SKIP =
-  /^\\\*?\\?(fonttbl|colortbl|stylesheet|generator|info|pict|object|themedata|colorschememapping|latentstyles|listtable|rsidtbl|xmlnstbl|datastore|mmath)\b/
+  /^[\r\n ]*\\(fonttbl|colortbl|stylesheet|generator|info|pict|object|themedata|colorschememapping|latentstyles|listtable|rsidtbl|xmlnstbl|datastore|mmath|fldinst|sp|shprslt)(?![a-z])/
+
+/** `{\*\name`: a group its writer marks as safe to leave out by a reader that
+ *  does not know it. Bookmark names and field codes are such groups. */
+const RTF_OPTIONAL = /^[\r\n ]*\\\*[\r\n ]*\\([a-z]+)/
+
+/** The marked groups with something to read inside: a text box, and the end of
+ *  a row in a table inside a table. */
+const RTF_KEEP = new Set(['shpinst', 'nesttableprops'])
+
+/** The control words that stand for text or for a break. */
+const RTF_TEXT = new Map([
+  ['par', '\n'],
+  ['line', '\n'],
+  ['sect', '\n'],
+  ['page', '\n'],
+  ['row', '\n'],
+  ['nestrow', '\n'],
+  ['tab', '\t'],
+  ['cell', '\t'],
+  ['nestcell', '\t'],
+  ['lquote', '\u2018'],
+  ['rquote', '\u2019'],
+  ['ldblquote', '\u201c'],
+  ['rdblquote', '\u201d'],
+  ['bullet', '\u2022'],
+  ['endash', '\u2013'],
+  ['emdash', '\u2014'],
+  ['enspace', '\u2002'],
+  ['emspace', '\u2003']
+])
+
+/** The one-character escapes that stand for text; any other prints nothing. */
+const RTF_SYMBOL: Record<string, string> = {
+  '\\': '\\',
+  '{': '{',
+  '}': '}',
+  '~': '\u00a0',
+  _: '\u2011',
+  '\r': '\n',
+  '\n': '\n'
+}
 
 /**
  * The readable text of an RTF.
@@ -79,49 +121,70 @@ const RTF_SKIP =
 function rtfText(rtf: string): string {
   let out = ''
   let i = 0
-  // One entry per open brace: true while inside a group we are ignoring.
-  const stack: boolean[] = []
-  const skipping = (): boolean => stack.some(Boolean)
+  // What a group sets ends with it. `skip`: inside a group we are ignoring.
+  // `standIns`: how many characters follow each \uN for readers that cannot do
+  // unicode, which \ucN changes.
+  let group = { skip: false, standIns: 1 }
+  const outer: Array<typeof group> = []
+  // Stand-ins still to be left out. They never reach past a brace.
+  let drop = 0
+  const say = (text: string): void => {
+    if (drop > 0) drop--
+    else if (!group.skip) out += text
+  }
   while (i < rtf.length) {
     const c = rtf[i]
     if (c === '{') {
-      stack.push(RTF_SKIP.test(rtf.slice(i + 1, i + 40)))
+      const start = rtf.slice(i + 1, i + 60)
+      const optional = RTF_OPTIONAL.exec(start)
+      const unread = optional ? !RTF_KEEP.has(optional[1]) : RTF_SKIP.test(start)
+      outer.push(group)
+      group = { skip: group.skip || unread, standIns: group.standIns }
+      drop = 0
       i++
       continue
     }
     if (c === '}') {
-      stack.pop()
+      group = outer.pop() ?? group
+      drop = 0
       i++
       continue
     }
     if (c !== '\\') {
-      if (!skipping() && c !== '\r' && c !== '\n') out += c
+      if (c !== '\r' && c !== '\n') say(c)
       i++
       continue
     }
-    const hex = /^\\'([0-9a-f]{2})/i.exec(rtf.slice(i))
+    const hex = /^\\'([0-9a-f]{2})/i.exec(rtf.slice(i, i + 4))
     if (hex) {
-      if (!skipping()) out += String.fromCharCode(parseInt(hex[1], 16))
+      say(decode1252(Buffer.from([parseInt(hex[1], 16)])))
       i += hex[0].length
       continue
     }
-    const word = /^\\([a-z]+)(-?\d+)? ?/i.exec(rtf.slice(i))
+    const word = /^\\([a-z]+)(-?\d+)? ?/i.exec(rtf.slice(i, i + 60))
     if (word) {
       const name = word[1].toLowerCase()
-      if (!skipping()) {
-        if (name === 'par' || name === 'pard' || name === 'line') out += '\n'
-        else if (name === 'tab') out += '\t'
-        else if (name === 'u') out += String.fromCharCode(Number(word[2]) & 0xffff)
-      }
+      const n = Number(word[2] ?? 0)
+      const text = RTF_TEXT.get(name)
       i += word[0].length
-      // \uN is followed by a replacement character for readers that cannot do
-      // unicode; it must not appear twice.
-      if (name === 'u' && rtf[i] === '?') i++
+      if (name === 'bin') i += Math.max(0, n)
+      else if (name === 'uc') group.standIns = Math.max(0, n)
+      else if (name === 'u') {
+        drop = 0
+        say(String.fromCharCode(n & 0xffff))
+        drop = group.standIns
+      } else if (text !== undefined) {
+        // A break is never a stand-in: the writer left the stand-in out.
+        if (text === '\n') drop = 0
+        say(text)
+      }
       continue
     }
-    // An escaped literal: \{, \} or \\.
-    if (!skipping() && rtf[i + 1]) out += rtf[i + 1]
-    i += 2
+    const next = rtf[i + 1] ?? ''
+    if (next === '\r' || next === '\n') drop = 0
+    const symbol = RTF_SYMBOL[next]
+    if (symbol) say(symbol)
+    i += next === '\r' && rtf[i + 2] === '\n' ? 3 : 2
   }
   return out
 }
@@ -144,7 +207,8 @@ function paragraphs(text: string): string {
 export function odfToHtml(xml: string): string {
   const body = /<office:body[^>]*>([\s\S]*)<\/office:body>/.exec(xml)?.[1] ?? xml
   const out: string[] = []
-  for (const m of body.matchAll(/<text:(p|h)\b[^>]*>([\s\S]*?)<\/text:\1>/g)) {
+  // An empty one closes itself, and is not the start of anything.
+  for (const m of body.matchAll(/<text:(p|h)\b[^>]*(?<!\/)>([\s\S]*?)<\/text:\1>/g)) {
     const heading = m[1] === 'h'
     const text = m[2]
       .replace(/<text:s\/>/g, ' ')
@@ -199,23 +263,43 @@ export function slideOrder(names: string[]): string[] {
 // EPUB - the spine, in order
 // ---------------------------------------------------------------------------
 
-/** Where the OPF lives, from META-INF/container.xml. */
-export function opfPath(containerXml: string): string | null {
-  return /full-path="([^"]+)"/.exec(containerXml)?.[1] ?? null
+/** One attribute of a tag, with either kind of quote. */
+function attr(tag: string, name: string): string | null {
+  const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag)
+  return m ? unent(m[1] ?? m[2]) : null
 }
 
-/** The reading order: spine idrefs resolved through the manifest. */
+/** A url's escapes back to characters; one that is not a url stays as it is. */
+function unescapeUrl(s: string): string {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+/** Where the OPF lives, from META-INF/container.xml. */
+export function opfPath(containerXml: string): string | null {
+  return attr(containerXml, 'full-path')
+}
+
+/**
+ * The reading order: spine idrefs resolved through the manifest.
+ *
+ * The tags may carry a namespace prefix (`<opf:item>`), and an href is a LINK,
+ * so `ch%201.xhtml` names the zip member "ch 1.xhtml".
+ */
 export function spineFiles(opf: string, opfDir: string): string[] {
   const manifest = new Map<string, string>()
-  for (const m of opf.matchAll(/<item\b[^>]*>/g)) {
-    const id = /id="([^"]+)"/.exec(m[0])?.[1]
-    const href = /href="([^"]+)"/.exec(m[0])?.[1]
-    if (id && href) manifest.set(id, href)
+  for (const m of opf.matchAll(/<(?:[\w.-]+:)?item\s[^>]*>/g)) {
+    const id = attr(m[0], 'id')
+    const href = attr(m[0], 'href')?.split('#')[0]
+    if (id && href) manifest.set(id, unescapeUrl(href))
   }
   const out: string[] = []
-  for (const m of opf.matchAll(/<itemref\b[^>]*idref="([^"]+)"[^>]*>/g)) {
-    const href = manifest.get(m[1])
-    if (href) out.push(opfDir ? `${opfDir}/${href}` : href)
+  for (const m of opf.matchAll(/<(?:[\w.-]+:)?itemref\s[^>]*>/g)) {
+    const href = manifest.get(attr(m[0], 'idref') ?? '')
+    if (href) out.push(posix.join(opfDir, href))
   }
   return out
 }
@@ -236,7 +320,11 @@ interface ZipLike {
 
 /** Read one named member of an open zip as text. */
 function readText(zip: ZipLike, name: string): string | null {
-  const hit = zip.getEntries().find((e) => e.entryName === name || e.entryName.replace(/^\.\//, '') === name)
+  const entries = zip.getEntries()
+  const hit =
+    entries.find((e) => e.entryName === name || e.entryName.replace(/^\.\//, '') === name) ??
+    // Some writers keep a link's escapes in the member's own name.
+    entries.find((e) => unescapeUrl(e.entryName) === name)
   return hit ? hit.getData().toString('utf8') : null
 }
 
@@ -252,7 +340,7 @@ export async function convertDoc(path: string): Promise<string | null> {
 
   // Read with fs/promises (owner, 2026-10-12, main never waits on the disk):
   // an rtf with pictures in it is tens of MB.
-  if (kind === 'rtf') return rtfToHtml(await readFile(path, 'latin1'))
+  if (kind === 'rtf') return rtfToHtml(decode1252(await readFile(path)))
 
   if (kind === 'word' && (ext === '.docx' || ext === '.docm')) {
     const mammoth = await import('mammoth')

@@ -41,7 +41,7 @@ const HIGH_1252 =
   '\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f' +
   '\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178'
 
-const decode1252 = (buf: Buffer): string =>
+export const decode1252 = (buf: Buffer): string =>
   buf.toString('latin1').replace(/[\x80-\x9f]/g, (c) => HIGH_1252[c.charCodeAt(0) - 0x80])
 
 /** The text as Windows-1252, or null when it holds a character that has none. */
