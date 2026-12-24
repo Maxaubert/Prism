@@ -427,6 +427,10 @@ export function buildFixtures() {
     { windowsHide: true }
   )
 
+  // cpuid=0: the AVX2 code of libkvazaar in the 9.1 build crashes (2026-12-24).
+  // Only these fixtures use that encoder, the app never does.
+  const KVAZAAR = 'preset=ultrafast,cpuid=0'
+
   // An iPhone-shaped film (2026-11-08, movHevc): HEVC tagged hvc1 in a .mov,
   // AAC beside it, and a display matrix turning it a quarter, as a phone's
   // portrait film is. Encoded with libkvazaar (the bundled LGPL build's HEVC
@@ -437,7 +441,7 @@ export function buildFixtures() {
     FFMPEG,
     ['-y', '-f', 'lavfi', '-i', 'testsrc=duration=12:size=640x360:rate=25',
      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=12:sample_rate=48000',
-     '-c:v', 'libkvazaar', '-kvazaar-params', 'preset=ultrafast', '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1',
+     '-c:v', 'libkvazaar', '-kvazaar-params', KVAZAAR, '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1',
      '-c:a', 'aac', '-shortest', '-f', 'mov', hevcPlain],
     { windowsHide: true }
   )
@@ -454,7 +458,7 @@ export function buildFixtures() {
     FFMPEG,
     ['-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=8:sample_rate=48000',
      '-filter_complex', 'color=black:s=640x360:r=25:d=3[a];testsrc=duration=5:size=640x360:rate=25[b];[a][b]concat=n=2:v=1[v]',
-     '-map', '[v]', '-map', '0:a', '-c:v', 'libkvazaar', '-kvazaar-params', 'preset=ultrafast', '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1',
+     '-map', '[v]', '-map', '0:a', '-c:v', 'libkvazaar', '-kvazaar-params', KVAZAAR, '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1',
      '-c:a', 'aac', '-shortest', '-f', 'mov', join(FIXTURES, 'av', 'hevc-dark-open.mov')],
     { windowsHide: true }
   )
