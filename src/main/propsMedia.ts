@@ -1,7 +1,7 @@
 // spawn-ok: the picture is streamed out of ffmpeg's stdout as it is made.
 import { spawn } from 'child_process'
 import { inputArgs, probeArgs } from './ffmpegInput'
-import { execFile } from './spawnWorker'
+import { execFile, plainJpeg } from './ffmpegRun'
 import { stat } from './userFs'
 import type { MediaProps } from '@shared/props'
 import { createLru } from './lru'
@@ -361,10 +361,11 @@ export async function mediaPicture(
   const json = await probeJson(ffprobe, file)
   const source = json ? pictureSource(json) : null
   if (!source) return null
+  const args = await plainJpeg(pictureArgs(file, source))
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>
     try {
-      child = spawn(ffmpeg, pictureArgs(file, source), {
+      child = spawn(ffmpeg, args, {
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'ignore']
       })

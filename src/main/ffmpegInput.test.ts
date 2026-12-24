@@ -63,6 +63,19 @@ describe('the input arguments', () => {
     }
     expect(offenders).toEqual([])
   })
+
+  it('go through ffmpegRun.ts wherever a picture may be read, so a JPEG opens as one', () => {
+    // These read films, sound and subtitles only.
+    const NO_PICTURES = ['peaks.ts', 'phone/hls.ts', 'subtitles.ts', 'videoConvert.ts']
+    const without: string[] = []
+    for (const file of sources(__dirname)) {
+      const text = readFileSync(file, 'utf8')
+      if (!/from '(\.\.?\/)+ffmpegInput'/.test(text)) continue
+      const past = /import \{[^}]*\bexecFile\b[^}]*\} from '(\.\.?\/)+spawnWorker'/.test(text)
+      if (past || !/from '(\.\.?\/)+ffmpegRun'/.test(text)) without.push(relative(__dirname, file).split(sep).join('/'))
+    }
+    expect(without.sort()).toEqual(NO_PICTURES)
+  })
 })
 
 describe.skipIf(!HAS)('the formats, with the bundled ffmpeg', () => {
@@ -206,42 +219,4 @@ describe.skipIf(!HAS)('the formats, with the bundled ffmpeg', () => {
     for (const url of ['http://127.0.0.1:9/a.mp4', 'https://127.0.0.1:9/a.mp4', 'libcurl:http://127.0.0.1:9/a.mp4', 'tcp://127.0.0.1:9', 'concat:a.mp4', 'data:text/plain,x'])
       expect(() => ff(...inputArgs(url), '-f', 'null', '-'), url).toThrow(/not on whitelist 'file'/)
   }, 60_000)
-
-  it('open a photo that holds more pictures (a gain map, a preview) as its main one', () => {
-    ff('-f', 'lavfi', '-i', 'color=c=red:s=64x48', '-frames:v', '1', 'main.jpg')
-    ff('-f', 'lavfi', '-i', 'color=c=blue:s=128x96', '-frames:v', '1', 'second.jpg')
-    const main = readFileSync(join(dir, 'main.jpg'))
-    const second = readFileSync(join(dir, 'second.jpg'))
-    // CIPA DC-007: an APP2 "MPF" segment with an index of the pictures,
-    // whose offsets count from the segment's own TIFF header.
-    const tiff = Buffer.alloc(82)
-    tiff.write('MM\0*', 0, 'latin1')
-    tiff.writeUInt32BE(8, 4)
-    tiff.writeUInt16BE(3, 8)
-    const entry = (at: number, tag: number, type: number, count: number): void => {
-      tiff.writeUInt16BE(tag, at)
-      tiff.writeUInt16BE(type, at + 2)
-      tiff.writeUInt32BE(count, at + 4)
-    }
-    entry(10, 0xb000, 7, 4)
-    tiff.write('0100', 18, 'latin1')
-    entry(22, 0xb001, 4, 1)
-    tiff.writeUInt32BE(2, 30)
-    entry(34, 0xb002, 7, 32)
-    tiff.writeUInt32BE(50, 42)
-    const whole = main.length + 8 + tiff.length
-    tiff.writeUInt32BE(0x20030000, 50)
-    tiff.writeUInt32BE(whole, 54)
-    tiff.writeUInt32BE(0x00010001, 66)
-    tiff.writeUInt32BE(second.length, 70)
-    tiff.writeUInt32BE(whole - 10, 74)
-    const head = Buffer.from([0xff, 0xe2, 0, 6 + tiff.length, 0x4d, 0x50, 0x46, 0])
-    const photo = join(dir, 'photo.jpg')
-    writeFileSync(photo, Buffer.concat([main.subarray(0, 2), head, tiff, main.subarray(2), second]))
-    expect(formatOf(probeArgs(photo))).toBe('jpeg_mpf')
-    const size = (vf: string[]): number =>
-      ff(...inputArgs(photo), '-frames:v', '1', ...vf, '-f', 'rawvideo', '-pix_fmt', 'gray', '-').length
-    expect(size([])).toBe(64 * 48)
-    expect(size(['-filter_complex', '[0:v]null[v]', '-map', '[v]'])).toBe(64 * 48)
-  })
 })

@@ -73,9 +73,14 @@ describe('Thumbs for the desktop', () => {
   })
 
   it('a film whose ffmpeg the holders killed is not tried again at the first frame: the move needs the file', async () => {
-    const t = new Thumbs('ffmpeg', cache, (c) => c.kill())
+    let held = (): void => {}
+    // Killed once it runs, as a move does to an ffmpeg that has the file open.
+    const t = new Thumbs('ffmpeg', cache, (c) => void (held = () => c.kill()))
     const f = source('held.mp4')
-    script = () => ({ fail: true, killed: true })
+    script = () => {
+      held()
+      return { fail: true, killed: true }
+    }
     await t.makeFor(f, 'video', 320)
     expect(calls).toHaveLength(1)
     calls.length = 0
