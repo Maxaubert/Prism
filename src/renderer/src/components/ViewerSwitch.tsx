@@ -148,7 +148,12 @@ export function ViewerSwitch(props: ViewerSwitchProps): JSX.Element {
     case 'pdf':
       return (
         <Suspense fallback={fallback}>
-          <PdfView url={url} path={mode === 'member' ? undefined : file.path} onToggleFullscreen={toggle} />
+          <PdfView
+            url={url}
+            path={mode === 'member' ? undefined : file.path}
+            fullscreen={props.fullscreen}
+            onToggleFullscreen={toggle}
+          />
         </Suspense>
       )
     case 'doc':

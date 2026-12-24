@@ -23,6 +23,7 @@ import type { CopyFormat } from '@shared/imageCopy'
 import { loadSlideSeconds, slideshowTick, stopsSlideshow, type SlideSeconds, type StepDir } from '../lib/slideshow'
 import { isTypingTarget } from '../lib/focusGuards'
 import { isFullscreenKey } from '../lib/fullscreenKey'
+import { stageInk } from '../lib/stageInk'
 import { photoInfoKeyToggles } from '../lib/photoInfoKey'
 import { photoInfoPref } from '../lib/photoInfoPref'
 import { PhotoInfoCard } from './image/PhotoInfoCard'
@@ -581,7 +582,7 @@ export function ImageView({
         </div>
       )}
       {failed ? (
-        <div className="grid place-items-center p-8 text-center text-sm text-[#c9ccd6]">
+        <div className={`grid place-items-center p-8 text-center text-sm ${stageInk(fullscreen)}`}>
           This image can’t be displayed (unsupported format or corrupt file).
         </div>
       ) : (

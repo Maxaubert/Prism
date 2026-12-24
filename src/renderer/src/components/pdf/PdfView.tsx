@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { stageInk } from '../../lib/stageInk'
 import { openDocAt, rememberDocPos, saveDocPos } from '../../lib/docPosition'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -112,12 +113,15 @@ const pdfSlots = slotPool()
 export function PdfView({
   url,
   path,
+  fullscreen = false,
   onToggleFullscreen
 }: {
   url: string
   /** The file on disk, which is what a remembered PAGE is keyed by. Absent for
    *  an archive member, which lives in temp and is not worth remembering. */
   path?: string
+  /** Full screen is black under every theme: only the error's ink asks. */
+  fullscreen?: boolean
   onToggleFullscreen: () => void
 }): JSX.Element {
   const [docState, setDocState] = useState<DocState | null>(null)
@@ -129,6 +133,9 @@ export function PdfView({
   const [boxSize, setBoxSize] = useState({ w: 0, h: 0 })
   const [page, setPage] = useState(1)
   const [pageEdit, setPageEdit] = useState<string | null>(null)
+  /** Escape gave the page number up. Moving the focus blurs the field at once,
+   *  before the render that forgets what was typed, and a blur commits. */
+  const pageEditDropped = useRef(false)
   // Page sizes at scale 1, as the pages announce themselves (mixed-size
   // documents correct their placeholders on approach).
   const [dims, setDims] = useState<Map<number, { w: number; h: number }>>(new Map())
@@ -809,14 +816,16 @@ export function PdfView({
   }, [doc, baseDims.w, baseDims.h])
 
   const commitPageEdit = (): void => {
+    const dropped = pageEditDropped.current
+    pageEditDropped.current = false
     const n = Number(pageEdit)
     setPageEdit(null)
-    if (Number.isFinite(n) && pageEdit) goToPage(clamp(Math.round(n), 1, pageCount))
+    if (!dropped && Number.isFinite(n) && pageEdit) goToPage(clamp(Math.round(n), 1, pageCount))
   }
 
   if (error) {
     return (
-      <div className="grid h-full w-full place-items-center p-8 text-center text-sm text-[#c9ccd6]">
+      <div className={`grid h-full w-full place-items-center p-8 text-center text-sm ${stageInk(fullscreen)}`}>
         {error === 'password'
           ? 'This PDF is password-protected.'
           : 'This PDF can’t be displayed (corrupt or unsupported file).'}
@@ -908,6 +917,7 @@ export function PdfView({
           <input
             value={pageEdit ?? String(page)}
             onFocus={(e) => {
+              pageEditDropped.current = false
               setPageEdit(String(page))
               e.target.select()
             }}
@@ -917,6 +927,7 @@ export function PdfView({
               if (e.key === 'Enter') commitPageEdit()
               else if (e.key === 'Escape') {
                 e.stopPropagation()
+                pageEditDropped.current = true
                 setPageEdit(null)
                 scroller.current?.focus()
               }

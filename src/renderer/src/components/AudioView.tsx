@@ -8,6 +8,7 @@ import { PlayerMenu } from './PlayerMenu'
 import { Visualizer } from './Visualizer'
 import { VolumeReadout } from './VolumeReadout'
 import { StageNotice } from './StageNotice'
+import { stageInk } from '../lib/stageInk'
 import { useWaveform } from '../hooks/useWaveform'
 import type { TransportStyle } from '../lib/transport'
 import { useMediaLook } from '../lib/viz/mediaLook'
@@ -269,7 +270,7 @@ export function AudioView({
       />
 
       {c.error ? (
-        <StageNotice className="text-sm text-[#c9ccd6]" text={c.error} op="audio">{c.error}</StageNotice>
+        <StageNotice className={`text-sm ${stageInk(fullscreen)}`} text={c.error} op="audio">{c.error}</StageNotice>
       ) : (
         <>
           {/* The visualizer fills the whole viewer, the same box the nav arrows
