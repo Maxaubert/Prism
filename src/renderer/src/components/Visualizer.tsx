@@ -239,7 +239,6 @@ export function Visualizer({
     const tick = (now: number): void => {
       if (!canvasShown(canvas)) {
         raf = 0
-        lastDraw = 0
         sleep = window.setTimeout(() => {
           sleep = 0
           raf = requestAnimationFrame(tick)
@@ -259,14 +258,13 @@ export function Visualizer({
         if (idleFrame(idle, stillFrames, SETTLE_FRAMES, changed) === 'park') {
           parked = true
           raf = 0
-          lastDraw = 0
           return
         }
         idleW = Math.round(r.width)
         idleH = Math.round(r.height)
         stillFrames = 0
       }
-      // The first frame after a park or a hidden spell starts afresh.
+      // After a park or a hidden spell `frameStep` caps it.
       const step = lastDraw > 0 ? frameStep(now - lastDraw) : 1
       lastDraw = now
       stillFrames = idle ? stillFrames + step : 0
