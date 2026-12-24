@@ -68,6 +68,8 @@ describe('Everything Explorer adapter', () => {
     expect(viewport[1]).not.toContain('-n')
     for (const command of [count[1], viewport[1]]) {
       const args = command as string[]
+      // Names come back in UTF-8, whatever the console's code page.
+      expect(args.slice(0, 2)).toEqual(['-cp', '65001'])
       expect(args.slice(args.indexOf('-count'), args.indexOf('-count') + 2)).toEqual([
         '-count',
         '18446744073709551615'

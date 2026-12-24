@@ -88,7 +88,8 @@ async function smoke(service: boolean): Promise<void> {
   }
   const directory = await mkdtemp(join(tmpdir(), 'prism-private-index-'))
   const root = join(directory, 'files with spaces')
-  const folder = join(root, 'folder, with comma')
+  // Letters outside ASCII, on and off a western code page: ES answers in UTF-8.
+  const folder = join(root, 'folder, with comma \u00e6\u00f8\u00e5 \u65e5\u672c')
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, 'sample.dll'), Buffer.alloc(321))
   await writeFile(join(folder, '.hidden'), Buffer.alloc(123))

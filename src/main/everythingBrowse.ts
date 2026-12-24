@@ -136,8 +136,11 @@ function runOutput(exe: string, args: string[], signal: AbortSignal): Promise<st
     // command line literally, so Node must not backslash-escape query quotes.
     // Fixed options precede it; the query cannot become another CLI switch.
     // This is CreateProcess through execFile, never a shell command.
-    const commandArgs = args.map((arg, index) =>
-      index < args.length - 1 && /\s/.test(arg) ? `"${arg}"` : arg
+    // -cp 65001: ES writes a pipe in the console's OEM code page otherwise,
+    // and a name with letters outside ASCII came back as another path.
+    const all = ['-cp', '65001', ...args]
+    const commandArgs = all.map((arg, index) =>
+      index < all.length - 1 && /\s/.test(arg) ? `"${arg}"` : arg
     )
     execFile(
       exe,
