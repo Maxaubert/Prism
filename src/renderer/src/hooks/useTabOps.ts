@@ -17,7 +17,10 @@ import {
   reorderTabs,
   type TabState
 } from '../lib/tabs/tabs'
-import { useWinEOpen } from './useWinEOpen'
+import { FOLDER_LIMIT_MS, useWinEOpen } from './useWinEOpen'
+import { inTime } from '../lib/inTime'
+import { sayFolderFailed } from '../lib/openFailed'
+import { readableDirectory } from '../lib/readableDirectory'
 import type { useFolderBrowsing } from './useFolderBrowsing'
 import { forgetTabVolume } from '../lib/tabs/tabVolume'
 import { baseName } from '@shared/path'
@@ -91,9 +94,12 @@ export function useTabOps({
         mode === 'ask' ? await window.prism.pickFolder() : mode === 'folder' ? newTabFolder() : home
       if (!path) return
       const id = nextTabId()
-      const directory =
-        (await window.prism.browseDirectory(id, path)) ??
-        (home ? await window.prism.browseDirectory(id, home) : null)
+      // Bounded as Win+E's read of the same setting is: a share that is asleep
+      // would leave the + doing nothing until Windows gives up on it.
+      const asked = readableDirectory(await inTime(window.prism.browseDirectory(id, path), FOLDER_LIMIT_MS))
+      // Home instead of the folder that was asked for: say why.
+      if (!asked) sayFolderFailed(path)
+      const directory = asked ?? (home ? await window.prism.browseDirectory(id, home) : null)
       if (!directory) return
       visitedDirectories.remember(directory)
       const p: OpenPayload = { root: directory.path, files: directory.listing.files, index: -1 }
@@ -165,7 +171,7 @@ export function useTabOps({
       if (!path) return
       const id = nextTabId()
       void window.prism.browseDirectory(id, path).then((directory) => {
-        if (!directory) return
+        if (!directory) return sayFolderFailed(path)
         visitedDirectories.remember(directory)
         setTabState((s) =>
           addExplorerTab(s.tabs, { root: directory.path, files: directory.listing.files, index: -1 }, id)
@@ -201,15 +207,14 @@ export function useTabOps({
      thing to maintain. */
   // Writing only: the menu reads the list when it opens, so there is no
   // second copy of it to keep in step.
-  const seenRoots = useRef<Set<string>>(new Set())
+  // By TAB, not by folder: a folder opened again is a new tab, and moves to the
+  // front (or comes back, after it was dropped as missing).
+  const seenTabs = useRef<ReadonlySet<string>>(new Set())
   useEffect(() => {
     for (const t of tabs) {
-      if (t.kind === 'settings' || !t.root) continue
-      const key = t.root.toLowerCase()
-      if (seenRoots.current.has(key)) continue
-      seenRoots.current.add(key)
-      rememberRoot(t.root)
+      if (t.kind !== 'settings' && t.root && !seenTabs.current.has(t.id)) rememberRoot(t.root)
     }
+    seenTabs.current = new Set(tabs.map((t) => t.id))
   }, [tabs])
   /** A folder from that menu: a tab rooted there, exactly like the + makes.
    *  One that has since been moved or deleted drops out of the list. */

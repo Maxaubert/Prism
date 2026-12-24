@@ -14,7 +14,7 @@ import { readableDirectory } from '../lib/readableDirectory'
  *  what it has (Home): well inside the helper's 45 s patience, so a sleeping
  *  network share never opens File Explorer on top of Prism (review,
  *  2026-10-29). A local folder answers in milliseconds. */
-const FOLDER_LIMIT_MS = 5000
+export const FOLDER_LIMIT_MS = 5000
 
 /** A shortcut opens the browser without repurposing any project.
  *  A request from Windows' folder verb (#393) carries a folder: the browser
