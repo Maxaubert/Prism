@@ -1,11 +1,12 @@
 // URL policy for the markdown viewer. Everything a rendered document may load
 // or link to passes through here: web URLs and data images go through, local
 // relative paths resolve against the document's own folder to fsmedia://, and
-// anything else (javascript:, file:, protocol-relative) is dropped outright.
+// anything else (javascript:, file:, an fsmedia: the document wrote itself,
+// protocol-relative) is dropped outright.
 // Pure string work, no renderer APIs, so it is unit-testable.
 
 const WEB = /^https?:\/\//i
-const PASS = [/^data:image\//i, /^fsmedia:/i]
+const PASS = [/^data:image\//i]
 const DROP = [/^[a-z][a-z0-9+.-]*:/i, /^\/\//] // any other protocol, or //host
 
 export const isExternal = (url: string): boolean => WEB.test(url)
@@ -15,10 +16,12 @@ export const isAnchor = (url: string): boolean => url.startsWith('#')
  *  collapsing `.` and `..` segments. Returns an absolute path. */
 function joinBase(rel: string, baseDir: string): string {
   const parts = baseDir.replace(/[\\/]+$/, '').split(/[\\/]/)
+  // The root `..` stops at: `C:`, or `\\server\share`.
+  const top = /^[\\/]{2}/.test(baseDir) ? 4 : 1
   for (const seg of rel.split(/[\\/]/)) {
     if (seg === '' || seg === '.') continue
     if (seg === '..') {
-      if (parts.length > 1) parts.pop() // never above the drive root
+      if (parts.length > top) parts.pop() // never above the root
     } else parts.push(seg)
   }
   return parts.join('\\')

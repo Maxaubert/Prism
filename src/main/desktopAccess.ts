@@ -1,4 +1,4 @@
-import { dirname } from 'path'
+import { dirname, resolve } from 'path'
 import { inBinFolder } from '@shared/binPath'
 import { canonicalPath, forgetCanonical, warmCanonical, withinCanonical } from './dirList'
 import { closeAllBrowseWatches, closeBrowseWatch } from './browseWatch'
@@ -139,6 +139,23 @@ export function ownsDirectly(tabId: string, path: string): boolean {
     if (!grants || !path) return false
     return holdsDirectly(grants, asked(path))
   })
+}
+
+/** The spelling two paths are compared by when the disk is not asked. */
+const spelled = (p: string): string => resolve(p).toLowerCase().replace(/[\\/]+$/, '')
+
+/** Is `path` a granted folder or a direct entry of one BY NAME, with no disk
+ *  touched: the question the media wall asks before it resolves a path that
+ *  is not on a drive letter (pathWall.ts `named`). It only says the path may
+ *  be looked at; `insideDesktop` still decides. */
+export function namedInDesktop(path: string): boolean {
+  if (!path) return false
+  const names = [spelled(path), spelled(dirname(resolve(path)))]
+  for (const { canon } of directories.values()) if (names.some((n) => canon.has(n))) return true
+  // Granted under another spelling than the one it resolved to.
+  for (const { byPath } of directories.values())
+    for (const granted of byPath.keys()) if (names.includes(spelled(granted))) return true
+  return false
 }
 
 export function insideDesktop(path: string): boolean {

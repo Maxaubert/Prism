@@ -20,6 +20,8 @@ export interface MediaServerDeps {
    *  always been walled; this one was not, which was an accident of the two
    *  handlers being written a month apart rather than a decision. */
   allowed: (p: string) => boolean
+  /** Asked before `warm` and `allowed`, by name alone (pathWall.ts `named`). */
+  named: (p: string) => boolean
   /** Resolve the path off main's thread before `allowed` reads it (review,
    *  2026-10-28): every Range request of a playing video asks the wall, and
    *  its realpath was a native call on main each time. */
@@ -155,6 +157,7 @@ export function createMediaServer(deps: MediaServerDeps): (request: Request) => 
     } catch {
       return new Response(null, { status: 400 })
     }
+    if (!deps.named(filePath)) return new Response(null, { status: 403 })
     await deps.warm?.(filePath)
     if (!deps.allowed(filePath)) return new Response(null, { status: 403 })
     // Async since the phone server (2026-09-06) started answering a LAN's

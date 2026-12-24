@@ -13,6 +13,7 @@ const ROOT = 'C:\\Root'
 const inRoot = (p: string): boolean => p.toLowerCase().startsWith('c:\\root')
 const deps: WallDeps = {
   insideDesktop: inRoot,
+  namedInDesktop: (p) => p.toLowerCase().startsWith('\\\\nas\\photos\\'),
   memberOwns: (p) => typeof p === 'string' && p.toLowerCase().startsWith('c:\\temp\\members\\'),
   rendererDir: 'C:\\App\\renderer'
 }
@@ -118,6 +119,33 @@ describe('the path wall', () => {
     expect(w.archiveOk(`${ROOT}\\book.cbz`)).toBe(false)
   })
 
+
+  it('named: a drive path may be looked at, any other only when it is granted by name', () => {
+    const asked: string[] = []
+    const w = createPathWall({ ...deps, insideDesktop: (p) => (asked.push(p), true) })
+    expect(w.named('C:\\Elsewhere\\a.png')).toBe(true)
+    expect(w.named('d:/Elsewhere/a.png')).toBe(true)
+    const others = [
+      '\\\\other\\share\\a.png',
+      '//other/share/a.png',
+      '\\/other\\share/a.png',
+      '\\\\?\\UNC\\other\\share\\a.png',
+      '\\\\?\\C:\\a.png',
+      '\\\\.\\C:\\a.png',
+      '\\??\\UNC\\other\\share\\a.png',
+      ''
+    ]
+    for (const p of others) expect(w.named(p), p).toBe(false)
+    expect(w.named('\\\\nas\\photos\\a.png')).toBe(true)
+    // What main granted itself, when the profile is a network folder.
+    w.grantServable('\\\\home\\me\\converted.mp4')
+    w.grantExtracted('\\\\home\\me\\x.png')
+    w.setComicsDir('\\\\home\\me\\comics')
+    for (const p of ['converted.mp4', 'x.png', 'comics\\b\\1.jpg']) expect(w.named(`\\\\home\\me\\${p}`), p).toBe(true)
+    expect(w.named('\\\\home\\me\\other.png')).toBe(false)
+    // Every answer came from the spelling: the guard that resolves was never asked.
+    expect(asked).toEqual([])
+  })
 
   it('media: roots, extracted, servable, the app tree and the comics folder', () => {
     const w = wall()
