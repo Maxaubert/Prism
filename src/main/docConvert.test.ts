@@ -154,6 +154,12 @@ describe('the sanitiser between a document and the window', async () => {
     expect(await sanitizeDoc('<form action="x"><input name="p"></form>')).not.toContain('<form')
   })
 
+  it('filters text that holds half of a surrogate pair', async () => {
+    for (const half of ['\uDC00', '\uD800', 'a\uDC00\uDC00b', '\uDFFFx\uD83D']) {
+      expect(await sanitizeDoc(`<table><tr><td>before ${half} after</td></tr></table>`)).toContain('after</td>')
+    }
+  })
+
   it('drops links: a document must not navigate the viewer', async () => {
     const out = await sanitizeDoc('<a href="javascript:evil()">click</a>')
     expect(out).not.toContain('href')
