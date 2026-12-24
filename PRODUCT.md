@@ -8,14 +8,26 @@ Windows desktop, Electron and React.
 
 ## Users and purpose
 
-Prism combines everyday file browsing, media and document viewing, and persistent terminal workspaces. People can browse another folder or watch a film while their agent sessions remain visible in the same top-level tab strip.
+Prism is a fast viewer for everyday files with an Explorer around it. People double-click a picture,
+a film, a song or a document and want it open now, looking good, and then arrow through the rest of
+the folder. It is not a library, an editor or a pro tool.
 
-Explorer tabs browse freely; one pinned Explorer remembers its location and new tabs default to Explorer. Open as project creates a separate stable working folder with a tree and terminal controls. Search includes subfolders and reports partial coverage. Ordinary browsing closes without a prompt; agent sessions and unsaved edits receive the relevant protection.
+Every tab is an Explorer tab, named by the folder it shows, and every tab can be closed; closing the
+last one closes the window. Files open in the tab, in a preview pane beside the list, or in a small
+preview window. Zips and other archives browse like ordinary folders. The phone page browses the PC
+read-only over the user's own network.
+
+There is no terminal, no agent session, no dictation, no project tab and no file tree (removed
+2026-10-26).
 
 ## Constraints
 
-Preserve existing viewers, file actions, dirty buffers, terminal ownership and truthful agent activity. Browsing location is independent of shell cwd and phone sharing. A busy shell is never retargeted by browsing. New terminals use new top-level tabs.
+Preserve the existing viewers, file actions and unsaved text: a file with unsaved edits always asks
+before it closes. Browsing on the desktop never changes what a phone may reach. The scope and the
+rules of each feature are in `CLAUDE.md` and `docs/features.md`.
 
 ## Accessibility and identity
 
-Readable text, strong contrast, usable targets and high-zoom operation are required. Preserve Prism's existing quiet dark chrome, Segoe UI, style tokens, compact tabs and selection colors. The accepted September 14 static mockup is the visual authority for the folder surface.
+Readable text, strong contrast, usable targets, keyboard access and high-zoom operation are required.
+Quiet chrome, so the media is the star: the 18 themes, the system font and the compact tabs. The
+authority for the look is `docs/ui-direction.md`.
