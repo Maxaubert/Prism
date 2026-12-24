@@ -19,6 +19,7 @@ import { emptyUndo, remember, type UndoEntry, type UndoState } from '../../lib/u
 import { say } from '../../lib/say'
 import type { Ask } from '../../dialogs/asks'
 import { useBinOps, type BinRowInfo } from '../../hooks/useBinOps'
+import { useHeldFiles } from '../../hooks/useHeldFiles'
 import { useFileOps } from '../../hooks/useFileOps'
 import type { useFolderBrowsing } from '../../hooks/useFolderBrowsing'
 import type { BrowseEntry } from '../browse/FolderBrowser'
@@ -196,12 +197,14 @@ export function useExplorerController({
   /** What a place inside an archive does (#300): its menus, keys and drops. */
   /** The Explorer's list is on screen, so a rename happens in its row (#523). */
   const browseListShown = !!(browsing.folder && active && browsing.location && !fullscreen)
+  const releaseFiles = useHeldFiles(tabs, setTabState)
   const archiveActions = useArchiveActions({
     navigate: (path) => void browsing.navigate(path),
     openNewTab: (path, isFolder) => openInNewTab(path, isFolder),
     openMember: (file) => void browsing.openFile(file),
     refresh: () => setRefreshKey((key) => key + 1),
     noteUndo,
+    release: releaseFiles,
     outside: {
       copy: (entry) => void copyFilePaths([entry.path]),
       rename: (entry) => setBrowseRename(entry),

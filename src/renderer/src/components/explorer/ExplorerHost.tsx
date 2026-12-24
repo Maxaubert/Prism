@@ -14,6 +14,7 @@ import type { AppPreviews } from '../../hooks/useAppPreviews'
 import type { useSidebarPeek } from '../../hooks/useSidebarPeek'
 import type { Ask } from '../../dialogs/asks'
 import { FolderBrowser } from '../browse/FolderBrowser'
+import { listedPaths } from '../browse/entries'
 import type { ExplorerController } from './useExplorerController'
 
 // The Explorer's surface in the window (audit #8 and #12, 2026-11-21): the
@@ -212,10 +213,7 @@ export function ExplorerHost({
               })
         }
         onArchiveExtract={(meta, here) =>
-          archiveActions.extractWhole(meta, here, [
-            ...(browsing.listing?.folders.map((f) => f.path) ?? []),
-            ...(browsing.listing?.files.map((f) => f.path) ?? [])
-          ])
+          archiveActions.extractWhole(meta, here, listedPaths(browsing.listing))
         }
         archiveDone={archiveActions.done}
         onEmptyContextMenu={(event) => setEmptyMenu({ x: event.clientX, y: event.clientY })}
