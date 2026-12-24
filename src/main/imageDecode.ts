@@ -2,6 +2,7 @@ import { execFile } from './spawnWorker'
 import { mkdtemp, rm, writeFile } from './userFs'
 import { tmpdir } from 'os'
 import { extname, join } from 'path'
+import { inputArgs } from './ffmpegInput'
 import { createLru } from './lru'
 
 /**
@@ -49,7 +50,7 @@ export function imageArgs(file: string): string[] {
     '-hide_banner',
     '-loglevel', 'error',
     '-nostdin',
-    '-i', file,
+    ...inputArgs(file),
     '-frames:v', '1',
     ...(hdr ? ['-vf', 'format=gbrpf32le,tonemap=hable:desat=0,format=rgba'] : []),
     // Some of these carry an alpha channel; rgba keeps it rather than
@@ -83,7 +84,7 @@ export function iconArgs(file: string, px: number): string[] {
     '-hide_banner',
     '-loglevel', 'error',
     '-nostdin',
-    '-i', file,
+    ...inputArgs(file),
     '-frames:v', '1',
     '-vf', filters.join(','),
     '-pix_fmt', 'rgba',

@@ -23,6 +23,7 @@
  */
 import { createHash } from 'crypto'
 import { join } from 'path'
+import { inputArgs } from '../ffmpegInput'
 import type { PlayPlan } from './decide'
 
 export const SEGMENT_SECONDS = 4
@@ -168,8 +169,7 @@ export function hlsArgs(o: {
     '-y',
     ...pre,
     ...(start > 0 ? ['-ss', start.toFixed(6)] : []),
-    '-i',
-    o.file,
+    ...inputArgs(o.file),
     ...video,
     ...audio,
     '-sn',

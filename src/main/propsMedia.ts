@@ -1,5 +1,6 @@
 // spawn-ok: the picture is streamed out of ffmpeg's stdout as it is made.
 import { spawn } from 'child_process'
+import { inputArgs, probeArgs } from './ffmpegInput'
 import { execFile } from './spawnWorker'
 import { stat } from './userFs'
 import type { MediaProps } from '@shared/props'
@@ -296,8 +297,7 @@ export function pictureArgs(file: string, source: { stream: number; at: number }
     '-v',
     'error',
     ...(source.at > 0 ? ['-ss', String(source.at)] : []),
-    '-i',
-    file,
+    ...inputArgs(file),
     '-map',
     `0:${source.stream}`,
     '-frames:v',
@@ -334,7 +334,7 @@ async function probeJson(ffprobe: string, file: string): Promise<string | null> 
   const run = new Promise<string | null>((resolve) => {
     execFile(
       ffprobe,
-      ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file],
+      ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', ...probeArgs(file)],
       { timeout: PROBE_TIMEOUT, maxBuffer: 8 << 20, windowsHide: true },
       (err, stdout) => resolve(err ? null : stdout)
     )

@@ -1,6 +1,7 @@
 import { execFile } from './spawnWorker'
 import { existsSync } from 'fs'
 import { delimiter, join } from 'path'
+import { inputArgs, probeArgs } from './ffmpegInput'
 import { vendorDirs } from './vendorDirs'
 import { parseByteRange } from './byteRange'
 
@@ -126,7 +127,7 @@ export function sidecarArgs(file: string, streamIndex: number, at: number): stri
     // -ss BEFORE -i: ffmpeg seeks the container and decodes from there, which
     // is what keeps a seek cheap on a 4K movie.
     ...(at > 0 ? ['-ss', at.toFixed(6)] : []),
-    '-i', file,
+    ...inputArgs(file),
     '-vn', '-sn', '-dn',
     '-map', streamIndex === FIRST_AUDIO ? '0:a:0' : `0:${streamIndex}`,
     '-ac', String(SIDECAR_CHANNELS),
@@ -350,7 +351,7 @@ function frameRate(video: ProbeStream | undefined): number | null {
 /** Ask ffprobe what a file carries. null when it cannot say. */
 export async function probeMedia(ffprobe: string, file: string): Promise<MediaInfo | null> {
   const json = await new Promise<string | null>((resolve) => {
-    execFile(ffprobe, [...PROBE_ARGS, file], { timeout: 15000, maxBuffer: 4 << 20 }, (err, stdout) =>
+    execFile(ffprobe, [...PROBE_ARGS, ...probeArgs(file)], { timeout: 15000, maxBuffer: 4 << 20 }, (err, stdout) =>
       resolve(err ? null : stdout)
     )
   })

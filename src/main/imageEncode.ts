@@ -1,6 +1,7 @@
 import { stat } from './userFs'
 import { extOf } from '@shared/path'
 import type { CopyFormat } from '@shared/imageCopy'
+import { inputArgs, probeArgs } from './ffmpegInput'
 import { execFile } from './spawnWorker'
 
 /**
@@ -67,7 +68,7 @@ const CODEC: Record<CopyFormat, string[]> = {
 
 /** ffmpeg argv: `input`'s first frame as `format`, written to `out`. */
 export function encodeArgs(input: string, out: string, format: CopyFormat, o: EncodeOpts): string[] {
-  const head = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', input, '-frames:v', '1', '-map_metadata', '-1']
+  const head = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...inputArgs(input), '-frames:v', '1', '-map_metadata', '-1']
   const base = [...(o.hdr ? [TONEMAP] : []), NO_EXIF].join(',')
   let picture: string[]
   if (format === 'jpeg' && o.alpha) {
@@ -109,7 +110,7 @@ export function probeAlpha(ffprobe: string, file: string, signal?: AbortSignal):
   return new Promise((resolve) => {
     execFile(
       ffprobe,
-      ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt', '-of', 'csv=p=0', file],
+      ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt', '-of', 'csv=p=0', ...probeArgs(file)],
       { timeout: 20000, signal },
       (err, stdout) => resolve(!err && alphaPixFmt(String(stdout).trim()))
     )

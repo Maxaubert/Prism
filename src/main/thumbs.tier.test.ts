@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { inputArgs } from './ffmpegInput'
 import {
   CACHE_MAX_BYTES,
   CACHE_TRIM_BYTES,
@@ -29,11 +30,11 @@ describe('the phone is untouched', () => {
   it('a 320 key and a 320 argv are what they always were', () => {
     expect(thumbKey('C:\\a.jpg', 10, 5, 320)).toBe(thumbKey('C:\\a.jpg', 10, 5))
     expect(thumbArgs('C:\\a.jpg', 'image', 'C:\\t\\x.jpg.part', 3, 320)).toEqual([
-      '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', 'C:\\a.jpg', '-frames:v', '1',
+      '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...inputArgs('C:\\a.jpg'), '-frames:v', '1',
       '-vf', 'scale=320:-2', '-q:v', '5', '-f', 'image2', 'C:\\t\\x.jpg.part'
     ])
     expect(thumbArgs('C:\\a.mkv', 'video', 'C:\\t\\y.jpg.part')).toEqual([
-      '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-ss', '3', '-i', 'C:\\a.mkv', '-frames:v', '1',
+      '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-ss', '3', ...inputArgs('C:\\a.mkv'), '-frames:v', '1',
       '-vf', 'scale=320:-2', '-q:v', '5', '-f', 'image2', 'C:\\t\\y.jpg.part'
     ])
   })

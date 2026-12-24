@@ -4,6 +4,7 @@ import { holders } from './holders'
 import { createHash } from 'crypto'
 import { mkdir, readdir, rename, rm, stat, userFs, utimes } from './userFs'
 import { join } from 'path'
+import { inputArgs } from './ffmpegInput'
 import { chromiumCanDemux, needsSidecar, type MediaInfo } from './ffmpeg'
 
 /**
@@ -73,7 +74,7 @@ export function convertArgs(file: string, out: string, plan: ConvertPlan): strin
     '-loglevel', 'error',
     '-nostdin',
     '-y',
-    '-i', file,
+    ...inputArgs(file),
     '-map', '0:v:0',
     ...(plan.copyVideo
       ? ['-c:v', 'copy']

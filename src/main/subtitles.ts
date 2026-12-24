@@ -1,3 +1,4 @@
+import { inputArgs } from './ffmpegInput'
 import { execFile } from './spawnWorker'
 import { readdir, readFile, stat } from './userFs'
 import { basename, dirname, extname, join } from 'path'
@@ -163,5 +164,5 @@ export async function readAsVtt(path: string, ffmpeg?: string | null): Promise<s
 
 /** ffmpeg argv for "this subtitle file, as WebVTT, on stdout". */
 export function assToVttArgs(path: string): string[] {
-  return ['-hide_banner', '-loglevel', 'error', '-nostdin', '-i', path, '-map', '0:s:0', '-f', 'webvtt', 'pipe:1']
+  return ['-hide_banner', '-loglevel', 'error', '-nostdin', ...inputArgs(path), '-map', '0:s:0', '-f', 'webvtt', 'pipe:1']
 }
