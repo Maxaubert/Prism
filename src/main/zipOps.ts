@@ -2,7 +2,8 @@ import AdmZip from 'adm-zip'
 import { mkdtemp, stat, userFs, writeFile } from './userFs'
 import { replaceFile } from './replaceFile'
 import { tmpdir } from 'os'
-import { basename, join, relative, resolve } from 'path'
+import { basename, join, resolve } from 'path'
+import { isInside } from '@shared/path'
 import type { ArchiveMoveResult } from '@shared/ipcTypes'
 import {
   AES_METHOD,
@@ -228,8 +229,7 @@ export async function addToArchive(
       }
       // The archive cannot contain itself: dropping a zip (or a folder holding
       // it) onto its own view would rewrite the file mid-read and then bin it.
-      const at = resolve(src)
-      if (at === zipAt || !relative(at, zipAt).startsWith('..')) {
+      if (isInside(resolve(src), zipAt, { orEqual: true })) {
         failed.push(src)
         continue
       }

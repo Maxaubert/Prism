@@ -183,6 +183,15 @@ describe('drag and drop (#70)', () => {
     expect(readFileSync(back.path, 'utf8')).toBe('fresh')
   })
 
+  it('adds a file whose path starts at another root, as one on another drive does', async () => {
+    // Same disk, other root: the `\\?\` form and the plain one have no relative path between them.
+    const src = mkdtempSync(join(tmpdir(), 'prism-add-'))
+    writeFileSync(join(src, 'far.txt'), 'from afar')
+    const r = await addToArchive(zipPath, [`\\\\?\\${join(src, 'far.txt')}`], '')
+    expect(r).toMatchObject({ failed: [] })
+    expect(listArchive(zipPath).map((e) => e.path)).toContain('far.txt')
+  })
+
   it('reports a taken name and writes nothing, unless told to keep both', async () => {
     const src = mkdtempSync(join(tmpdir(), 'prism-add2-'))
     writeFileSync(join(src, 'readme.txt'), 'other')
