@@ -16,7 +16,6 @@ Nothing is carved: every hole, tooth, panel and bracket is drawn in the PAGE
 colour on a solid shape, so a knockout can never eat the silhouette.
 
     python round14.py <outdir>
-    python mockups.py round14 <outdir>
 """
 import pathlib
 import sys

@@ -18,7 +18,6 @@ Nothing is carved: every sprocket, stripe and lens is drawn in the PAGE colour
 on top of a solid shape, so a hole can never eat the silhouette.
 
     python round13.py <outdir>
-    python mockups.py round13 <outdir>
 """
 import pathlib
 import sys

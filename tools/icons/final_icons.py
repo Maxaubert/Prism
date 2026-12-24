@@ -58,7 +58,7 @@ INK_A = tuple(INK) + (255,)
 
 # kind -> (extension shown on the chip, page colour)
 #
-# ONE COLOUR FOR THE SIX (owner pick, 2026-08-31, off `repick.py`'s sheet): the
+# ONE COLOUR FOR THE SIX (owner pick, 2026-08-31): the
 # page is #aab2c0 for archive, audio, code, document, image and video alike, so
 # the KIND lives entirely in the silhouette, the mark and the extension on the
 # chip - which is the same call the sidebar's icons already went through. Comic
