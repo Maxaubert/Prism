@@ -137,10 +137,12 @@ export function hlsArgs(o: {
     else if (turned) pre.push('-hwaccel', 'cuda')
     else pre.push('-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda')
   }
+  // Read at every start, because the encoder flips to software mid-session.
+  const height = gpu ? plan.height : (plan.softwareHeight ?? plan.height)
   let filter: string
-  if (plan.tonemap) filter = gpu ? TONEMAP_GPU(plan.height, portrait) : TONEMAP_CPU(plan.height, portrait)
-  else if (gpu && !turned) filter = `scale_cuda=${plan.height ? (portrait ? `${plan.height}:-2` : `-2:${plan.height}`) : 'iw:ih'}:format=nv12`
-  else filter = `${plan.height ? `${scaleTo(plan.height, portrait)},` : ''}format=yuv420p`
+  if (plan.tonemap) filter = gpu ? TONEMAP_GPU(height, portrait) : TONEMAP_CPU(height, portrait)
+  else if (gpu && !turned) filter = `scale_cuda=${height ? (portrait ? `${height}:-2` : `-2:${height}`) : 'iw:ih'}:format=nv12`
+  else filter = `${height ? `${scaleTo(height, portrait)},` : ''}format=yuv420p`
   // V, not v: the film, never a cover that comes before it (readProbe skips covers too).
   const video: string[] = plan.audioOnly
     ? ['-vn']

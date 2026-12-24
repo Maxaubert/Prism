@@ -38,6 +38,11 @@ describe('livePlan: how the desktop transcodes a picture it cannot decode', () =
     expect(livePlan(uhd, false)!.plan.height).toBe(1080)
     expect(livePlan(iphone(), false)!.plan.height).toBeNull()
   })
+  it('a film coded upright, with no turn, is held to 1080 on its short side', () => {
+    const plan = livePlan(iphone({ width: 2160, height: 3840, rotation: 0 }), false)!.plan
+    expect(plan).toMatchObject({ height: 1080, portrait: true })
+    expect(livePlan(iphone({ width: 3840, height: 2160, rotation: 0 }), false)!.plan.portrait).toBe(false)
+  })
   it('nothing to transcode without a picture', () => {
     expect(livePlan(null, true)).toBeNull()
     expect(livePlan({ ...iphone(), videoCodec: null, video: null }, true)).toBeNull()
@@ -57,6 +62,23 @@ describe('live urls', () => {
 })
 
 describe('createLiveVideo', () => {
+  it('a 4K film the GPU encoder refuses starts again in software at 1080', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prism-live-4k-'))
+    const fake = fakeFfmpeg({ failFirst: '[h264_nvenc @ 0] Cannot load nvcuda.dll' })
+    const live = createLiveVideo({ ffmpeg: 'f', baseDir: dir, readable: () => true, spawn: fake.spawn })
+    const uhd = iphone({ width: 3840, height: 2160, rotation: 0 })
+    const r = await live.open(1, 'C:\\uhd.mov', uhd)
+    if (!('url' in r)) throw new Error(r.error)
+    const seg = await live.serve(new Request(r.url.replace('index.m3u8', '0.m4s')))
+    expect(seg.status).toBe(200)
+    const filter = (n: number): string => fake.spawned[n].args[fake.spawned[n].args.indexOf('-vf') + 1]
+    expect(fake.spawned[0].args).toContain('h264_nvenc')
+    expect(filter(0)).toContain('scale_cuda=iw:ih')
+    expect(fake.spawned[1].args).toContain('libopenh264')
+    expect(filter(1)).toContain('scale=-2:1080')
+    await live.stopAll()
+    rmSync(dir, { recursive: true, force: true })
+  })
   let base: string
   beforeEach(() => {
     base = mkdtempSync(join(tmpdir(), 'prism-live-'))

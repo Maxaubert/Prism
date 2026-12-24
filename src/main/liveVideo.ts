@@ -38,7 +38,8 @@ export const LIVE_HOST = 'live'
 export type LivePlan = PlayPlan & { mode: 'hls' }
 
 /** A 4K source keeps its size on the GPU encoder; the software one cannot
- *  keep up with 4K in real time, so it gets the phone's 1080 ceiling. */
+ *  keep up with 4K in real time, so it gets the phone's 1080 ceiling, also
+ *  when the GPU encoder refuses after the plan was made (`softwareHeight`). */
 const GPU_MAX_HEIGHT = 2160
 
 /**
@@ -55,6 +56,7 @@ export function livePlan(info: MediaInfo | null, gpu: boolean): { plan: LivePlan
   const acodec = info.audio?.codec.toLowerCase() ?? null
   const ceiling = gpu ? GPU_MAX_HEIGHT : ENCODE_MAX_HEIGHT
   const short = Math.min(info.video.width, info.video.height)
+  const quarter = Math.abs(info.video.rotation ?? 0) % 180 === 90
   const sidecar = !!info.audio && needsSidecar(info.audio.codec, '.mp4')
   return {
     plan: {
@@ -64,6 +66,9 @@ export function livePlan(info: MediaInfo | null, gpu: boolean): { plan: LivePlan
       copyAudio: acodec === 'aac',
       tonemap: isHdr(info.video.transfer),
       height: short > ceiling ? ceiling : null,
+      ...(short > ENCODE_MAX_HEIGHT ? { softwareHeight: ENCODE_MAX_HEIGHT } : {}),
+      // As shown: a film coded upright with no turn is portrait too.
+      portrait: quarter ? info.video.width > info.video.height : info.video.height > info.video.width,
       audioOnly: false,
       ...(info.video.rotation ? { rotation: info.video.rotation } : {})
     },
