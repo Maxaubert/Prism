@@ -298,6 +298,12 @@ Filesmith's conventions.
     `sendToTabOwner(tabId)` for a tab's push, `sendToAll` for app-wide news; every send is
     guarded. A sender is a Prism page when `windows.isPrismPage(sender)`, and its window is
     `windows.windowOf(sender)`; a window:* message acts on that window, never on another.
+  - an extraction out of an archive (audit #143, 2026-12-24): `src/main/extractLanding.ts` says where it lands
+    (`landingDir`, `unwrapSingleFolder`), `src/main/extractService.ts` (`createExtractService`) writes it and takes
+    back what a Cancel or a failure leaves (`extractAll`, `extractDir`, `extractDirTemp`), `src/main/extractJob.ts`
+    is the running job. `ipc/archive.ts` keeps the path checks, the dialogs and which window a job talks to, and
+    hands the service its jobs, passwords, member folder and choice of 7-Zip, so it needs no Electron. The one wall
+    check in the service is `mayRead` in `extractDirTemp`, which no handler stands in front of.
   - IPC channel names: `src/shared/channels.ts` (`PUSH` main to page, `CALL` page to main,
     `SWEEP_CHANNELS`). Main and the preload never spell a channel as a string;
     `channels.test.ts` fails on a bare one and on an entry one side lacks. The diagnostics
