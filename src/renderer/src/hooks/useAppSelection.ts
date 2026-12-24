@@ -91,6 +91,23 @@ export function useAppSelection({
     return { files, index: Math.max(0, files.indexOf(activeFiles[rawIndex])) }
   }, [activeFiles, rawIndex, sort])
 
+  /** Put a stepped-to file on show. In the Explorer's pane the step goes by the
+   *  list's own selection, or the pane walks on and the row stays behind (#492),
+   *  and a key on the list (Delete) then acts on the old file. */
+  const show = useCallback(
+    (target: ViewerFile): void => {
+      if (!active) return
+      if (
+        browsing.folder &&
+        active.browse.preview &&
+        browsing.listing?.files.some((f) => f.path === target.path)
+      )
+        browsing.select(target.path, false, false)
+      else setRawIndex(active.files.indexOf(target))
+    },
+    [active, browsing, setRawIndex]
+  )
+
   const go = useCallback(
     (delta: number) => {
       if (!active || !view) return
@@ -107,19 +124,12 @@ export function useAppSelection({
         const key = window.prism.mediaUrl(target.path)
         if (!heldPaused(key)) intendToPlay(key)
       }
-      // A film or a track in the Explorer's pane steps by the list's own selection, or the
-      // pane walks on and the row stays behind (#492).
-      if (
-        browsing.folder &&
-        shown &&
-        (view.files[view.index]?.kind === 'video' || view.files[view.index]?.kind === 'audio') &&
-        browsing.listing?.files.some((f) => f.path === target.path)
-      )
-        browsing.select(target.path, false, false)
+      const at = view.files[view.index]?.kind
+      if (at === 'video' || at === 'audio') show(target)
       else setRawIndex(active.files.indexOf(target))
       setHasNavigated(true)
     },
-    [active, browsing, setRawIndex, view, setHasNavigated]
+    [active, browsing, setRawIndex, show, view, setHasNavigated]
   )
 
   const file = view?.files[view.index] ?? null
@@ -163,9 +173,9 @@ export function useAppSelection({
       // to its end was not paused by anyone (#491).
       if (file && carriesOn(window.prism.mediaUrl(file.path)))
         intendToPlay(window.prism.mediaUrl(next.path))
-      setRawIndex(active.files.indexOf(next))
+      show(next)
     },
-    [active, file, sameKindIndex, setRawIndex, view]
+    [active, file, sameKindIndex, show, view]
   )
   const advanceSameKind = useCallback(() => stepSameKind(1), [stepSameKind])
 
