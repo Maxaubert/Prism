@@ -111,24 +111,27 @@ never shipped: one small app that opens everything and looks good doing it.
 
 Prism is a **viewer**, not a library or editor. It stays fast, quiet, and out of the way.
 
-## Shared engine
-
-Prism's viewer is a standalone package, **[`prism-core`](https://github.com/Maxaubert/prism-core)**,
-which also powers the previews inside [Filesmith](https://github.com/Maxaubert/Filesmith).
-One engine, two apps, no duplicated code. Neither app needs the other installed.
-
 ## Install
 
 Download `Prism-Setup-x64-<version>.exe` from
-[Releases](https://github.com/Maxaubert/Prism/releases/latest) and run it (per-user, no admin).
+[Releases](https://github.com/Maxaubert/Prism/releases/latest) and run it. Prism installs for your
+user only and runs without administrator rights.
+
+Setup asks for administrator approval once, for one optional part: a small search service that reads
+the file index of your drives, so search and folder sizes are fast. You can say no. Prism then indexes
+the folders you visit instead. If you said yes, uninstalling asks once more, to remove the service.
+
 The installer is unsigned, so Windows SmartScreen may warn on first run: **More info → Run anyway**.
 
 ## Build from source
 
-Requires Node.js 20+ and Windows.
+Requires Windows and Node.js 22.22.2+, 24.15+ or 26+. `npm run package` also builds Prism's own
+native addon, which needs Python 3 and the Visual Studio Build Tools with the "Desktop development
+with C++" workload.
 
 ```bash
 npm install
+npm run fetch:bin  # once per clone: the bundled programs, into vendor/
 npm run dev        # launch with hot reload
 npm run typecheck  # tsc project checks
 npm run lint       # eslint
@@ -136,17 +139,18 @@ npm test           # unit tests (vitest)
 npm run package    # build the Windows installer into dist/
 ```
 
-`npm run package` (and `npm run e2e`) first runs `npm run fetch:bin`, which downloads the
-three binaries Prism bundles into `vendor/` and verifies each against a pinned SHA-256. They
-are not in git; the fetch is a one-off per clone.
+`npm run fetch:bin` downloads the four programs Prism bundles into `vendor/` and verifies each
+against a pinned SHA-256. They are not in git. `npm run package` and `npm run e2e` run it for
+you; `npm run dev` does not, and without them it cannot convert media, open most archives,
+play MIDI or search with the index.
 
 Stack: Electron + TypeScript, React + Vite + Tailwind v4. See `CLAUDE.md` for the working rules, `docs/architecture.md` for architecture and
 `docs/features.md` for scope.
 
 ## Third-party
 
-Prism bundles three programs in `resources/bin`, each used unmodified, as a separate program,
-and each fetched at build time from a pinned release (see `tools/fetch-*.mjs`).
+Prism bundles four programs, each used unmodified, as a separate program, and each fetched at
+build time from a pinned release (see `tools/fetch-*.mjs`).
 
 - **[ffmpeg](https://ffmpeg.org)** ([BtbN](https://github.com/BtbN/FFmpeg-Builds) **LGPL
   shared** build, [LGPL v2.1+](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html)) -
@@ -160,6 +164,10 @@ and each fetched at build time from a pinned release (see `tools/fetch-*.mjs`).
   MIDI soundfont (MIT, Frank Wen; mono conversion by Michael Cowgill) - synthesises MIDI,
   which is a score rather than a recording. Licences at `resources/bin/LICENSE-fluidsynth.txt`
   and `resources/bin/LICENSE-soundfont.md`.
+- **[Everything](https://www.voidtools.com)** and its command line client ES (voidtools; Everything
+  under its own permissive licence, ES under MIT) - fast file search and folder sizes. Prism runs
+  its own private copy and never changes an Everything you installed yourself. Licences beside it in
+  `resources/everything`.
 
 The full list of what Prism ships, with each component's licence and where its text lives, is
 in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).

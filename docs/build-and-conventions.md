@@ -96,11 +96,16 @@ so the first crash skipped every scenario after it and reported a single
 failure. The run ends with a pass/fail/duration table.
 `npm run package` builds the NSIS installer;
 version lives in `package.json`. **Releasing is automated** (2026-08-21):
-`.github/workflows/release.yml` builds and publishes on every push to main - a new
-`package.json` version creates release `v<version>` with generated notes, a push on an existing
-version replaces that release's installer in place. Bump the version when a release should be
-NEW; CI gates are typecheck + unit tests only (the e2e needs this machine). Unsigned, per-user,
-GitHub Releases.
+a push to main with a new `package.json` version makes `.github/workflows/release.yml` build
+and publish release `v<version>` with generated notes. A published version is never replaced: a
+push that keeps the version releases nothing, so bump it in the PR that should ship. The run then
+ends green with a "Not released" notice (2026-12-24: it used to throw, and five dependency merges
+in a row left main red, so a real failure looked like the usual one). `tools/release-needed.mjs`
+asks GitHub, `tools/lib/releaseNeeded.test.mjs` holds the rule: a published release without its
+installer or signature, or a GitHub that does not answer, still fails the run. A push of docs alone
+starts no run. Dependabot PRs do not bump the version, so what they bring ships with the next
+bump. CI gates are typecheck, lint, unit tests and the Win+E self-tests (the e2e needs this
+machine). Unsigned, per-user, GitHub Releases.
 
 **Installing is the LAST verification step, every time work is finished** - after typecheck,
 lint and the unit tests, and not something to ask about first. They drive the built bundle,

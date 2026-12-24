@@ -50,10 +50,11 @@ library manager, not an editor.
   halves), or Windows never offers Prism for it. `src/shared/fileAssoc.test.ts` enforces the
   parity and names what to add, so `npm test` answers "did I remember?". Bare names
   (`Dockerfile`) and dotfiles cannot be registered: Windows associates on extension.
-- **Releasing is automated** (2026-08-21): `.github/workflows/release.yml` builds and publishes on
-  every push to main. A new `package.json` version creates release `v<version>` with generated
-  notes; a push on an existing version replaces that release's installer in place. Bump the
-  version when a release should be NEW. CI gates are typecheck, lint (0 errors), unit tests and the Win+E self-tests (the e2e needs
+- **Releasing is automated** (2026-08-21): a push to main with a NEW `package.json` version makes
+  `.github/workflows/release.yml` build and publish release `v<version>` with generated notes.
+  **Versions are immutable** (2026-12-24): a push without a version bump releases nothing (the run ends
+  green with a "Not released" notice, `tools/release-needed.mjs`), so bump the version in the PR that
+  should ship. A push of docs alone starts no run. CI gates are typecheck, lint (0 errors), unit tests and the Win+E self-tests (the e2e needs
   this machine). Unsigned, per-user, GitHub Releases.
 - **Installing is the LAST verification step, every time work is finished**, after typecheck,
   lint and unit tests, and not something to ask about first. "Install" means: `npm run package`,
