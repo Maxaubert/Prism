@@ -45,8 +45,8 @@ const OUT = join(ROOT, '.demo', 'shots')
 const PROFILE = join(tmpdir(), 'prism-showcase-profile')
 const ELECTRON = join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe')
 
-/* The installed Prism, filmed by default. What you see in your own copy is then
-   what gets filmed, by definition. Pass --dev to use the build in out/ instead:
+/* The installed Prism, filmed by default until its fuses closed the debugger
+   (electron-builder.yml): `launch` now says so and stops. Pass --dev to use the build in out/ instead:
    that one carries the --demo hook, which is the only way to change style or
    visualizer while a file is playing, so the live-change shots need it. */
 const INSTALLED = join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Prism', 'Prism.exe')
@@ -82,6 +82,10 @@ const OFFSCREEN = !process.argv.includes('--screen')
  * exactly like the window closing on its own. Waiting is the whole fix.
  */
 async function launch(options, tries = 4) {
+  // Playwright drives an Electron through its debugger, which the packed app
+  // no longer has (electron-builder.yml, electronFuses).
+  if (options.executablePath === INSTALLED)
+    throw new Error('The installed Prism cannot be driven any more. Run npm run build, then pass --dev (without --live).')
   for (let i = 1; ; i += 1) {
     try {
       const app = await electron.launch(options)
