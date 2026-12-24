@@ -177,7 +177,7 @@ export function crumb(a: string, fields: Record<string, unknown> = {}, opts: { o
 }
 
 /**
- * A line of one of the page's own record kinds (`agent-mark`...; main holds
+ * A line of one of the page's own record kinds (`op`, `note`; main holds
  * a page to the kinds it may write, `core/main/diagIpc`). Not a crumb: it does
  * not join the ring a stall reports.
  */

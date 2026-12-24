@@ -25,7 +25,6 @@ fill - the same lesson the tileless archive round learned the hard way.
 Everything is on the sixteenths grid, so a 16px frame lands on whole pixels.
 
     python round12.py <outdir>
-    python mockups.py round12 <outdir>
 """
 import pathlib
 import sys
