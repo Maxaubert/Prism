@@ -7,8 +7,11 @@
  * timestamps say where in the film it is: without that a job restarted at
  * minute 30 would produce a segment claiming to be minute 0. Keyframes are
  * FORCED on the boundary (measured: `-hls_time 4` alone gave 10.4s segments,
- * NVENC's GOP deciding) and the expression carries the start time, or every
- * frame after a restart becomes a keyframe until n_forced catches up. AND
+ * NVENC's GOP deciding) and the expression counts from the JOB's first frame:
+ * ffmpeg's `t` there starts at 0 after a seek, `-copyts` or not. With the
+ * start time added (until 2026-12-24) no keyframe was forced before another
+ * `start` seconds were encoded, so a restart at 6:00 gave one 6 minute segment
+ * on openh264 and 10s ones on NVENC, where the playlist says 4s. AND
  * NVENC NEEDS `-forced-idr 1` TO OBEY: measured through the real route on
  * the 4K Zoolander, `-force_key_frames` alone still gave 10.5s segments
  * (the forced frames come out as plain I-frames, which the HLS muxer does
@@ -155,7 +158,7 @@ export function hlsArgs(o: {
             : // libopenh264, since the bundled build is LGPL and has no x264.
               ['-c:v', 'libopenh264', '-b:v', '6000k', '-profile:v', 'high']),
           '-force_key_frames',
-          `expr:gte(t,${start}+n_forced*${SEGMENT_SECONDS})`
+          `expr:gte(t,n_forced*${SEGMENT_SECONDS})`
         ]
   const audio: string[] =
     o.audioIndex === null
