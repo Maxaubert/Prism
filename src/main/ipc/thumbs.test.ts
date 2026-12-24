@@ -56,4 +56,18 @@ describe('thumbs ipc', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(made).toHaveLength(3)
   })
+
+  it('a page reloaded in place is answered from gen 0 again', async () => {
+    const page = new Page(3)
+    const ask = (gen: number, name: string): unknown =>
+      handlers[CALL.thumbsWant]({ sender: page }, 'tab', gen, [{ path: `C:\\f\\${name}.jpg`, tier: 320 }])
+    await ask(7, 'old')
+    await ask(1, 'stale')
+    page.emit('did-navigate')
+    await ask(1, 'new')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(made).toEqual(['C:\\f\\old.jpg', 'C:\\f\\new.jpg'])
+    // One listener however often it asks.
+    expect(page.listenerCount('did-navigate')).toBe(1)
+  })
 })

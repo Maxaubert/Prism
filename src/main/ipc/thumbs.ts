@@ -44,6 +44,11 @@ export function registerThumbsIpc(ctx: MainCtx, thumbs: Thumbs | null): void {
   const watch = (sender: WebContents): void => {
     if (watched.has(sender.id)) return
     watched.add(sender.id)
+    // A page reloaded in place (a crash or a hang, windowGuard.ts) is a new
+    // page under the same id: its feed starts at gen 0 again. `did-navigate`
+    // is the main frame's, and fires once the new page is in, before its
+    // scripts can ask.
+    sender.on('did-navigate', () => endpoint?.forgetSender(sender.id))
     sender.once('destroyed', () => {
       watched.delete(sender.id)
       endpoint?.forgetSender(sender.id)
