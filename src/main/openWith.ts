@@ -1,5 +1,4 @@
-import { execFile } from './spawnWorker'
-import { systemExe } from './systemBin'
+import { runReg } from './regQuery'
 import { basename } from 'path'
 import { exists } from './fsUtil'
 
@@ -63,7 +62,8 @@ export function argsFor(template: string[], file: string): string[] {
   const args = template.slice(1).map((a) => {
     if (/%[1lL*]/.test(a)) {
       used = true
-      return a.replace(/"?%[1lL*]"?/g, file)
+      // A function: in a replacement STRING, `$&` and `$$` in a name expand.
+      return a.replace(/"?%[1lL*]"?/g, () => file)
     }
     return a
   })
@@ -91,15 +91,9 @@ const expandEnv = (s: string): string =>
 
 /* ---------- registry access ---------- */
 
-function query(key: string, extra: string[] = []): Promise<RegValue[]> {
-  return new Promise((resolve) => {
-    execFile(
-      systemExe('reg.exe'),
-      ['query', key, ...extra],
-      { windowsHide: true, timeout: 3000 },
-      (err, stdout) => resolve(err ? [] : parseRegOutput(stdout))
-    )
-  })
+async function query(key: string, extra: string[] = []): Promise<RegValue[]> {
+  const { ok, out } = await runReg(['query', key, ...extra], 3000)
+  return ok ? parseRegOutput(out) : []
 }
 
 /** The default value out of what `reg query <key> /ve` printed. The value's

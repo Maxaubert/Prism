@@ -1,5 +1,4 @@
-import { execFile } from './spawnWorker'
-import { systemExe } from './systemBin'
+import { runReg } from './regQuery'
 import { existsSync } from 'fs'
 
 /**
@@ -123,11 +122,7 @@ function commandOf(output: string): { exe: string; arg: string } | null {
 type RegistryRunner = (args: string[]) => Promise<{ ok: boolean; out: string }>
 
 function reg(args: string[]): Promise<{ ok: boolean; out: string }> {
-  return new Promise((resolve) => {
-    execFile(systemExe('reg.exe'), args, { windowsHide: true, timeout: 10000 }, (err, stdout) =>
-      resolve({ ok: !err, out: stdout ?? '' })
-    )
-  })
+  return runReg(args, 10000)
 }
 
 /**

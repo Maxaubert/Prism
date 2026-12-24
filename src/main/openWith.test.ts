@@ -67,6 +67,10 @@ describe('argsFor', () => {
     expect(argsFor(['app.exe', '--open', '%1'], 'C:\\f\\a.md')).toEqual(['--open', 'C:\\f\\a.md'])
     expect(argsFor(['app.exe', '%L'], 'C:\\f\\a.md')).toEqual(['C:\\f\\a.md'])
   })
+  it('takes a file name as it is, dollar signs and all', () => {
+    for (const file of ['C:\\f\\a$&b.txt', 'C:\\f\\cost$$.txt', "C:\\f\\a$'b.txt", 'C:\\f\\$`.txt'])
+      expect(argsFor(['app.exe', '"%1"'], file)).toEqual([file])
+  })
   it('appends the file when the template never mentions it', () => {
     expect(argsFor(['app.exe', '--new-window'], 'C:\\f\\a.md')).toEqual([
       '--new-window',
