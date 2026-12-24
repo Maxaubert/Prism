@@ -88,7 +88,7 @@ const MAX_SEGMENTS = 20_000
  * FF is always followed by 00 or a restart marker, so the first end marker
  * after the first scan's header is the real one.
  */
-function jpegEnd(buf: Buffer, start: number, budget: { steps: number; noEnd?: number }): number | null {
+function jpegEnd(buf: Buffer, start: number, budget: { steps: number; lastEnd?: number }): number | null {
   let p = start + 2
   let drawable = false
   while (p + 4 <= buf.length && budget.steps-- > 0) {
@@ -109,11 +109,11 @@ function jpegEnd(buf: Buffer, start: number, budget: { steps: number; noEnd?: nu
     }
     p += 2 + length
     if (marker === 0xda) {
-      // Once no end marker follows one point, none follows a later one.
-      if (!drawable || p >= (budget.noEnd ?? Infinity)) return null
-      const eoi = buf.indexOf(EOI, p)
-      if (eoi < 0) budget.noEnd = p
-      return eoi < 0 ? null : eoi + 2
+      if (!drawable) return null
+      // The file's last end marker, looked up once: a scan that starts past it
+      // never ends, and must not cost a search of the whole buffer to say so.
+      budget.lastEnd ??= buf.lastIndexOf(EOI)
+      return p > budget.lastEnd ? null : buf.indexOf(EOI, p) + 2
     }
   }
   return null

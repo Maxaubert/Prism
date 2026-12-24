@@ -105,6 +105,26 @@ describe('camera raw', () => {
     expect(performance.now() - from).toBeLessThan(1000)
   })
 
+  it('answers quickly when many starts lead to scans that never end', () => {
+    // Each start's scan begins a little before the previous one's.
+    const buf = Buffer.alloc(40 << 20)
+    const starts = 2000
+    const scans = starts * 24
+    for (let k = 0; k < starts; k++) {
+      const at = k * 24
+      Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8]).copy(buf, at)
+      const skip = at + 15
+      const scan = scans + (starts - 1 - k) * 4
+      buf.writeUInt16BE(0xfffe, skip)
+      buf.writeUInt16BE(scan - skip - 2, skip + 2)
+      buf.writeUInt16BE(0xffda, scan)
+      buf.writeUInt16BE(2, scan + 2)
+    }
+    const from = performance.now()
+    expect(findJpeg(buf)).toBeNull()
+    expect(performance.now() - from).toBeLessThan(1000)
+  })
+
   it('ignores a fragment too small to be a picture', () => {
     expect(findJpeg(jpeg(200))).toBeNull()
   })
