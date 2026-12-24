@@ -20,3 +20,8 @@ export function playerLeavesKey(e: KeyboardEvent, keyboardFocus: boolean): boole
   if (doc?.querySelector?.('[aria-modal="true"],[role="menu"]')) return true
   return e.key === ' ' && keyboardFocus && !!el?.closest?.('button,summary,[role="button"]')
 }
+
+/** Does this key move the focus from control to control? Tab does; Ctrl+Tab
+ *  steps the app's tabs and leaves the focus on whatever was clicked. */
+export const tabMovesFocus = (e: KeyboardEvent): boolean =>
+  e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey

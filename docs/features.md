@@ -2015,7 +2015,7 @@ archive's preview all get it). Filesmith would install its own.
   the live app style, at the same moment (the player's render).
 - **No package yet**: nothing is extracted. `playerPrefs` (loop, autoplay), `PlayerMenu`, `useWaveform` and the
   `window.prism` calls still tie the players to Prism; they are the next step when `prism-core` happens.
-- **The players get exactly the 15 settings** `MediaVizSettings` names, copied field by field
+- **The players get exactly the 14 settings** `MediaVizSettings` names, copied field by field
   (`lib/viz/prismMediaLook.ts`), so the store's own presets never reach them, and a new field
   fails to compile until Prism supplies it. **A Settings change reaches a playing player at once**: the provider
   reads the store through `useViz()` (the subscribing hook), never a one-time `vizState()`.

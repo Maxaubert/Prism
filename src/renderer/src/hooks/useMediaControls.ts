@@ -5,7 +5,7 @@ import { applyVolume, idleIfSilent, wakeAudioContext } from '../lib/audio'
 import { setTabRate, setTabVolume, tabRate, tabVolume } from '../lib/tabs/tabVolume'
 import { forgetPlayer, reportPlaying } from '../lib/awake'
 import { readStored } from '../lib/storage'
-import { playerLeavesKey } from '../lib/mediaKeys'
+import { playerLeavesKey, tabMovesFocus } from '../lib/mediaKeys'
 import { isFullscreenKey } from '../lib/fullscreenKey'
 import { listenOn, useViewerWindows } from '../lib/ownWindow'
 
@@ -299,7 +299,7 @@ export function useMediaControls(ref: RefObject<HTMLMediaElement | null>, opts: 
   const tabbed = useRef(false)
   useEffect(() => {
     const undo = [
-      listenOn(wins, 'keydown', (e: KeyboardEvent) => { if (e.key === 'Tab') tabbed.current = true }, true),
+      listenOn(wins, 'keydown', (e: KeyboardEvent) => { if (tabMovesFocus(e)) tabbed.current = true }, true),
       listenOn(wins, 'pointerdown', () => { tabbed.current = false }, true)
     ]
     return () => undo.forEach((u) => u())

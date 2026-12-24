@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { playerLeavesKey } from './mediaKeys'
+import { playerLeavesKey, tabMovesFocus } from './mediaKeys'
 
 // The player listens on the whole window (audit 2026-12-24): what is somebody else's stays theirs.
 
@@ -39,6 +39,13 @@ describe('the keys the player leaves alone', () => {
     expect(playerLeavesKey(press(' ', {}, { button: true }), false)).toBe(false)
     expect(playerLeavesKey(press('k', {}, { button: true }), true)).toBe(false)
     expect(playerLeavesKey(press(' '), true)).toBe(false)
+  })
+
+  it('counts Tab and Shift+Tab as reaching a button, not Ctrl+Tab, which steps the tabs', () => {
+    expect(tabMovesFocus(press('Tab'))).toBe(true)
+    expect(tabMovesFocus(press('Tab', { shiftKey: true }))).toBe(true)
+    expect(tabMovesFocus(press('Tab', { ctrlKey: true }))).toBe(false)
+    expect(tabMovesFocus(press('k'))).toBe(false)
   })
 
   it('leaves a text field and a key the app claimed', () => {
