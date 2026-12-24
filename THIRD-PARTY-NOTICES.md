@@ -14,8 +14,8 @@ Electron 45, which carries Chromium, Node.js and V8. `Prism.exe` is Electron's e
 Electron's licence is `LICENSE.electron.txt`; Chromium's and those of everything it bundles are
 `LICENSES.chromium.html`, both in the install folder. https://www.electronjs.org/
 
-### ffmpeg (LGPL v3 or later as built, shared build)
-BtbN's LGPL shared build (`ffmpeg-n9.0.1`, pinned in `tools/fetch-ffmpeg.mjs`), in
+### ffmpeg (LGPL v3 or later; the build also holds GPL parts, listed below)
+BtbN's shared build, the one it names LGPL (`ffmpeg-n9.0.1`, pinned in `tools/fetch-ffmpeg.mjs`), in
 `resources/bin`. Shared on purpose: its DLLs can be replaced with your own build of the same
 libraries. Licence: `resources/bin/LICENSE-ffmpeg.txt`. https://ffmpeg.org,
 https://github.com/BtbN/FFmpeg-Builds
@@ -38,7 +38,7 @@ tag `autobuild-2026-08-31-13-27`. The same scripts give the exact source of each
 - **LGPL** (v2.1 or later, or v3): libiconv, FriBidi, GMP, libssh, libbluray, libudfread, Game Music
   Emu, LAME, TwoLAME, SoX Resampler, libplacebo, OpenAL Soft, Chromaprint, aribb24, ZVBI (a few of
   its files are GPL v2). Because aribb24 and GMP are LGPL v3, the build is configured with
-  `--enable-version3` and ffmpeg as a whole is under LGPL v3 or later.
+  `--enable-version3`, which puts ffmpeg's own code under LGPL v3 or later.
 - **GPL v2 or later**: FFTW 3.3.11, which Chromaprint uses, inside `avformat-63.dll`. The GPL v3 text
   is in the same file. Source: https://github.com/FFTW/fftw3
 - **GPL v3 with the GCC Runtime Library Exception**: GCC's own runtime libraries.

@@ -154,7 +154,8 @@ Prism bundles four programs, each used unmodified, as a separate program, and ea
 build time from a pinned release (see `tools/fetch-*.mjs`).
 
 - **[ffmpeg](https://ffmpeg.org)** ([BtbN](https://github.com/BtbN/FFmpeg-Builds) **LGPL
-  shared** build, [LGPL v3+](https://www.gnu.org/licenses/lgpl-3.0.html)) -
+  shared** build, [LGPL v3+](https://www.gnu.org/licenses/lgpl-3.0.html), with some libraries under
+  other licences, GPL among them) -
   decodes the audio Chromium will not (Dolby Digital, DTS, TrueHD), converts video it cannot
   show (MPEG-2, Xvid, WMV, ProRes), and reads the stills it cannot draw. The shared build is
   deliberate: its DLLs can be replaced with your own build of the same libraries. Licence at
