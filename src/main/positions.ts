@@ -42,6 +42,10 @@ export interface Memory {
 }
 
 export interface Mark extends Memory {
+  /** Subtitle files the user chose for this film in main's own dialog, newest
+   *  last. Written by main alone (`notePicked`), never through a patch: it is
+   *  what lets main read them again after a restart, wherever they are. */
+  picked?: string[]
   /** When it was last written, so the cap keeps the newest. */
   at: number
 }
@@ -50,6 +54,7 @@ export interface Mark extends Memory {
 export type MemoryPatch = { t?: number | null; audio?: number | null; subs?: string | null; fit?: string | null }
 
 export const POSITIONS_CAP = 500
+const PICKED_CAP = 8
 const SAVE_DELAY_MS = 400
 
 export function positionKey(path: string): string {
@@ -76,6 +81,10 @@ export function parsePositions(raw: string): Map<string, Mark> {
     if (finite(m.audio) || m.audio === null) mark.audio = m.audio as number | null
     if (typeof m.subs === 'string' || m.subs === null) mark.subs = m.subs as string | null
     if (typeof m.fit === 'string' && m.fit) mark.fit = m.fit
+    if (Array.isArray(m.picked)) {
+      const picked = m.picked.filter((x): x is string => typeof x === 'string' && !!x)
+      if (picked.length) mark.picked = picked.slice(-PICKED_CAP)
+    }
     if (hasMemory(mark)) out.set(k, mark)
   }
   return out
@@ -83,7 +92,7 @@ export function parsePositions(raw: string): Map<string, Mark> {
 
 /** Is anything remembered here, beyond the stamp? */
 export function hasMemory(m: Mark): boolean {
-  return m.t !== undefined || m.audio !== undefined || m.subs !== undefined || m.fit !== undefined
+  return m.t !== undefined || m.audio !== undefined || m.subs !== undefined || m.fit !== undefined || !!m.picked?.length
 }
 
 /** One record with a patch laid over it: a null clears the field, a value
@@ -146,9 +155,27 @@ export class Positions {
     await this.loaded
     const m = this.marks.get(positionKey(path))
     if (!m) return null
-    const { at: _at, ...memory } = m
+    const { at: _at, picked: _picked, ...memory } = m
     void _at
-    return memory
+    void _picked
+    return Object.keys(memory).length ? memory : null
+  }
+
+  /** The user chose `sub` for the film at `path` in main's dialog. */
+  async notePicked(path: string, sub: string): Promise<void> {
+    await this.loaded
+    const key = positionKey(path)
+    const mark = this.marks.get(key)
+    const rest = (mark?.picked ?? []).filter((p) => positionKey(p) !== positionKey(sub))
+    this.marks.set(key, { ...mark, at: this.now(), picked: [...rest, sub].slice(-PICKED_CAP) })
+    this.tombstones.delete(key)
+    this.schedule()
+  }
+
+  /** The subtitle files chosen for the film at `path`, oldest first. */
+  async pickedFor(path: string): Promise<string[]> {
+    await this.loaded
+    return this.marks.get(positionKey(path))?.picked ?? []
   }
 
   /** Lay a patch over the file's record. Saved on a debounce. */

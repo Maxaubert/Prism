@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
-import { decodeSubtitle, matchSubs, readAsVtt, sidecarsFor, srtToVtt, stripVttStyles } from './subtitles'
+import { decodeSubtitle, matchSubs, pickedTracks, readAsVtt, sidecarsFor, srtToVtt, stripVttStyles } from './subtitles'
 
 describe('matchSubs', () => {
   const files = [
@@ -151,5 +151,15 @@ describe('subtitle encodings (audit #17)', () => {
     const f = join(dir, 'u.srt')
     writeFileSync(f, buf)
     expect(await readAsVtt(f)).toBe('WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\ncaf\u00e9\n')
+  })
+})
+
+describe('pickedTracks: the files chosen by hand', () => {
+  it('lists what is still there, once, and never waits for a share that is off', async () => {
+    const there = (p: string): Promise<boolean> =>
+      p.includes('share') ? new Promise(() => {}) : Promise.resolve(!p.includes('gone'))
+    const beside = [{ path: 'C:\\f\\a.srt', label: 'Subtitles' }]
+    const picked = ['c:\\F\\A.srt', 'D:\\x.ass', 'D:\\gone.srt', '\\\\share\\s.srt', 'D:\\note.txt']
+    expect(await pickedTracks(beside, picked, 20, there)).toEqual([{ path: 'D:\\x.ass', label: 'x.ass' }])
   })
 })

@@ -10,7 +10,7 @@ import { cancelConversion, convertVideo, planConversion } from '../videoConvert'
 import { createConvertWaiters } from '../convertWaiters'
 import { cancelPeaks, loadPeaks } from '../peaks'
 import { isMidi, renderMidi } from '../midi'
-import { readAsVtt, sidecarsFor, type SubTrack } from '../subtitles'
+import { pickedTracks, readAsVtt, sidecarsFor, type SubTrack } from '../subtitles'
 import type { MediaProbe } from '@shared/types'
 import { exists } from '../fsUtil'
 import { MEDIA_SCHEME } from '../mediaProtocol'
@@ -32,7 +32,7 @@ const NO_PICTURE = E2E ? (process.env.PRISM_E2E_NO_PICTURE ?? '') : ''
 /** Subtitles, the audio sidecar, peaks and probes, MIDI, video conversion, documents. */
 export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
   const { pickedSubs, readable, wall } = ctx
-  const { docHtmlOf, probeCached, live } = ready
+  const { docHtmlOf, probeCached, live, positions } = ready
   /* ----- subtitles ----- */
 
   // Sidecar tracks for a video (same name, same folder or Subs/), and their
@@ -44,7 +44,12 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
       dirname(p),
       tracks.map((track) => dirname(track.path))
     )
-    return tracks
+    // The ones chosen by hand before, in the dialog below: that choice still
+    // stands after a restart. Only the files, never their folders, and only
+    // from main's own record, not from what a page says was chosen.
+    const picked = await pickedTracks(tracks, await positions.pickedFor(p))
+    for (const t of picked) pickedSubs.add(t.path)
+    return [...tracks, ...picked]
   })
   /**
    * A subtitle file the user points at (2026-08-27), for the tracks the
@@ -69,6 +74,7 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
     if (r.canceled || !r.filePaths.length) return null
     const p = r.filePaths[0]
     pickedSubs.add(p)
+    if (typeof near === 'string') void positions.notePicked(near, p)
     return { path: p, label: basename(p) }
   })
   ipcMain.handle(CALL.subsRead, async (_e, p: string): Promise<string | null> =>
@@ -218,11 +224,13 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
     }
     return asks
   }
-  const settle = (page: number, source: string): void => {
+  /** One of this page's asks is over. False when it had none open. */
+  const settle = (page: number, source: string): boolean => {
     const asks = pageAsks.get(page)
     const n = asks?.get(source) ?? 0
     if (n > 1) asks?.set(source, n - 1)
     else asks?.delete(source)
+    return n > 0
   }
   ipcMain.handle(
     CALL.videoConvert,
@@ -275,8 +283,9 @@ export function registerMediaIpc(ctx: MainCtx, ready: ReadyCtx): void {
   // file while a whole film was being re-encoded behind it (2026-08-28).
   ipcMain.on(CALL.videoCancel, (e, source: string) => {
     if (typeof source !== 'string') return
-    settle(e.sender.id, source)
-    converting.cancel(source)
+    // Only a page that asked can take its ask back: a cancel that crossed the
+    // answer on the way must not count against another window's film.
+    if (settle(e.sender.id, source)) converting.cancel(source)
   })
 
   /* ----- a picture this PC cannot decode (2026-11-08, liveVideo.ts) ----- */
