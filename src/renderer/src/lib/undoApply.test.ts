@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { redoEntry, undoEntry, type UndoOps } from './undoApply'
 import type { RestoreOutcome } from '@shared/ipcTypes'
 
+// Main's modules import it, and the real package downloads its program when a
+// machine has none (the GitHub runner), inside the test's own time.
+vi.mock('electron', () => ({}))
+
 // The inverse table, driven with fakes: what each undo and redo asks for, in
 // what order, and the entry it hands back corrected.
 function fakeOps(over: Partial<UndoOps['prism']> = {}): UndoOps & { calls: string[] } {
