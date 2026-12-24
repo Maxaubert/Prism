@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { isAnchor, isExternal, resolveMdUrl } from './mdUrl'
+import { isAnchor, isExternal, readableText, resolveMdUrl } from './mdUrl'
 
 const BASE = 'C:\\Repo\\Prism'
 const local = (p: string): string => `fsmedia://local/${encodeURIComponent(p)}`
+
+describe('readableText', () => {
+  it('lets a picture whose name holds a damaged byte resolve instead of throwing', () => {
+    expect(readableText('😀 a\udce5')).toBe('😀 a\ufffd')
+    expect(resolveMdUrl(readableText('bl\udce5.png'), BASE)).toBe(local('C:\\Repo\\Prism\\bl\ufffd.png'))
+  })
+})
 
 describe('resolveMdUrl', () => {
   it('resolves a bare relative path against the base folder', () => {

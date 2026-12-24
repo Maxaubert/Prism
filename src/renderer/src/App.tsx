@@ -212,6 +212,7 @@ export default function App(): JSX.Element {
     pickTab,
     closeOneTab,
     discardTabBuffers,
+    tabHolds,
     forceCloseTab,
     openFolderTab
   } = useTabOps({
@@ -486,6 +487,7 @@ export default function App(): JSX.Element {
       syncDirty()
     },
     discardTabBuffers,
+    tabHolds,
     forceCloseTab,
     runInstall
   })

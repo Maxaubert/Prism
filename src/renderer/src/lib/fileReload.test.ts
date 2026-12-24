@@ -32,6 +32,13 @@ describe('whether a watcher event could be about this file', () => {
     expect(touchesFile('C:\\work\\a.txt', change('C:\\work', 'C:\\work'))).toBe(true)
   })
 
+  it('handles a file at the root of a drive, which the watcher spells with its slash', () => {
+    expect(touchesFile('E:\\notes.txt', change('E:\\', 'E:\\'))).toBe(true)
+    expect(touchesFile('E:\\a\\notes.txt', change('E:\\', 'E:\\a'))).toBe(true)
+    expect(touchesFile('E:\\notes.txt', change('E:\\', 'E:\\a'))).toBe(false)
+    expect(touchesFile('E:\\notes.txt', change('F:\\', 'F:\\'))).toBe(false)
+  })
+
   it('says no about nothing', () => {
     expect(touchesFile('', change('C:\\work', 'C:\\work'))).toBe(false)
   })

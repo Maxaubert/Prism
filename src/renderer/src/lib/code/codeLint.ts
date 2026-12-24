@@ -64,6 +64,120 @@ export function parseErrors(state: EditorState): Diagnostic[] {
 }
 
 /**
+ * Where a text stops being JSON, or -1 when it never does.
+ *
+ * `JSON.parse` names the position of most errors and leaves it out of the
+ * commonest one ("Unexpected token 'b', ..."), quoting the file instead. This
+ * walks the same grammar and gives the offset. A stack of its own rather than
+ * recursion, so deep nesting cannot overflow. Exported for tests.
+ */
+export function jsonErrorAt(text: string): number {
+  const open: string[] = []
+  // What may come next: a value, a key, the colon after one, or what follows a
+  // value. `first` allows the closer straight after an opener.
+  let want: 'value' | 'key' | 'colon' | 'after' = 'value'
+  let first = false
+  let i = 0
+  for (;;) {
+    while (i < text.length && ' \t\n\r'.includes(text[i])) i++
+    if (i >= text.length) return want === 'after' && !open.length ? -1 : i
+    const c = text[i]
+    const inside = open[open.length - 1]
+    if (want === 'after') {
+      if (c === ',' && inside) want = inside === '{' ? 'key' : 'value'
+      else if (inside && c === (inside === '{' ? '}' : ']')) open.pop()
+      else return i
+      i++
+      continue
+    }
+    if (want === 'colon') {
+      if (c !== ':') return i
+      want = 'value'
+      i++
+      continue
+    }
+    if (first && c === (inside === '{' ? '}' : ']')) {
+      open.pop()
+      first = false
+      want = 'after'
+      i++
+      continue
+    }
+    first = false
+    if (c === '"') {
+      const s = stringEnd(text, i)
+      if (s.bad >= 0) return s.bad
+      i = s.end
+      want = want === 'key' ? 'colon' : 'after'
+      continue
+    }
+    if (want === 'key') return i
+    if (c === '{' || c === '[') {
+      open.push(c)
+      want = c === '{' ? 'key' : 'value'
+      first = true
+      i++
+      continue
+    }
+    const word = c === 't' ? 'true' : c === 'f' ? 'false' : c === 'n' ? 'null' : ''
+    if (word) {
+      for (const w of word) if (text[i] !== w) return i
+      else i++
+    } else {
+      const n = numberEnd(text, i)
+      if (n.bad >= 0) return n.bad
+      i = n.end
+    }
+    want = 'after'
+  }
+}
+
+interface Read {
+  end: number
+  /** The character that is wrong, or -1. */
+  bad: number
+}
+
+/** Past a string that opens at `from`. */
+function stringEnd(text: string, from: number): Read {
+  let i = from + 1
+  for (; i < text.length; i++) {
+    const c = text[i]
+    if (c === '"') return { end: i + 1, bad: -1 }
+    if (c < ' ') return { end: i, bad: i }
+    if (c !== '\\') continue
+    i++
+    if (text[i] === 'u') {
+      for (let k = 0; k < 4; k++) if (!/[0-9a-f]/i.test(text[++i] ?? '')) return { end: i, bad: i }
+    } else if (i < text.length && !'"\\/bfnrt'.includes(text[i])) return { end: i, bad: i }
+  }
+  return { end: text.length, bad: text.length }
+}
+
+/** Past a number that starts at `from`. */
+function numberEnd(text: string, from: number): Read {
+  let i = from
+  const digits = (): boolean => {
+    const start = i
+    while (text[i] >= '0' && text[i] <= '9') i++
+    return i > start
+  }
+  if (text[i] === '-') i++
+  if (text[i] === '0') i++
+  else if (!digits()) return { end: i, bad: i }
+  if (text[i] === '.') {
+    i++
+    if (!digits()) return { end: i, bad: i }
+  }
+  if (text[i] === 'e' || text[i] === 'E') {
+    i++
+    if (text[i] === '+' || text[i] === '-') i++
+    if (!digits()) return { end: i, bad: i }
+  }
+  return { end: i, bad: -1 }
+}
+
+/**
  * JSON gets a second opinion. Its Lezer grammar already flags the bad span, but
  * `JSON.parse` names the actual problem ("Expected ',' or '}'"), which is the
  * difference between spotting a typo and hunting for it. Exported for tests.
@@ -83,14 +197,17 @@ export function jsonErrors(text: string): Diagnostic[] {
       ? Math.min(Number(at[1]), text.length)
       : atEnd
         ? Math.max(0, text.trimEnd().length - 1)
-        : 0
+        : Math.min(Math.max(0, jsonErrorAt(text)), text.length - 1)
     return [
       {
         from: pos,
         to: Math.min(pos + 1, text.length),
         severity: 'error' as const,
-        // The trailing "in JSON at position N" is noise once it is underlined.
-        message: raw.replace(/\s*in JSON at position .*$/, '')
+        // The trailing "in JSON at position N", and the piece of the file some
+        // messages quote, are noise once it is underlined.
+        message: raw
+          .replace(/\s*in JSON at position .*$/, '')
+          .replace(/^(Unexpected token '[\s\S]{1,2}'), [\s\S]*$/, '$1')
       }
     ]
   }

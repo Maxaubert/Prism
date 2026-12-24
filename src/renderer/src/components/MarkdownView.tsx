@@ -14,7 +14,7 @@ import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
-import { isAnchor, isExternal, resolveMdUrl } from '../lib/mdUrl'
+import { isAnchor, isExternal, readableText, resolveMdUrl } from '../lib/mdUrl'
 import '../assets/md.css'
 
 // The markdown viewer: a document, not a code dump. GFM plus the inline HTML a
@@ -168,7 +168,7 @@ export function MarkdownView({
         path,
         text:
           'text' in r
-            ? r.text
+            ? readableText(r.text)
             : r.error === 'too-large'
               ? '_This document is too large to render (over 64MB)._'
               : '_This document could not be read._'

@@ -12,6 +12,13 @@ const DROP = [/^[a-z][a-z0-9+.-]*:/i, /^\/\//] // any other protocol, or //host
 export const isExternal = (url: string): boolean => WEB.test(url)
 export const isAnchor = (url: string): boolean => url.startsWith('#')
 
+/**
+ * A document's text with every broken character as the replacement mark. The
+ * reader hands a damaged byte over as half a surrogate pair, so that a save can
+ * give it back (main's `textFile.ts`), and `encodeURIComponent` throws on one.
+ */
+export const readableText = (text: string): string => text.replace(/\p{Surrogate}/gu, '\ufffd')
+
 /** Join a relative markdown path onto the document's folder, Windows-style,
  *  collapsing `.` and `..` segments. Returns an absolute path. */
 function joinBase(rel: string, baseDir: string): string {

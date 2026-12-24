@@ -16,9 +16,16 @@
  * The sniff is BOM-only and deliberately so. Guessing UTF-16 from interleaved
  * NUL bytes mis-fires on binary-ish text and turns a working file into
  * nonsense, and every real Windows producer of UTF-16 writes the BOM.
+ *
+ * WITHOUT A BOM a file is UTF-8 when its bytes are, and Windows-1252 when they
+ * are not (2026-12-24): older .txt, .bat and .ini files are, and every æøå in
+ * one was read as a replacement character and saved back as one. No byte is
+ * ever lost in the reading, whichever it is (`decodeUtf8`).
  */
 
-export type TextEncoding = 'utf8' | 'utf8-bom' | 'utf16le' | 'utf16be'
+import { isUtf8 } from 'node:buffer'
+
+export type TextEncoding = 'utf8' | 'utf8-bom' | 'utf16le' | 'utf16be' | 'windows1252'
 export type Eol = 'lf' | 'crlf'
 
 export interface TextShape {
@@ -27,6 +34,89 @@ export interface TextShape {
 }
 
 const BOM_UTF8 = [0xef, 0xbb, 0xbf]
+
+/** What Windows-1252 has at 0x80 to 0x9F. The five bytes it leaves empty stand
+ *  for themselves, so all 256 go there and back. */
+const HIGH_1252 =
+  '\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f' +
+  '\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178'
+
+export const decode1252 = (buf: Buffer): string =>
+  buf.toString('latin1').replace(/[\x80-\x9f]/g, (c) => HIGH_1252[c.charCodeAt(0) - 0x80])
+
+/** The text as Windows-1252, or null when it holds a character that has none. */
+function encode1252(text: string): Buffer | null {
+  let fits = true
+  const bytes = text.replace(/[\x80-\x9f\u0100-\uffff]/g, (c) => {
+    const at = HIGH_1252.indexOf(c)
+    if (at < 0) fits = false
+    return String.fromCharCode(0x80 + at)
+  })
+  return fits ? Buffer.from(bytes, 'latin1') : null
+}
+
+/** How many bytes the UTF-8 character at `i` takes; 0 when there is none there. */
+function charLength(buf: Buffer, i: number): number {
+  const b = buf[i]
+  if (b < 0x80) return 1
+  const n = b >= 0xc2 && b <= 0xdf ? 2 : b >= 0xe0 && b <= 0xef ? 3 : b >= 0xf0 && b <= 0xf4 ? 4 : 0
+  if (!n || i + n > buf.length) return 0
+  for (let k = 1; k < n; k += 1) if ((buf[i + k] & 0xc0) !== 0x80) return 0
+  const c = buf[i + 1]
+  // Overlong forms, surrogates, and past the last code point.
+  if ((b === 0xe0 && c < 0xa0) || (b === 0xed && c > 0x9f) || (b === 0xf0 && c < 0x90) || (b === 0xf4 && c > 0x8f))
+    return 0
+  return n
+}
+
+/** More of its non-ASCII is UTF-8 than is not: a UTF-8 file with a few damaged
+ *  bytes, not a file in another encoding. */
+function mostlyUtf8(buf: Buffer): boolean {
+  let good = 0
+  let bad = 0
+  for (let i = 0; i < buf.length; ) {
+    const n = charLength(buf, i)
+    if (n > 1) good += 1
+    else if (!n) bad += 1
+    i += n || 1
+  }
+  return good > bad
+}
+
+/**
+ * UTF-8 with nothing lost: a byte that belongs to no character becomes the lone
+ * surrogate U+DC00 + byte, which no valid file can hold, and `encodeUtf8` turns
+ * it back into that byte. The editor draws one as a replacement mark.
+ */
+function decodeUtf8(buf: Buffer): string {
+  if (isUtf8(buf)) return buf.toString('utf8')
+  const parts: string[] = []
+  let from = 0
+  for (let i = 0; i < buf.length; ) {
+    const n = charLength(buf, i)
+    if (!n) {
+      parts.push(buf.toString('utf8', from, i), String.fromCharCode(0xdc00 + buf[i]))
+      from = i + 1
+    }
+    i += n || 1
+  }
+  parts.push(buf.toString('utf8', from))
+  return parts.join('')
+}
+
+function encodeUtf8(text: string): Buffer {
+  // The `u` flag matches only surrogates that are not half of a pair.
+  const stray = /[\udc80-\udcff]/gu
+  const parts: Buffer[] = []
+  let from = 0
+  for (const m of text.matchAll(stray)) {
+    parts.push(Buffer.from(text.slice(from, m.index), 'utf8'), Buffer.from([m[0].charCodeAt(0) - 0xdc00]))
+    from = m.index + 1
+  }
+  if (!parts.length) return Buffer.from(text, 'utf8')
+  parts.push(Buffer.from(text.slice(from), 'utf8'))
+  return Buffer.concat(parts)
+}
 
 /** The encoding a byte-order mark declares. utf8 when there is none. */
 export function sniffEncoding(head: Uint8Array): TextEncoding {
@@ -51,8 +141,11 @@ export function decodeText(buf: Buffer): { text: string; encoding: TextEncoding 
       return { text: new TextDecoder('utf-16le').decode(buf), encoding }
     case 'utf16be':
       return { text: new TextDecoder('utf-16be').decode(buf), encoding }
+    case 'utf8-bom':
+      return { text: decodeUtf8(buf.subarray(BOM_UTF8.length)), encoding }
     default:
-      return { text: new TextDecoder('utf-8').decode(buf), encoding }
+      if (isUtf8(buf) || mostlyUtf8(buf)) return { text: decodeUtf8(buf), encoding }
+      return { text: decode1252(buf), encoding: 'windows1252' }
   }
 }
 
@@ -79,7 +172,7 @@ export function encodeText(text: string, shape: TextShape): Buffer {
     shape.eol === 'crlf' ? text.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n') : text.replace(/\r\n/g, '\n')
   switch (shape.encoding) {
     case 'utf8-bom':
-      return Buffer.concat([Buffer.from(BOM_UTF8), Buffer.from(body, 'utf8')])
+      return Buffer.concat([Buffer.from(BOM_UTF8), encodeUtf8(body)])
     case 'utf16le':
       return Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(body, 'utf16le')])
     case 'utf16be': {
@@ -91,8 +184,12 @@ export function encodeText(text: string, shape: TextShape): Buffer {
       }
       return Buffer.concat([Buffer.from([0xfe, 0xff]), be])
     }
+    case 'windows1252':
+      // A character it has no byte for (an arrow, an emoji) takes the whole
+      // file to UTF-8, which loses nothing and is what the next read finds.
+      return encode1252(body) ?? encodeUtf8(body)
     default:
-      return Buffer.from(body, 'utf8')
+      return encodeUtf8(body)
   }
 }
 

@@ -170,7 +170,8 @@ changing a feature: each entry records what the owner decided, why, and what hol
   read counts as empty for find and sizing** (audit #86, #87). Held by `src/renderer/src/lib/highlightSlots.test.ts`,
   `src/renderer/src/lib/pdfHighlightCss.test.ts` and `src/renderer/src/lib/pdf/pdfSearch.test.ts`.
 - **The document find scrolls only when its match changes** (audit #44). Held by
-  `src/renderer/src/components/DocFind.test.ts`.
+  `src/renderer/src/components/DocFind.test.ts`, **and it searches again when the text
+  changes under it** (2026-12-24), staying on its match without scrolling. Held by `DocFindReload.test.ts`.
 - **A JSON error with no position marks the end of the text** (audit #75). Held by
   `src/renderer/src/lib/code/codeLint.test.ts`.
 - **The tab strip is draggable again after an outside drag leaves the window** (audit #45). Held by
@@ -2265,6 +2266,11 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   hidden rows and columns skipped, capped at 5000 rows x 200 columns with a note. Widths and
   fills travel as `<col width>` / `<td bgcolor>` held to a pattern by the sanitiser, never as a
   style. Held by `sheetHtml.test.ts`.
+  **NOTHING THE FILE SAYS GOES MISSING** (2026-12-24): a merge that starts in a hidden row or column is drawn from
+  its first visible cell and spans only what is on screen. RTF prints its quotes, dashes, bullets and table cells,
+  reads bytes as Windows-1252, and leaves out field codes and bookmark names. An empty ODF paragraph no longer
+  swallows the heading after it, and an epub's manifest links are read as links (`ch%201.xhtml`, `<opf:item>`). A
+  wide table scrolls inside the paper. Held by `docConvert.test.ts` and `sheetHtml.test.ts`.
 - **PDF / document** viewer: first-party pdf.js viewer (2026-08-08): continuous canvas pages,
   zoom/fit, text selection, own Ctrl+F (no Chromium PDF UI). The zoom baseline is rebased
   (2026-08-12): 1.9 pdf.js units is the default and the pill calls it 100%. Markdown renders formatted
@@ -2305,6 +2311,15 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   brace folding) and `codeLint.jsoncErrors` (comments and trailing commas blanked to spaces,
   offsets kept, then `JSON.parse`), so a missing comma is still underlined. `.json5` colours the
   same with no linter (bare keys and single quotes). Plain `.json` stays strict. `jsonc` e2e.
+  **A SQUIGGLE IS ON THE ERROR, AND NEVER ON A VALID FILE** (2026-12-24): `codeLint.jsonErrorAt` finds the place
+  when `JSON.parse` names none. A plain `.js` takes JSX. A language coloured by another one's grammar (`borrowed` in
+  `codeLang.ts`: Zig, Svelte, Astro, `.prettierrc`) claims no errors. Held by `codeLint.test.ts`.
+  **A SAVE LOSES NOTHING** (2026-12-24): a file with no BOM that is not valid UTF-8 is read and saved as
+  Windows-1252; a typed character that encoding lacks takes the file to UTF-8, and stray bytes in a UTF-8 file go
+  back as they were (`src/main/textFile.ts`). Undo never crosses from one file into the next
+  (`lib/code/fileHistory.ts`). A change on disk that fullscreen held back is asked about on the way out, and typing
+  during a silent reload asks too (`lib/diskCheck.ts`). Closing a tab with Save writes that tab's files only
+  (`useTextBuffers.test.ts`). `.svgz` is gzip data and is not opened as text.
   **A FILE THAT GROWS** (2026-08-31): "Follow the file" appends new bytes as they are
   written - a build log, an agent's transcript - and a file PAST THE 64MB CEILING now shows
   its TAIL (2MB) instead of an apology. Both are READ-ONLY, and structurally so: a followed

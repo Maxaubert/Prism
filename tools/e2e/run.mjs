@@ -535,6 +535,28 @@ async function mdScenario(fixtures) {
       'clicking the page focuses the document'
     )
     ok(((await mdRow()) ?? '').includes('README.md'), 'and the folder stays put')
+    // The find bar follows the file: a re-read under it used to leave the old
+    // count and the old highlights.
+    const readme = join(fixtures, 'README.md')
+    const before = readFileSync(readme, 'utf8')
+    try {
+      const counter = (t) =>
+        win
+          .waitForFunction((want) => document.querySelector('[data-find-bar]')?.textContent.includes(want), t, { timeout: 10000 })
+          .then(() => true, () => false)
+      writeFileSync(readme, before + '\n\nquokka\n')
+      await win.waitForFunction(() => document.querySelector('.p-md').textContent.includes('quokka'), undefined, { timeout: 10000 })
+      await win.keyboard.press('Control+f')
+      await win.fill('[data-find-bar] input', 'quokka')
+      ok(await counter('1 of 1'), 'find counts the match')
+      writeFileSync(readme, before + '\n\nquokka quokka\n')
+      ok(await counter('1 of 2'), 'and counts again when the file is rewritten under the bar')
+      await win.keyboard.press('Escape')
+      await win.waitForSelector('[data-find-bar]', { state: 'detached', timeout: 5000 })
+    } finally {
+      writeFileSync(readme, before)
+    }
+    await win.click('.p-md h1')
     await win.keyboard.press('Escape')
     await sleep(300)
     ok(!win.isClosed(), 'Escape releases the document without closing the window')
@@ -658,6 +680,15 @@ async function pdfScenario(fixtures) {
       () => document.querySelector('[data-page="1"]').getBoundingClientRect().width
     )
     ok(Math.abs(letterW - 612 * 1.9) < 2, `a letter page is unchanged at 100% (${letterW.toFixed(0)}px)`)
+
+    // Escape gives up a typed page number; leaving the field commits one.
+    const pageWas = await win.inputValue('input[aria-label="Page number"]')
+    const pageOther = pageWas === '3' ? '1' : '3'
+    await win.click('input[aria-label="Page number"]', { clickCount: 3 })
+    await win.keyboard.type(pageOther)
+    await win.keyboard.press('Escape')
+    await sleep(700)
+    ok((await win.inputValue('input[aria-label="Page number"]')) === pageWas, 'Escape in the page box stays on the page')
 
     // Links. Page 1 carries three annotations in the fixture and Prism must
     // render exactly two: the /Launch at calc.exe is refused, and that
@@ -993,6 +1024,26 @@ async function editScenario(fixtures) {
     ok(readFileSync(notes, 'utf-8').includes('gamma'), 'Ctrl+S writes the file in place')
     ok((await win.locator('[aria-label="Unsaved changes"]').count()) === 0, 'saving clears the dot')
 
+    // Undo stays in its own file (2026-12-24): the editor is one for them all,
+    // and Ctrl+Z in the next file used to bring this one's text along.
+    writeFileSync(join(fixtures, 'undo-next.txt'), 'only this file\n')
+    await sleep(1500)
+    await viewFile(win, 'undo-next.txt')
+    await win.waitForFunction(
+      () => (document.querySelector('.cm-content')?.textContent ?? '').includes('only this file'),
+      null,
+      { timeout: 10000 }
+    )
+    await win.locator('.cm-line').first().click()
+    await win.keyboard.press('Control+z')
+    await sleep(300)
+    ok(
+      (await win.textContent('.cm-content')).includes('only this file'),
+      'Ctrl+Z in the next file leaves its text alone'
+    )
+    ok((await win.locator('[aria-label="Unsaved changes"]').count()) === 0, 'and nothing there is unsaved')
+    rmSync(join(fixtures, 'undo-next.txt'), { force: true })
+
     // Markdown is the one kind that keeps the pencil: it has a rendered form.
     await viewFile(win, 'README.md')
     await win.waitForSelector('.p-md h1', { timeout: 10000 })
@@ -1125,6 +1176,18 @@ async function reloadScenario(fixtures) {
       (await win.textContent('.cm-content')).includes('-after-reload'),
       'typing after a Reload survives fullscreen and back'
     )
+
+    // A change on disk while fullscreen holds edits is asked about on the way
+    // out (2026-12-24): nothing else would raise it until the folder changed again.
+    await win.keyboard.press('F11')
+    await sleep(900)
+    writeFileSync(notes, 'written while in fullscreen\n')
+    await sleep(2500)
+    ok((await win.locator('[role="dialog"]').count()) === 0, 'fullscreen holds the question back')
+    await win.keyboard.press('F11')
+    const asked = await win.waitForSelector('[role="dialog"]', { timeout: 10000 }).then(() => true, () => false)
+    ok(asked, 'and leaving fullscreen asks it')
+    if (asked) await win.click('[role="dialog"] button:has-text("Keep mine")')
   } finally {
     await app.close()
   }

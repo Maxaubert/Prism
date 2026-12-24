@@ -30,6 +30,8 @@ export interface AskAnswers {
   /** Throws away every unsaved buffer (the window close's Discard). */
   discardAll: () => void
   saveAllThen: (then: () => void) => void
+  /** Save only the unsaved text this tab holds, the files its question names. */
+  saveTabThen: (id: string, then: () => void) => void
   discardTabBuffers: (id: string) => void
   forceCloseTab: (id: string) => void
   answerReload: (path: string, reload: boolean) => void
@@ -156,7 +158,7 @@ export function AskDialogs({
             a.dismiss()
             a.forceCloseTab(ask.id)
           }}
-          onSave={() => a.saveAllThen(() => a.forceCloseTab(ask.id))}
+          onSave={() => a.saveTabThen(ask.id, () => a.forceCloseTab(ask.id))}
         />
       )
     case 'clash':

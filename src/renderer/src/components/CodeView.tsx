@@ -8,7 +8,7 @@ import {
   keymap,
   lineNumbers
 } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
   bracketMatching,
   codeFolding,
@@ -33,7 +33,9 @@ import { isProse, langFor } from '../lib/code/codeLang'
 import { lintFor } from '../lib/code/codeLint'
 import { prismCodeTheme } from '../lib/code/codeTheme'
 import { setWrapPref, useWrapPref, wrapPref, wrapsFor, type WrapPref } from '../lib/code/codePrefs'
-import { reloadAction, stampChanged, touchesFile, type Stamp } from '../lib/fileReload'
+import { fileHistory, loadFile } from '../lib/code/fileHistory'
+import { checkOpenFile, editorText } from '../lib/diskCheck'
+import { touchesFile, type Stamp } from '../lib/fileReload'
 import { inNavSurface, isFormField } from '../lib/focusGuards'
 import { listenOn, ownDocument, useViewerWindows } from '../lib/ownWindow'
 import { yieldsFindToExplorer } from '../lib/previewFind'
@@ -208,7 +210,7 @@ export function CodeView({
           wrapComp.of([]),
           langComp.of([]),
           lintComp.of([]),
-          history(),
+          fileHistory(),
           drawSelection(),
           // Ctrl+D (selectNextOccurrence) has been bound by searchKeymap all
           // along and did nothing, because a second range needs this and the
@@ -290,7 +292,7 @@ export function CodeView({
         at && !at.isFolder ? { path, at: { mtimeMs: at.mtimeMs, size: at.size } } : null
       asking.current = false
       const failedRead = 'error' in read ? read.error : null
-      const disk = 'text' in read ? read.text : ''
+      const disk = 'text' in read ? editorText(read.text) : ''
       setUnreadable(failedRead)
       setTailed((tailedRef.current = null))
       setFollowing(false)
@@ -298,7 +300,7 @@ export function CodeView({
       // Unsaved text App kept for this file wins over what is on disk: coming
       // back to a file you edited must show your edits, not undo them.
       const body = getPending(path) ?? disk
-      v.dispatch({
+      loadFile(v, {
         changes: { from: 0, to: v.state.doc.length, insert: body },
         selection: { anchor: 0 },
         scrollIntoView: true,
@@ -385,37 +387,44 @@ export function CodeView({
   const checkDisk = useCallback(
     async (force: boolean): Promise<void> => {
       const p = pathRef.current
-      const v = view.current
-      const disk = saved.current
-      // `force` is also how a file comes BACK from following: there is no
-      // `saved.current` then, and re-reading is exactly what restores it.
-      if (!p || !v || (!force && disk?.path !== p)) return
-      const at = await window.prism.statFile(p)
-      const now = at && !at.isFolder ? { mtimeMs: at.mtimeMs, size: at.size } : null
-      const before = stamp.current?.path === p ? stamp.current.at : null
-      if (!force && !stampChanged(before, now)) return
-      const act = force
-        ? 'swap'
-        : reloadAction({
-            changed: true,
-            dirty: !disk || v.state.doc.toString() !== disk.text,
-            asking: asking.current,
-            fullscreen
-          })
-      if (act === 'ignore') return
-      if (act === 'ask') {
-        // Stamped now, so a file being rewritten in a loop asks once.
-        if (now) stamp.current = { path: p, at: now }
-        asking.current = true
-        onExternalChange?.(p)
+      if (!p || !view.current) return
+      const stat = async (): Promise<Stamp | null> => {
+        const at = await window.prism.statFile(p)
+        return at && !at.isFolder ? { mtimeMs: at.mtimeMs, size: at.size } : null
+      }
+      // Unreadable is null, and changes nothing: nulling `saved.current` would
+      // disarm Ctrl+S on the user's own unsaved work.
+      const read = async (): Promise<string | null> => {
+        const r = await window.prism.readText(p)
+        return 'text' in r ? editorText(r.text) : null
+      }
+      // `force` is the answer to the question, and also how a file comes BACK
+      // from following: there is no `saved.current` then, and re-reading is
+      // exactly what restores it.
+      if (force) {
+        const now = await stat()
+        const text = await read()
+        if (text !== null) swapTo(p, text, now)
         return
       }
-      const read = await window.prism.readText(p)
-      // Unreadable mid-write (a rename-into-place, a git checkout): leave
-      // everything alone. Nulling `saved.current` here would disarm Ctrl+S on
-      // the user's own unsaved work, which is the worse failure by far.
-      if (!('text' in read)) return
-      swapTo(p, read.text, now)
+      await checkOpenFile(
+        {
+          showing: () => !!view.current && pathRef.current === p && saved.current?.path === p,
+          seen: () => (stamp.current?.path === p ? stamp.current.at : null),
+          dirty: () => view.current?.state.doc.toString() !== saved.current?.text,
+          asking: () => asking.current,
+          stat,
+          read,
+          ask: (now) => {
+            // Stamped now, so a file being rewritten in a loop asks once.
+            if (now) stamp.current = { path: p, at: now }
+            asking.current = true
+            onExternalChange?.(p)
+          },
+          swap: (text, now) => swapTo(p, text, now)
+        },
+        fullscreen
+      )
     },
     [fullscreen, onExternalChange, swapTo]
   )
@@ -427,6 +436,14 @@ export function CodeView({
       }),
     [checkDisk]
   )
+
+  // A question fullscreen held back is asked on the way out (2026-12-24): the
+  // folder may never change again, and the next Ctrl+S would write over theirs.
+  const wasFullscreen = useRef(fullscreen)
+  useEffect(() => {
+    if (wasFullscreen.current && !fullscreen) void checkDisk(false)
+    wasFullscreen.current = fullscreen
+  }, [fullscreen, checkDisk])
 
   // The user answered the question. Reload takes theirs; keeping mine just
   // lifts the guard, so the NEXT external write asks again.

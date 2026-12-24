@@ -22,6 +22,11 @@ vi.mock('react', async (orig) => {
       memos[i] = { deps, value: fn() }
       return memos[i].value
     },
+    useRef: (init: unknown): { current: unknown } => {
+      const i = cursor.s++
+      return (slotsState[i] ??= { current: init }) as { current: unknown }
+    },
+    useEffectEvent: (fn: unknown): unknown => fn,
     useEffect: (_fn: unknown, deps?: unknown[]): void => void (deps && effectDeps.push(deps))
   }
 })

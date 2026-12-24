@@ -137,3 +137,59 @@ describe('a round trip changes nothing it was not asked to change', () => {
     expect(encodeText('a\r\nb', { encoding: 'utf8', eol: 'lf' }).toString()).toBe('a\nb')
   })
 })
+
+describe('a file that is not valid utf-8', () => {
+  const same = (original: Buffer): void => {
+    const { text, encoding, eol } = shapeOf(original)
+    // CodeMirror joins with \n, so the save sees that.
+    expect(encodeText(text.replace(/\r\n/g, '\n'), { encoding, eol }).equals(original)).toBe(true)
+  }
+  // "Smørbrød på 5 €" as Windows-1252, the euro being one of its own 27.
+  const ansi = Buffer.from('Sm\xf8rbr\xf8d p\xe5 5 \x80\r\n', 'latin1')
+
+  it('is read as Windows-1252, and saved back byte for byte', () => {
+    expect(shapeOf(ansi)).toEqual({ text: 'Smørbrød på 5 €\r\n', encoding: 'windows1252', eol: 'crlf' })
+    same(ansi)
+  })
+
+  it('keeps an edit in Windows-1252', () => {
+    expect(encodeText('blå “€”\n', { encoding: 'windows1252', eol: 'lf' })).toEqual(
+      Buffer.from('bl\xe5 \x93\x80\x94\n', 'latin1')
+    )
+  })
+
+  it('holds every byte there is', () => {
+    // Not CR and LF, whose pairing the line-ending rule owns.
+    same(Buffer.from([...Array(256).keys()].filter((b) => b !== 10 && b !== 13)))
+  })
+
+  it('goes to utf-8, whole, when a typed character has no Windows-1252 byte', () => {
+    const out = encodeText('blå → 😀', { encoding: 'windows1252', eol: 'lf' })
+    expect(out).toEqual(Buffer.from('blå → 😀', 'utf8'))
+    expect(decodeText(out)).toEqual({ text: 'blå → 😀', encoding: 'utf8' })
+  })
+
+  it('keeps valid utf-8 as utf-8', () => {
+    expect(decodeText(Buffer.from('blå → 😀')).encoding).toBe('utf8')
+  })
+
+  it('stays utf-8 when most of it is, and gives the stray bytes back', () => {
+    // A log cut in the middle of a character, or one line from another program.
+    const damaged = Buffer.concat([Buffer.from('blå bær og grønn te 😀 '), Buffer.from([0xf8, 0x0a, 0xe2, 0x82])])
+    const { text, encoding } = decodeText(damaged)
+    expect(encoding).toBe('utf8')
+    expect(text.startsWith('blå bær og grønn te 😀 ')).toBe(true)
+    same(damaged)
+  })
+
+  it('gives stray bytes back after a BOM too', () => {
+    const damaged = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('a\n'), Buffer.from([0xf8, 0x0a])])
+    expect(decodeText(damaged).encoding).toBe('utf8-bom')
+    same(damaged)
+  })
+
+  it('never reads an overlong or surrogate sequence as a character', () => {
+    for (const bad of [[0xc0, 0xaf], [0xe0, 0x80, 0xaf], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80]])
+      same(Buffer.concat([Buffer.from('åååååååå'), Buffer.from(bad), Buffer.from('ø')]))
+  })
+})

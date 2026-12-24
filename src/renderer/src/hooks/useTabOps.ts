@@ -52,6 +52,8 @@ export interface TabOps {
   pickTab: (id: string) => void
   closeOneTab: (id: string) => void
   discardTabBuffers: (id: string) => void
+  /** Is this file's unsaved text this tab's? */
+  tabHolds: (id: string, path: string) => boolean
   forceCloseTab: (id: string) => void
   openFolderTab: () => void
 }
@@ -133,6 +135,13 @@ export function useTabOps({
       )
     },
     [bufferOwners]
+  )
+  const tabHolds = useCallback(
+    (id: string, path: string): boolean => {
+      const tab = tabs.find((t) => t.id === id)
+      return !!tab && bufferBelongsTo(tab, path)
+    },
+    [tabs, bufferBelongsTo]
   )
   /** Throw away the unsaved text a tab holds (its answer was Discard). */
   const discardTabBuffers = useCallback(
@@ -253,6 +262,7 @@ export function useTabOps({
     pickTab,
     closeOneTab,
     discardTabBuffers,
+    tabHolds,
     forceCloseTab,
     openFolderTab
   }

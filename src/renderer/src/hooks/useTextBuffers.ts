@@ -82,11 +82,13 @@ export function useTextBuffers(activeIdRef: { readonly current: string | null })
     },
     [activeIdRef, syncDirty]
   )
-  /** Write every unsaved buffer. Returns the paths that could not be written,
-   *  so a failing disk cancels the close instead of eating the work. */
-  const saveAll = useCallback(async (): Promise<string[]> => {
+  /** Write every unsaved buffer, or only those `only` says yes to (a closing
+   *  tab's own). Returns the paths that could not be written, so a failing disk
+   *  cancels the close instead of eating the work. */
+  const saveAll = useCallback(async (only?: (path: string) => boolean): Promise<string[]> => {
     const failed: string[] = []
     for (const [key, buf] of [...buffers.current]) {
+      if (only && !only(buf.path)) continue
       if ((await window.prism.writeText(buf.path, buf.text)).ok) buffers.current.delete(key)
       else failed.push(buf.path)
     }

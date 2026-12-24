@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type JSX, type RefObject } from 'react'
-import { matchRanges, stepMatch } from '../lib/findInText'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type JSX, type RefObject } from 'react'
+import { keepMatch, matchRanges, stepMatch } from '../lib/findInText'
 import { slotPool } from '../lib/highlightSlots'
 import { FindBar } from './FindBar'
 import { listenOn, ownWindow, useViewerWindows, type OwnWindow } from '../lib/ownWindow'
@@ -122,10 +122,13 @@ export function DocFind({
     return listenOn(wins, 'keydown', onKey, true)
   }, [onClose, wins])
 
+  /** The next repaint follows a change of the TEXT, and must not scroll. */
+  const still = useRef(false)
+
   /** Walk the text once per query; stepping then costs nothing. Not memoized:
-   *  it is called from one change handler, and the DOM ranges it builds are
+   *  it is called from event handlers, and the DOM ranges it builds are
    *  not values the compiler can reason about. */
-  function run(q: string): void {
+  function run(q: string, land: (count: number) => number): void {
     const root = scroller.current
     if (!root || !q) {
       setRanges([])
@@ -139,13 +142,31 @@ export function DocFind({
       if (r) rs.push(r)
     }
     setRanges(rs)
-    setAt(rs.length ? 0 : -1)
+    setAt(land(rs.length))
   }
+
+  // The ranges point into the document's own nodes. A markdown file that is
+  // re-read under the open bar gets new ones, and the count and the highlights
+  // were then the old text's until the query was typed again.
+  const onTextChanged = useEffectEvent(() => {
+    if (!query) return
+    still.current = true
+    run(query, (count) => keepMatch(count, at))
+  })
+  useEffect(() => {
+    const root = scroller.current
+    if (!root) return
+    const seen = new MutationObserver(() => onTextChanged())
+    seen.observe(root, { childList: true, characterData: true, subtree: true })
+    return () => seen.disconnect()
+  }, [scroller])
 
   // Repaint whenever the query or the current match changes. Two highlights:
   // every hit in one colour, the one you are on in the accent, so stepping is
   // visible without scrolling being the only feedback.
   useEffect(() => {
+    const stay = still.current
+    still.current = false
     // A registry per document: the one the document being searched is in.
     const own = ownWindow(scroller.current)
     const highlights = registry(own)
@@ -160,6 +181,7 @@ export function DocFind({
     if (others.length) highlights.set(hl.all, new Ctor(...others))
     if (at >= 0 && rs[at]) {
       highlights.set(hl.current, new Ctor(rs[at]))
+      if (stay) return
       // block: 'center' rather than 'nearest': a hit that lands one line under
       // the top edge of the window is a hit you have to hunt for.
       const el = rs[at].startContainer.parentElement
@@ -187,7 +209,7 @@ export function DocFind({
       query={query}
       onQuery={(q) => {
         setQuery(q)
-        run(q)
+        run(q, (count) => (count ? 0 : -1))
       }}
       count={count}
       at={at}

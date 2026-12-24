@@ -53,6 +53,8 @@ const AUDIO = new Set([
 // phone and main's image grants. Not `.mk` (a Makefile) and not `.mdx`
 // (JSX inside): both stay plain text below.
 const MARKDOWN = new Set(['.md', '.markdown', '.mdown', '.mkd', '.mkdn'])
+// Not `.svgz`: it is gzip data, so the editor showed noise and a save wrote
+// that over the drawing (2026-12-24). Nothing here unpacks one.
 const TEXT = new Set([
   ...MARKDOWN,
   '.txt', '.json', '.js', '.ts', '.tsx', '.jsx', '.css',
@@ -72,7 +74,7 @@ const TEXT = new Set([
   '.sql', '.graphql', '.gql', '.proto', '.tf', '.tfvars',
   '.toml', '.cfg', '.conf', '.properties', '.env', '.editorconfig',
   '.scss', '.sass', '.less', '.styl', '.vue', '.svelte', '.astro',
-  '.jsonc', '.json5', '.xhtml', '.svgz', '.diff', '.patch', '.tex', '.rst',
+  '.jsonc', '.json5', '.xhtml', '.diff', '.patch', '.tex', '.rst',
   '.adoc', '.ipynb', '.gradle', '.cmake', '.mk', '.nix', '.zig',
   // 2026-08-24. Some of these (.cr, .scm, .lisp, .el) had a highlighter in
   // codeLang all along and simply never became viewable, which made the code
