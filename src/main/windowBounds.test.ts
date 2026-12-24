@@ -56,6 +56,22 @@ describe('a window reports where it was (#25)', () => {
     expect(got).toHaveLength(1)
   })
 
+  it('reports the place a fullscreen window comes back to, never the whole display', () => {
+    for (const maximised of [false, true]) {
+      const win = fakeWindow()
+      const got: SavedBounds[] = []
+      let before: SavedBounds | null = null
+      watchBounds(win, (b) => got.push(b), () => before)
+      before = { ...win.box, maximised }
+      Object.assign(win.box, { x: 0, y: 0, width: 2560, height: 1440 })
+      win.emit('resize')
+      vi.advanceTimersByTime(400)
+      win.emit('close')
+      const place = { x: 10, y: 20, width: 800, height: 600, maximised }
+      expect(got).toEqual([place, place])
+    }
+  })
+
   it('reports nothing for a minimised window, whose bounds are not a place', () => {
     const win = fakeWindow()
     win.isMinimized = () => true

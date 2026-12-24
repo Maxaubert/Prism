@@ -25,12 +25,20 @@ export const BOUNDS_SETTLE_MS = 400
  * close (#25, 2026-11-01). The close cancels the wait and reports right
  * away, so a close inside those 400 ms still keeps the last drag; the wait
  * never reports again after the window has gone. A minimised window's bounds
- * are not a place and are never reported. `windowBounds.test.ts` holds it.
+ * are not a place and are never reported. Borderless fullscreen is a plain
+ * resize to the whole display, so `beforeFullscreen` says where a fullscreen
+ * window comes back to, and that is reported instead. `windowBounds.test.ts` holds it.
  */
-export function watchBounds(win: BoundsWindow, report: (bounds: SavedBounds) => void): void {
+export function watchBounds(
+  win: BoundsWindow,
+  report: (bounds: SavedBounds) => void,
+  beforeFullscreen: () => SavedBounds | null = () => null
+): void {
   let timer: NodeJS.Timeout | null = null
   const now = (): void => {
     if (win.isDestroyed() || win.isMinimized()) return
+    const place = beforeFullscreen()
+    if (place) return report(place)
     // getNormalBounds is the un-maximised size, which is what should come back
     // when the window is restored.
     report({ ...win.getNormalBounds(), maximised: win.isMaximized() })
