@@ -5,6 +5,7 @@ import { markLanded } from '../../lib/landMarks'
 import { stoppedNote, withFileJob } from '../../lib/fileJob'
 import { parentDir } from '@shared/path'
 import type { UndoEntry } from '../../lib/undo'
+import { originalsStayed, type ReleaseFiles } from '../../lib/binAway'
 import { ClashDialog } from '../../dialogs/ClashDialog'
 import { ArchiveDeleteAsk } from '../../dialogs/DeleteAsks'
 import { noticeStore, say } from '../../lib/say'
@@ -27,6 +28,8 @@ export interface ArchiveOpsDeps {
   refresh: () => void
   /** A move IN happened; the host keeps the undo stack. */
   noteUndo?: (entry: UndoEntry) => void
+  /** Tabs step off files a move in is about to bin. */
+  release?: ReleaseFiles
 }
 
 export interface ArchiveOps {
@@ -205,7 +208,7 @@ export function useArchiveOps(deps: ArchiveOpsDeps): ArchiveOps {
           under: [container],
           stoppable: false
         },
-        () => addMembers(window.prism, { container, paths, dest, keepBoth, move })
+        () => addMembers(window.prism, { container, paths, dest, keepBoth, move }, latest.current.release)
       ).then((r) => {
         setClash(null)
         if (r.kind === 'clash')
@@ -216,6 +219,7 @@ export function useArchiveOps(deps: ArchiveOpsDeps): ArchiveOps {
         latest.current.refresh()
         // What landed is marked in the list showing it (#70, #101).
         if (base) markLanded(r.entries.map((e) => placeOf(base, e)))
+        if (r.stayed) setOops(originalsStayed(r.stayed))
       })
     },
     []

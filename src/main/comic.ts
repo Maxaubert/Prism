@@ -72,6 +72,7 @@ async function evict(root: string, maxBytes: number, keep: string): Promise<void
   for (const e of names) {
     if (!e.isDirectory()) continue
     const dir = join(root, e.name)
+    if ([...unpacking.keys()].some((d) => partOf(d) === dir)) continue // still being written
     const st = await stat(join(dir, MARKER)).catch(() => null)
     books.push({ dir, at: st?.mtimeMs ?? 0, size: await dirSize(dir) })
   }
@@ -88,6 +89,13 @@ async function evict(root: string, maxBytes: number, keep: string): Promise<void
     total -= b.size
   }
 }
+
+/** The books being unpacked now, by cache folder. A second open of one (left
+ *  part way and opened again, or the PC and the phone) waits for the same
+ *  unpack: two at once wrote into one `.part` folder, and the short result was
+ *  kept as the finished book. */
+const unpacking = new Map<string, { password: string; done: Promise<'ok' | 'password' | 'failed'> }>()
+const partOf = (dir: string): string => `${dir}.part`
 
 /** Written last, so a half-unpacked book never looks like a finished one. */
 const MARKER = '.prism-comic'
@@ -128,28 +136,46 @@ export async function openComic(
       () => false
     )
 
-  if (!(await unpacked())) {
-    // Into a partial directory, renamed on success: an interrupted unpack
-    // must not be found later and read as a short comic.
-    const partial = `${dir}.part`
+  // Into a partial directory, renamed on success: an interrupted unpack must
+  // not be found later and read as a short comic.
+  const unpack = async (): Promise<'ok' | 'password' | 'failed'> => {
+    if (await unpacked()) return 'ok' // one that ended while this was asking
+    const partial = partOf(dir)
     await rm(partial, { recursive: true, force: true }).catch(() => {})
     await rm(dir, { recursive: true, force: true }).catch(() => {})
     await mkdir(partial, { recursive: true })
     const got = await extractAllSeven(exe, file, partial, password)
     if (!got.ok) {
       await rm(partial, { recursive: true, force: true }).catch(() => {})
-      return { error: got.reason === 'password' ? 'password' : 'failed' }
+      return got.reason === 'password' ? 'password' : 'failed'
     }
     await writeFile(join(partial, MARKER), '')
     await rename(partial, dir).catch(async () => {
       await rm(partial, { recursive: true, force: true }).catch(() => {})
     })
-    if (!(await unpacked())) return { error: 'failed' }
-  } else {
-    // Touch, so eviction reads genuinely cold books and not this one.
-    const now = new Date()
-    await utimes(marker, now, now).catch(() => {})
+    return (await unpacked()) ? 'ok' : 'failed'
   }
+
+  for (;;) {
+    // Nothing is awaited between the look and the `set`, so two opens can
+    // never both find the folder free.
+    let job = unpacking.get(dir)
+    if (!job) {
+      const done = unpack()
+        .catch(() => 'failed' as const)
+        .finally(() => unpacking.delete(dir))
+      job = { password, done }
+      unpacking.set(dir, job)
+    }
+    const got = await job.done
+    if (got === 'ok') break
+    // Another open's password was wrong, not this one's: try with this one.
+    if (got === 'password' && job.password !== password) continue
+    return { error: got }
+  }
+  // Touch, so eviction reads genuinely cold books and not this one.
+  const now = new Date()
+  await utimes(marker, now, now).catch(() => {})
 
   const rels = await walk(dir)
   const pages = comicPages(rels.map((path) => ({ path })))

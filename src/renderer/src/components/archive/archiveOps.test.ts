@@ -121,7 +121,9 @@ describe('addMembers', () => {
     expect(trashFile).not.toHaveBeenCalled()
   })
 
-  it("a move of Prism's own rows bins the originals and gives the undo entry", async () => {
+  it("a move of Prism's own rows bins the originals, tries again, and counts what stayed", async () => {
+    const trashFile = vi.fn(async (p: string) => p === 'C:\\a.txt')
+    const putBack = vi.fn()
     const r = await addMembers(
       fakeIpc({
         archiveAdd: async () => ({
@@ -132,9 +134,10 @@ describe('addMembers', () => {
           clashes: [],
           failed: []
         }),
-        trashFile: async (p) => p === 'C:\\a.txt'
+        trashFile
       }),
-      add
+      add,
+      () => ({ held: false, putBack })
     )
     expect(r).toEqual({
       kind: 'added',
@@ -143,10 +146,16 @@ describe('addMembers', () => {
         kind: 'archive-in',
         zip: 'C:\\z.zip',
         dest: 'in',
-        entries: ['in/a.txt', 'in/b.txt'],
-        originals: ['C:\\a.txt']
-      }
+        items: [
+          { src: 'C:\\a.txt', entry: 'in/a.txt', binned: true },
+          { src: 'C:\\b.txt', entry: 'in/b.txt', binned: false }
+        ]
+      },
+      stayed: 1
     })
+    expect(trashFile.mock.calls.filter(([p]) => p === 'C:\\b.txt')).toHaveLength(4)
+    // The one that stayed is shown again in the tab that let go of it.
+    expect(putBack).toHaveBeenCalledWith(['C:\\b.txt'])
   })
 
   it('files from Windows are left alone', async () => {
@@ -162,7 +171,7 @@ describe('addMembers', () => {
       }),
       { ...add, move: false }
     )
-    expect(r).toEqual({ kind: 'added', entries: ['in/a.txt'], undo: null })
+    expect(r).toEqual({ kind: 'added', entries: ['in/a.txt'], undo: null, stayed: 0 })
     expect(trashFile).not.toHaveBeenCalled()
   })
 

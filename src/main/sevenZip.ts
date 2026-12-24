@@ -186,17 +186,33 @@ export function parseListing(out: string, archiveName = 'file'): ArchiveEntry[] 
   return entries
 }
 
+/** Names on stdout and stderr as UTF-8. 7-Zip prints the console's own code
+ *  page otherwise, so "blåbær.txt" was listed as "bl?b?r.txt", and asking for
+ *  the member by that name matched nothing. */
+const UTF8 = '-sccUTF-8'
+
+/** Every extraction: overwrite in Prism's own staging without asking, names as
+ *  UTF-8, and each file gets the archive's own record of where it was
+ *  downloaded from (`-snz`, as webMark.ts does for the files Prism writes). */
+const EXTRACT = ['-y', UTF8, '-snz']
+
 /** argv for listing. Switches first, then `--`, so no member name is a switch. */
 export function listArgs(file: string, password: string): string[] {
-  return ['l', '-slt', '-y', `-p${password}`, '--', file]
+  return ['l', '-slt', '-y', UTF8, `-p${password}`, '--', file]
 }
 
-/** argv for extracting the WHOLE archive into `dir`, folders and all. */
-export function extractAllArgs(file: string, dir: string, password: string): string[] {
+/** argv for extracting the archive into `dir`, folders and all: everything, or
+ *  only what `filters` names. */
+export function extractAllArgs(
+  file: string,
+  dir: string,
+  password: string,
+  filters: readonly string[] = []
+): string[] {
   // `-p` with nothing after it is not "no password", it is an EMPTY one, and
   // on an archive with encrypted members that is a wrong answer rather than
   // no answer. Omitted entirely when there is none.
-  return ['x', `-o${dir}`, '-y', ...(password ? [`-p${password}`] : []), '--', file]
+  return ['x', `-o${dir}`, ...EXTRACT, ...(password ? [`-p${password}`] : []), '--', file, ...filters]
 }
 
 /**
@@ -318,7 +334,7 @@ function runWithProgress(
 
 /** argv for extracting one member, keeping its folders, into `dir`. */
 export function extractArgs(file: string, entry: string, dir: string, password: string): string[] {
-  return ['x', `-o${dir}`, '-y', `-p${password}`, '--', file, entry]
+  return ['x', `-o${dir}`, ...EXTRACT, `-p${password}`, '--', file, entry]
 }
 
 /**
@@ -343,6 +359,16 @@ export async function listSeven(
   }
 }
 
+/** An archive's own name for something, as Prism spells it: forward slashes,
+ *  none at either end. */
+const cleanName = (name: string): string => name.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+
+/** A name no extraction is asked for (forward slashes): nothing at all, a
+ *  ".." segment, a drive, a NUL. Each caller refuses or skips it in its own
+ *  way, always before 7-Zip is started. */
+const refusedName = (name: string): boolean =>
+  !name || name.split('/').includes('..') || /^[a-z]:/i.test(name) || name.includes('\0')
+
 /**
  * Is this member name safe to hand to an extractor?
  *
@@ -354,9 +380,7 @@ export async function listSeven(
 export function safeMemberPath(entryPath: string, dir: string): string | null {
   if (!entryPath || entryPath.length > 4096) return null
   const norm = entryPath.replace(/\\/g, '/')
-  if (norm.startsWith('/') || /^[a-z]:/i.test(norm)) return null // absolute
-  if (norm.split('/').some((seg) => seg === '..')) return null // traversal
-  if (norm.includes(String.fromCharCode(0))) return null
+  if (norm.startsWith('/') || refusedName(norm)) return null
   const target = resolve(dir, norm.replace(/\//g, sep))
   const rel = relative(resolve(dir), target)
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null
@@ -380,9 +404,11 @@ export async function extractAllSeven(
   file: string,
   dir: string,
   password = '',
-  watch?: SevenWatch
+  watch?: SevenWatch,
+  /** Only these members (7-Zip's own filters), not the whole archive. */
+  filters: readonly string[] = []
 ): Promise<{ ok: true } | { ok: false; reason: MemberFail; message?: string }> {
-  const args = extractAllArgs(file, dir, password)
+  const args = extractAllArgs(file, dir, password, filters)
   const r = watch
     ? await runWithProgress(exe, [...PROGRESS_ARGS, ...args], watch)
     : await run(exe, args, 3600000)
@@ -466,36 +492,19 @@ export async function extractSevenSubtree(
   password = '',
   watch?: SevenWatch
 ): Promise<{ ok: true } | { ok: false; reason: MemberFail; message?: string }> {
-  const clean = prefix
-    .replace(/[\\/]+$/, '')
-    .replace(/\\/g, '/')
-    .replace(/^\/+/, '')
+  const clean = cleanName(prefix)
   // The name comes out of the archive's own listing, but a container is
   // untrusted input and `-o` is the only thing keeping this inside a folder
   // Prism made. Refused before 7-Zip is spawned, never after.
-  if (!clean || clean.split('/').some((s) => s === '..') || /^[a-z]:/i.test(clean)) {
-    return { ok: false, reason: 'failed' }
-  }
-  const args = [
-    'x',
-    `-o${dir}`,
-    '-y',
-    ...(password ? [`-p${password}`] : []),
-    '--',
-    file,
-    clean,
-    `${clean}/*`
-  ]
-  const r = watch
-    ? await runWithProgress(exe, [...PROGRESS_ARGS, ...args], watch)
-    : await run(exe, args, 3600000)
-  if (r.ok) return { ok: true }
-  return {
-    ok: false,
-    reason: sevenFailReason(r.stderr),
-    message: sevenMessage(r.stderr)
-  }
+  if (refusedName(clean)) return { ok: false, reason: 'failed' }
+  return extractAllSeven(exe, file, dir, password, watch, [clean, `${clean}/*`])
 }
+
+const NOTHING_OUT = {
+  ok: false,
+  reason: 'failed',
+  message: 'Nothing came out of the archive under that name.'
+} as const
 
 /**
  * STAGED IN THE DESTINATION, and landed by RENAME (2026-09-19, #166).
@@ -535,17 +544,12 @@ export async function extractSevenTo(
   // filters do the member matching below.
   const listed = await listSeven(exe, file, password)
   if (!listed.ok) return { ok: false, reason: listed.reason }
-  const clean = (e: string): string => e.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
-  const wanted = entryPaths.map(clean)
+  const wanted = entryPaths.map(cleanName).filter((w) => !refusedName(w))
   const base = resolve(destDir)
   const cancelled = (): boolean => watch?.cancelled?.() ?? false
   let written = 0
-  const filters: string[] = []
-  for (const w of wanted) {
-    if (!w || w.split('/').some((s) => s === '..') || /^[a-z]:/i.test(w)) continue
-    filters.push(w, `${w}/*`)
-  }
-  if (!filters.length) return { ok: true, written: 0, paths: [] }
+  const filters = wanted.flatMap((w) => [w, `${w}/*`])
+  if (!filters.length) return NOTHING_OUT
   // ONE call into a staging folder, not one per member (2026-08-31). The
   // old loop spawned a 7-Zip per file and each re-opened the container:
   // dragging a 561-file folder out of a 2GB archive was hundreds of full
@@ -560,31 +564,14 @@ export async function extractSevenTo(
   const landed: string[] = []
   const gone = { recursive: true, force: true, maxRetries: 12, retryDelay: 150 }
   try {
-    const args = [
-      'x',
-      `-o${stage}`,
-      '-y',
-      ...(password ? [`-p${password}`] : []),
-      '--',
-      file,
-      ...filters
-    ]
     const total = listed.entries.filter((e) =>
       wanted.some((w) => e.path === w || e.path.startsWith(w + '/'))
     ).length
-    const r = watch
-      ? await runWithProgress(exe, [...PROGRESS_ARGS, ...args], { ...watch, total })
-      : await run(exe, args, 3600000)
+    const r = await extractAllSeven(exe, file, stage, password, watch && { ...watch, total }, filters)
     // A killed 7-Zip and a failed one look the same from here, so the
     // question is asked before the answer is read.
     if (cancelled()) return { ok: false, reason: 'cancelled' }
-    if (!r.ok) {
-      return {
-        ok: false,
-        reason: sevenFailReason(r.stderr),
-        message: sevenMessage(r.stderr)
-      }
-    }
+    if (!r.ok) return r
     // Each wanted entry now sits at `stage/<entry>`. Landing keeps the shape
     // BELOW it and drops the parents above it, which is the rule the panel
     // has always followed for a drag.
@@ -615,7 +602,8 @@ export async function extractSevenTo(
       landed.push(target)
       written += 1
     }
-    return { ok: true, written, paths: landed }
+    // 7-Zip ends well when no member matched, so "nothing came out" is said here.
+    return written ? { ok: true, written, paths: landed } : NOTHING_OUT
   } finally {
     await rm(stage, gone).catch(() => {})
   }

@@ -1,7 +1,9 @@
 import AdmZip from 'adm-zip'
 import { mkdtemp, stat, userFs, writeFile } from './userFs'
+import { replaceFile } from './replaceFile'
 import { tmpdir } from 'os'
-import { basename, join, relative, resolve } from 'path'
+import { basename, join, resolve } from 'path'
+import { isInside } from '@shared/path'
 import type { ArchiveMoveResult } from '@shared/ipcTypes'
 import {
   AES_METHOD,
@@ -35,12 +37,22 @@ import {
 
 /**
  * adm-zip does its OWN file reads and writes (addLocalFile, addLocalFolder,
- * extract, writeZip) through `require('fs')`, which is the asar-patched fs in
+ * extract) through `require('fs')`, which is the asar-patched fs in
  * this utility process: an .asar added to a zip became an EMPTY folder entry
  * and the move then binned the original. So every instance gets the plain fs.
  */
 function openZip(zipPath: string): AdmZip {
   return new AdmZip(zipPath, { fs: userFs })
+}
+
+/**
+ * The archive written back, WHOLE OR NOT AT ALL: to a tmp file beside it, then
+ * renamed over it. adm-zip's own `writeZip` empties the real file first, so a
+ * full disk or a pulled drive part way lost every member. Throws when it could
+ * not be written, with the archive as it was.
+ */
+function saveZip(zip: AdmZip, zipPath: string): Promise<void> {
+  return replaceFile(zipPath, zip.toBuffer(), { inPlace: false })
 }
 
 /** Every entry, folders included. Sorted folders-first per level by the
@@ -116,14 +128,13 @@ export async function renameMember(
   }
   zip.deleteFile(p)
   zip.addFile(target, data)
-  // sync-ok: adm-zip, in the zip worker (zipWorker.ts), never on main
-  zip.writeZip(zipPath)
+  await saveZip(zip, zipPath)
   return 'ok'
 }
 
 /** Delete one FILE member. Permanent: there is no recycle bin inside a zip,
  *  which is why the renderer confirms before calling this. */
-export function deleteMember(zipPath: string, entryPath: string): boolean {
+export async function deleteMember(zipPath: string, entryPath: string): Promise<boolean> {
   const p = norm(entryPath)
   // sync-ok: adm-zip, in the zip worker (zipWorker.ts), never on main
   const zip = openZip(zipPath)
@@ -136,13 +147,11 @@ export function deleteMember(zipPath: string, entryPath: string): boolean {
     if (!under.length) return false
     for (const e of under) zip.deleteFile(e.entryName)
     if (entry) zip.deleteFile(entry.entryName)
-    // sync-ok: adm-zip, in the zip worker (zipWorker.ts), never on main
-    zip.writeZip(zipPath)
+    await saveZip(zip, zipPath)
     return true
   }
   zip.deleteFile(p)
-  // sync-ok: adm-zip, in the zip worker (zipWorker.ts), never on main
-  zip.writeZip(zipPath)
+  await saveZip(zip, zipPath)
   return true
 }
 
@@ -220,8 +229,7 @@ export async function addToArchive(
       }
       // The archive cannot contain itself: dropping a zip (or a folder holding
       // it) onto its own view would rewrite the file mid-read and then bin it.
-      const at = resolve(src)
-      if (at === zipAt || !relative(at, zipAt).startsWith('..')) {
+      if (isInside(resolve(src), zipAt, { orEqual: true })) {
         failed.push(src)
         continue
       }
@@ -264,8 +272,7 @@ export async function addToArchive(
         failed.push(j.src)
       }
     }
-    // sync-ok: adm-zip, in the zip worker (zipWorker.ts), never on main
-    if (added.length) zip.writeZip(zipPath)
+    if (added.length) await saveZip(zip, zipPath)
     return { added, clashes, failed }
   } catch {
     return 'failed'
@@ -282,13 +289,13 @@ export async function addToArchive(
  * member under a name of the caller's (an undo puts the old name back). The
  * answer names each dragged member's old and new path inside the zip (D8).
  */
-export function moveMembers(
+export async function moveMembers(
   zipPath: string,
   entryPaths: readonly string[],
   destFolder: string,
   keepBoth = false,
   names?: readonly string[]
-): ArchiveMoveResult {
+): Promise<ArchiveMoveResult> {
   try {
     // sync-ok: adm-zip, in the zip worker (zipWorker.ts), never on main
     const zip = openZip(zipPath)
@@ -370,8 +377,7 @@ export function moveMembers(
       zip.deleteEntry(m.entry)
       zip.addFile(m.to, m.data)
     }
-    // sync-ok: adm-zip, in the zip worker (zipWorker.ts), never on main
-    zip.writeZip(zipPath)
+    await saveZip(zip, zipPath)
     return { moved: tops, clashes: [] }
   } catch {
     return 'failed'

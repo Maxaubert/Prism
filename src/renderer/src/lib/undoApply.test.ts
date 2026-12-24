@@ -26,6 +26,7 @@ function fakeOps(over: Partial<UndoOps['prism']> = {}): UndoOps & { calls: strin
     fail: vi.fn((m: string) => void calls.push(`fail ${m}`)),
     prism: {
       restoreFromBin: log('restore', true),
+      swapFromBin: log('swap', true),
       trashFile: log('trash', true),
       binIfEmpty: log('binIfEmpty', 'binned'),
       archiveDelete: log('archiveDelete', true),
@@ -92,7 +93,15 @@ describe('undoEntry', () => {
   it('takes members out of a zip and counts the ones that stuck', async () => {
     const ops = fakeOps({ archiveDelete: async (_zip: string, e: string) => e !== 'b' })
     await undoEntry(
-      { kind: 'archive-in', zip: 'C:\\z.zip', dest: '', entries: ['a', 'b'], originals: ['C:\\a'] },
+      {
+        kind: 'archive-in',
+        zip: 'C:\\z.zip',
+        dest: '',
+        items: [
+          { src: 'C:\\a', entry: 'a', binned: true },
+          { src: 'C:\\b', entry: 'b', binned: true }
+        ]
+      },
       ops
     )
     expect(ops.fail).toHaveBeenCalledWith('1 of 2 could not be taken back out of the archive.')
@@ -124,20 +133,24 @@ describe('redoEntry', () => {
         kind: 'archive-in',
         zip: 'C:\\z.zip',
         dest: '',
-        entries: [],
-        originals: ['C:\\d\\a.txt', 'C:\\d\\b.txt']
+        items: [
+          { src: 'C:\\d\\a.txt', entry: 'a.txt', binned: true },
+          { src: 'C:\\d\\b.txt', entry: 'b.txt', binned: true }
+        ]
       },
       ops
     )
     expect(ops.calls.filter((c) => c.startsWith('trash'))).toEqual(['trash ["C:\\\\d\\\\a.txt"]'])
-    expect(again).toMatchObject({ entries: ['a (2).txt'], originals: ['C:\\d\\a.txt'] })
+    expect(again).toMatchObject({
+      items: [{ src: 'C:\\d\\a.txt', entry: 'a (2).txt', binned: true }]
+    })
   })
 
   it('a refused archive write moves nothing', async () => {
     const ops = fakeOps({ archiveAdd: async () => 'failed' as const })
     expect(
       await redoEntry(
-        { kind: 'archive-in', zip: 'z', dest: '', entries: [], originals: ['a'] },
+        { kind: 'archive-in', zip: 'z', dest: '', items: [{ src: 'a', entry: 'a', binned: true }] },
         ops
       )
     ).toBeUndefined()
@@ -430,7 +443,7 @@ describe('archive-move', () => {
         moveMembers(z, entries, dest, keepBoth, names) as never
     })
     // The drag: img out to the zip's root.
-    const r = moveMembers(file, ['docs/img'], '')
+    const r = await moveMembers(file, ['docs/img'], '')
     expect(r).toEqual({ moved: [{ from: 'docs/img', to: 'img' }], clashes: [] })
     const back = await undoEntry({ kind: 'archive-move', zip: file, items: [{ from: 'docs/img', to: 'img' }] }, ops)
     expect(back).toMatchObject({ items: [{ from: 'docs/img', to: 'img' }] })
@@ -466,5 +479,145 @@ describe('a step the bin or Windows refuses is said (audit #35)', () => {
     const ops2 = fakeOps({ restoreFromBin: async () => false })
     await undoEntry({ kind: 'rename', from: 'C:\\d\\a.txt', to: 'C:\\d\\b.txt', replaced: 'C:\\d\\b.txt' }, ops2)
     expect(ops2.fail).toHaveBeenCalledTimes(1)
+  })
+})
+
+// A delete inside a zip is for good, so a member leaves it only when its
+// original is on disk.
+describe('undo of a move into a zip', () => {
+  const entry = {
+    kind: 'archive-in' as const,
+    zip: 'C:\\z.zip',
+    dest: '',
+    items: [
+      { src: 'C:\\d\\a.txt', entry: 'a.txt', binned: true },
+      { src: 'C:\\d\\b.txt', entry: 'b.txt', binned: true }
+    ]
+  }
+  const deletes = (ops: { calls: string[] }): string[] => ops.calls.filter((c) => c.startsWith('archiveDelete'))
+
+  it('puts the originals back before it takes the members out', async () => {
+    const ops = fakeOps()
+    expect(await undoEntry(entry, ops)).toBeUndefined()
+    expect(ops.calls.map((c) => c.split(' ')[0])).toEqual(['restore', 'archiveDelete', 'archiveDelete', 'refresh'])
+    expect(ops.fail).not.toHaveBeenCalled()
+  })
+
+  it('an emptied bin leaves every member in the zip, and says so', async () => {
+    const ops = fakeOps({ restoreFromBin: async () => false })
+    await undoEntry(entry, ops)
+    expect(deletes(ops)).toEqual([])
+    expect(ops.fail).toHaveBeenCalledWith(
+      '2 of 2 could not be put back from the Recycle Bin, so they are still in the archive.'
+    )
+  })
+
+  it('takes out only the members whose original came back', async () => {
+    const ops = fakeOps()
+    ops.restoreJob = async () => ({ ok: false, restored: ['C:\\d\\b.txt'], left: ['C:\\d\\a.txt'], cancelled: false })
+    const back = await undoEntry(entry, ops)
+    expect(deletes(ops)).toEqual(['archiveDelete ["C:\\\\z.zip","b.txt","C:\\\\d\\\\b.txt"]'])
+    expect(back).toEqual({ ...entry, items: [entry.items[1]] })
+    expect(ops.fail).toHaveBeenCalledWith(expect.stringContaining('1 of 2 could not be put back'))
+  })
+
+  it('an original that never left is not asked of the bin', async () => {
+    const ops = fakeOps()
+    await undoEntry({ ...entry, items: [entry.items[0], { ...entry.items[1], binned: false }] }, ops)
+    expect(ops.calls[0]).toBe('restore [["C:\\\\d\\\\a.txt"]]')
+    expect(deletes(ops)).toHaveLength(2)
+  })
+
+  it('redo remembers which originals the bin took, and says what stayed', async () => {
+    const ops = fakeOps({
+      archiveAdd: async () => ({ added: entry.items.map(({ src, entry: e }) => ({ src, entry: e })), clashes: [], failed: [] }),
+      trashFile: async (p: string) => p.endsWith('a.txt')
+    })
+    const again = await redoEntry(entry, ops)
+    expect(again).toEqual({ ...entry, items: [entry.items[0], { ...entry.items[1], binned: false }] })
+    expect(ops.fail).toHaveBeenCalledWith(expect.stringContaining('the original could not be moved to the Recycle Bin'))
+  })
+
+  it('a redo that adds nothing keeps the entry and says so', async () => {
+    const ops = fakeOps({ archiveAdd: async () => ({ added: [], clashes: [], failed: ['C:\\d\\a.txt', 'C:\\d\\b.txt'] }) })
+    expect(await redoEntry(entry, ops)).toBeUndefined()
+    expect(ops.fail).toHaveBeenCalledWith('2 of 2 could not be added to the archive again.')
+  })
+})
+
+describe('undo of a Restore that replaced a file', () => {
+  const entry = { kind: 'unbin' as const, paths: ['C:\\d\\a.txt', 'C:\\d\\b.txt'], replaced: ['C:\\d\\a.txt'] }
+
+  it('swaps the replaced ones and bins the rest; redo swaps and restores', async () => {
+    const ops = fakeOps()
+    expect(await undoEntry(entry, ops)).toBeUndefined()
+    expect(ops.calls).toEqual(['swap ["C:\\\\d\\\\a.txt"]', 'trash ["C:\\\\d\\\\b.txt"]', 'refresh'])
+    ops.calls.length = 0
+    expect(await redoEntry(entry, ops)).toBeUndefined()
+    expect(ops.calls).toEqual(['swap ["C:\\\\d\\\\a.txt"]', 'restore [["C:\\\\d\\\\b.txt"]]', 'refresh'])
+  })
+
+  it('says so when the replaced file is no longer in the bin', async () => {
+    const ops = fakeOps({ swapFromBin: async () => false })
+    expect(await undoEntry(entry, ops)).toEqual({ kind: 'unbin', paths: ['C:\\d\\b.txt'] })
+    expect(ops.fail).toHaveBeenCalledWith(
+      '1 of 2 could not be swapped back with the file it replaced, so it was left as it is.'
+    )
+  })
+
+  it('Cancel keeps each part\u2019s own replaced file', async () => {
+    const stop = new AbortController()
+    const ops = fakeOps({ swapFromBin: async () => (stop.abort(), true) })
+    ops.signal = stop.signal
+    const stopped = vi.fn()
+    ops.stopped = stopped
+    await undoEntry(entry, ops)
+    const parts = [
+      { kind: 'unbin', paths: ['C:\\d\\a.txt'], replaced: ['C:\\d\\a.txt'] },
+      { kind: 'unbin', paths: ['C:\\d\\b.txt'] }
+    ]
+    expect(stopped).toHaveBeenLastCalledWith(...parts)
+    await redoEntry(entry, ops)
+    expect(stopped).toHaveBeenLastCalledWith(null, entry)
+  })
+
+  // REAL FILES in a fake bin: both were binned from the same path, so asking
+  // the bin for "that path" would give back the one just sent away.
+  it('undo brings the replaced file back, and redo the restored one', async () => {
+    const { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    const { restoreItems } = await import('../../../main/binOps')
+    const { swapFromBin } = await import('../../../main/binRestore')
+    const { trashInto } = await import('../../../main/binTrash')
+    const root = mkdtempSync(join(tmpdir(), 'prism-undo-bin-'))
+    const bin = join(root, 'bin')
+    const dir = join(root, 'd')
+    mkdirSync(bin)
+    mkdirSync(dir)
+    const file = join(dir, 'a.txt')
+    // The bin's clock is in milliseconds.
+    const trash = async (p: string): Promise<void> => {
+      await new Promise((r) => setTimeout(r, 5))
+      await trashInto([bin], p)
+    }
+    writeFileSync(file, 'binned')
+    await trash(file)
+    writeFileSync(file, 'replaced')
+    const r = await restoreItems(
+      { dirs: async () => [bin], granted: () => true, trash },
+      readdirSync(bin).filter((n) => n.startsWith('$R')).map((n) => join(bin, n)),
+      'replace'
+    )
+    expect(readFileSync(file, 'utf8')).toBe('binned')
+    const ops = fakeOps({ swapFromBin: (p: string) => swapFromBin(p, trash, [bin]) })
+    const step = { kind: 'unbin' as const, paths: r.restored, replaced: r.replaced }
+    await undoEntry(step, ops)
+    expect(readFileSync(file, 'utf8')).toBe('replaced')
+    await redoEntry(step, ops)
+    expect(readFileSync(file, 'utf8')).toBe('binned')
+    await undoEntry(step, ops)
+    expect(readFileSync(file, 'utf8')).toBe('replaced')
+    expect(ops.fail).not.toHaveBeenCalled()
   })
 })

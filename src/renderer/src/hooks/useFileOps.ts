@@ -42,6 +42,8 @@ import type { Ask } from '../dialogs/asks'
 import type { useArchiveActions } from '../components/browse/useArchiveActions'
 import { markLanded } from '../lib/landMarks'
 import { noteBinned, noteGoing, noteStayed } from '../lib/binnedRows'
+import { LET_GO_MS, removeWithRetry } from '../lib/binAway'
+import { useHeldFiles } from './useHeldFiles'
 
 // THE FILE OPERATIONS (out of App.tsx, structure cleanup 2026-10-12,
 // unchanged): rename, new folder, delete, move and the drops that move, and
@@ -169,7 +171,21 @@ export function useFileOps({
       if (!r.ok) {
         if (r.reason === 'clash')
           setAsk({ kind: 'clash', path, name, suggestion: r.suggestion ?? name })
-        else setAsk({ kind: 'failed', message: r.message ?? 'That could not be renamed.', op: 'rename' })
+        else {
+          // A Replace bins the old file first. The rename failed after that, so
+          // that delete is what there is to undo.
+          if (r.replaced) {
+            if (track) noteUndo({ kind: 'trash', paths: [r.replaced] })
+            setRefreshKey((n) => n + 1)
+          }
+          setAsk({
+            kind: 'failed',
+            message:
+              (r.message ?? 'That could not be renamed.') +
+              (r.replaced ? ' The file it was to replace is in the Recycle Bin. Undo puts it back.' : ''),
+            op: 'rename'
+          })
+        }
         return null
       }
       setAsk(null)
@@ -199,7 +215,7 @@ export function useFileOps({
       else reopen(cur)
       return r.path
     },
-    [file, reopen, rekeyBuffer, buffers, setAsk, setRefreshKey, setUndoState]
+    [file, reopen, rekeyBuffer, buffers, noteUndo, setAsk, setRefreshKey, setUndoState]
   )
 
   /**
@@ -222,47 +238,11 @@ export function useFileOps({
     [noteUndo, setAsk]
   )
 
-  /**
-   * LET GO OF A FILE BEFORE IT GOES (2026-09-03, owner: "still getting the
-   * block when trying to delete a movie I'm watching"). A film that is
-   * playing - in this tab or any other, since the deck keeps their players
-   * mounted - holds an open handle through the media stream, and the
-   * Recycle Bin refuses a file with a handle open. So every tab showing the
-   * file steps off it FIRST, which unmounts its element, and the bin is
-   * asked after a beat and with retries, because Chromium closes the stream
-   * on its own clock rather than on ours. Returns whether anything had it.
-   */
-  const latestTabs = useRef(tabs)
-  useLayoutEffect(() => {
-    latestTabs.current = tabs
-  }, [tabs])
-  const releaseFiles = useCallback(
-    (paths: string[]): boolean => {
-      // Whether a tab has it is read from the committed tabs: a state updater
-      // can run after this returns, which left `held` false (audit #76).
-      const showing = (t: Tab): boolean => {
-        const cur = t.index >= 0 ? t.files[t.index]?.path : undefined
-        return !!cur && paths.some((p) => within(cur, p))
-      }
-      const held = latestTabs.current.some(showing)
-      setTabState((s) => {
-        if (!s.tabs.some(showing)) return s
-        return { ...s, tabs: s.tabs.map((t) => (showing(t) ? { ...t, index: -1 } : t)) }
-      })
-      return held
-    },
-    [setTabState]
-  )
+  const releaseFiles = useHeldFiles(tabs, setTabState)
   const trashWithRetry = useCallback(
     async (path: string, held: boolean, job: FileJob, purge = false): Promise<boolean> => {
-      if (held) await new Promise((r) => setTimeout(r, 350))
-      const remove = purge ? window.prism.purgeFile : window.prism.trashFile
-      for (let i = 0; i < 4; i += 1) {
-        if (job.stopped()) return false
-        if (await remove(path).catch(() => false)) return true
-        await new Promise((r) => setTimeout(r, 300))
-      }
-      return false
+      if (held) await new Promise((r) => setTimeout(r, LET_GO_MS))
+      return removeWithRetry(purge ? window.prism.purgeFile : window.prism.trashFile, path, job.stopped)
     },
     []
   )
@@ -280,11 +260,13 @@ export function useFileOps({
           under: [path]
         },
         async (job) => {
-          const held = releaseFiles([path])
+          const { held, putBack } = releaseFiles([path])
           noteGoing([path])
           const ok = await trashWithRetry(path, held, job)
           if (!ok) {
             noteStayed([path])
+            // Still on disk, so every tab that showed it shows it again.
+            putBack([path])
             if (job.stopped()) return job.note(stoppedNote('Deleted', 0, 1))
             setAsk({ kind: 'failed', message: 'That could not be moved to the Recycle Bin.', op: 'trash' })
             return
@@ -326,7 +308,7 @@ export function useFileOps({
   /** The body of the multi-selection's delete, below. */
   const deleteMany = useCallback(
     async (paths: string[], job: FileJob, purge = false): Promise<void> => {
-      const held = releaseFiles(paths)
+      const { held, putBack } = releaseFiles(paths)
       const binned: string[] = []
       noteGoing(paths)
       let tried = 0
@@ -343,6 +325,9 @@ export function useFileOps({
       const failed = job.stopped() ? 0 : paths.length - binned.length
       if (job.stopped()) job.note(stoppedNote('Deleted', binned.length, paths.length))
       noteBinned(binned)
+      // What stayed on disk is shown again in every tab that showed it.
+      const gone = new Set(binned)
+      putBack(paths.filter((p) => !gone.has(p)))
       setRefreshKey((n) => n + 1)
       // Only the ones that really went: undoing a path that never left would
       // restore a file the user deliberately binned earlier.
@@ -354,8 +339,8 @@ export function useFileOps({
       const cur = file?.path
       if (movedOn(cur, shown.current?.path)) {
         /* the user is on another file now; leave them there */
-      } else if (cur && paths.some((p) => within(cur, p))) {
-        const survivors = view?.files.filter((f) => !paths.some((p) => within(f.path, p))) ?? []
+      } else if (cur && binned.some((p) => within(cur, p))) {
+        const survivors = view?.files.filter((f) => !binned.some((p) => within(f.path, p))) ?? []
         const next = survivors[Math.min(view?.index ?? 0, survivors.length - 1)]
         if (next) reopen(next.path)
         else showNothing()
@@ -491,6 +476,7 @@ export function useFileOps({
               ],
               busy: again.busy,
               replaced: [...r.replaced, ...again.replaced],
+              left: [...(r.left ?? []), ...(again.left ?? [])],
               refused: r.refused || again.refused,
               cancelled: r.cancelled || again.cancelled
             }
@@ -510,9 +496,9 @@ export function useFileOps({
               items: r.moved,
               replaced: r.replaced?.length ? r.replaced : undefined
             })
-          // Cancel stopped the mover after what it replaced went to the bin:
-          // nothing moved, and that delete is what there is to undo.
-          else if (track && r.cancelled && r.replaced?.length) noteUndo({ kind: 'trash', paths: r.replaced })
+          // Cancel, or a lock, stopped the mover after what it replaced went to
+          // the bin: nothing moved, and that delete is what there is to undo.
+          else if (track && r.replaced?.length) noteUndo({ kind: 'trash', paths: r.replaced })
           moved = r.moved
           if (r.cancelled && running) running.note(stoppedNote('Moved', r.moved.length, paths.length))
           if (r.failed.length)
@@ -525,6 +511,7 @@ export function useFileOps({
                   ? `${r.busy.length === 1 && paths.length === 1 ? 'That file' : `${r.busy.length} of ${paths.length}`} could not be moved: in use by another program.`
                   : `${r.failed.length} of ${paths.length} could not be moved.`
             })
+          else if (r.left?.length) setAsk({ kind: 'failed', op: 'move', message: PASTE_MESSAGES.leftover(r.left.length) })
           return r.moved
         } finally {
           await restore(moved)
@@ -569,10 +556,11 @@ export function useFileOps({
             setRefreshKey((n) => n + 1)
             markLanded([copy])
           } else if (job.stopped()) job.note(stoppedNote('Duplicated', 0, 1))
+          else setAsk({ kind: 'failed', message: 'That could not be duplicated.', op: 'duplicate' })
         }
       )
     },
-    [noteUndo, setRefreshKey]
+    [noteUndo, setAsk, setRefreshKey]
   )
 
   /** What undoing and redoing each entry does is `lib/undoApply.ts`; this is
@@ -589,10 +577,11 @@ export function useFileOps({
       progress: job.count,
       stopped,
       jobId: job.id,
+      release: releaseFiles,
       restoreJob: (paths) => window.prism.restoreFromBinJob(paths, job.id),
       prism: window.prism
     }),
-    [runMove, runRename, setAsk, setRefreshKey]
+    [releaseFiles, runMove, runRename, setAsk, setRefreshKey]
   )
   // One at a time. Restoring from the Recycle Bin spawns PowerShell and takes
   // half a second; a held Ctrl+Z would otherwise run the next inverse against

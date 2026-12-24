@@ -30,7 +30,7 @@ import {
 import { dropVerb, effectOf, type DropTarget } from '../lib/drag/dropVerb'
 import { askArchivePassword } from '../lib/archiveQuestion'
 import { useArchiveOps } from './archive/useArchiveOps'
-import { COL_PACKED, COL_SIZE, COL_TYPE, COL_WHEN, rowsOf, type Entry } from './archive/entry'
+import { COL_PACKED, COL_SIZE, COL_TYPE, COL_WHEN, countsUnder, rowsOf, type Entry } from './archive/entry'
 import { useArchiveVerbs } from './archive/useArchiveVerbs'
 import { useArchiveKeys } from './archive/useArchiveKeys'
 import { MemberView } from './archive/MemberView'
@@ -281,14 +281,11 @@ function ArchiveInner({
   )
   /** How many entries a folder holds, all the way down: what the Size column
    *  says for a row that has no size of its own. */
-  const childCount = useCallback(
-    (path: string): string => {
-      if (!entries || entries === 'error' || entries === 'locked') return ''
-      const n = rowsOf(entries).filter((e) => e.path.startsWith(path + '/')).length
-      return n ? plural(n, 'item') : 'empty'
-    },
-    [entries]
-  )
+  const counts = useMemo(() => countsUnder(entries), [entries])
+  const childCount = (path: string): string => {
+    const n = counts.get(path)
+    return n ? plural(n, 'item') : 'empty'
+  }
 
   // The drag-select band (archive/useBandSelect).
   const { panelBox, hasFocus, onPanelPointerDown, band } = useBandSelect({
@@ -830,7 +827,7 @@ function ArchiveInner({
                 path the way the archive's own crumb row does.
               */}
               <button
-                className="no-drag min-w-0 shrink-0 truncate rounded px-1 text-[var(--p-dim)] transition-colors hover:bg-[var(--p-hover)] hover:text-[var(--p-text)]"
+                className="no-drag min-w-0 max-w-[50%] shrink-0 truncate rounded px-1 text-[var(--p-dim)] transition-colors hover:bg-[var(--p-hover)] hover:text-[var(--p-text)]"
                 onClick={() => setMember(null)}
                 title={`Back to ${file.name}`}
               >

@@ -666,7 +666,9 @@ deleted first by default, and the phone is blocked from `<drive>\$Recycle.Bin` a
   is a bin folder, so the renderer can never use these channels on an arbitrary file. Held by `binOps.test.ts`,
   `binActions.test.ts`, the `binRestore`, `binClash`, `binDelete`, `binEmpty` and `binBig` e2e.
 - **Undo** (D18): a restore pushes `{ kind: 'unbin', paths }`, the exact mirror of `trash` (undo trashes the
-  restored paths again, redo restores). Delete permanently and Empty are never on the stack; an older `trash`
+  restored paths again, redo restores). A Restore that REPLACED a file carries `replaced`, and undo and redo swap the
+  two files (`swapFromBin`): both were binned from one path, so asking the bin for that path gives back the wrong
+  one. Delete permanently and Empty are never on the stack; an older `trash`
   entry whose item was deleted for good fails with the existing "Windows would not give those back" text. Held by
   `undo.test.ts`, `undoApply.test.ts`, the `binUndo` e2e.
 - **E2E seam and safety** (D22): `PRISM_E2E_BIN_DIRS` (`|`-separated fake bin folders, read only under `--e2e`;
@@ -1560,7 +1562,9 @@ open of the `other` kind goes to Windows through the existing open route (`CALL.
 `shell.openPath`, inside `insideDesktop`), so SmartScreen and UAC answer as they do in File
 Explorer, and the list stays where it is. Deliberate means a double-click, Enter, the menu's Open, a
 path typed in the address field, a search hit picked, a double-click or Enter on a pin, and the Open
-button on the card. `openDeliberately` in `useFolderBrowsing` is the one door.
+button on the card. `openDeliberately` in `useFolderBrowsing` is the one door. A file Prism copies,
+saves or takes out of an archive keeps the download record of the one it came from, as File
+Explorer's does (`webMark.ts`, and 7-Zip's `-snz`; `webMark.test.ts`, `sevenZip.real.test.ts`).
 
 **ONLY A DELIBERATE OPEN STARTS ANYTHING.** Selecting a row, arrowing past it, the preview pane, the
 preview window, a walk in full view and one click on a pin never do: they go through `openFile`,

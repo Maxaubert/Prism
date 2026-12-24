@@ -515,6 +515,9 @@ const api = {
 
   /** Undo a delete: ask Windows for these paths back out of the Recycle Bin. */
   restoreFromBin: (paths: string[]): Promise<boolean> => ipcRenderer.invoke(CALL.fileRestore, paths),
+  /** The file at `path` to the bin, and the one binned from there before it
+   *  back in its place. False when nothing was changed. */
+  swapFromBin: (path: string): Promise<boolean> => ipcRenderer.invoke(CALL.fileSwapBin, path),
   /** The same, as a job: progress on `pasteProgress`, Cancel between paths,
    *  and the answer names what came back and what did not. */
   restoreFromBinJob: (paths: string[], jobId: string): Promise<RestoreOutcome> =>
@@ -649,9 +652,10 @@ const api = {
   /** A password typed for a container a listing asked about (#300). */
   archiveRememberPassword: (container: string, password: string): Promise<boolean> =>
     ipcRenderer.invoke(CALL.archiveRememberPassword, container, password),
-  /** Remove one member. Permanent - no recycle bin inside a zip. */
-  archiveDelete: (path: string, entry: string): Promise<boolean> =>
-    ipcRenderer.invoke(CALL.archiveDelete, path, entry),
+  /** Remove one member. Permanent - no recycle bin inside a zip. With
+   *  `original`, only while that file is on disk. */
+  archiveDelete: (path: string, entry: string, original?: string): Promise<boolean> =>
+    ipcRenderer.invoke(CALL.archiveDelete, path, entry, original),
   /** Absolute path of a dropped File (Electron removed File.path). */
   getDroppedPath: (file: File): string => webUtils.getPathForFile(file),
 

@@ -1,5 +1,5 @@
 import AdmZip from 'adm-zip'
-import { mkdtempSync } from 'fs'
+import { mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -78,6 +78,23 @@ describe('archive.ts through the worker', () => {
     expect(procs).toHaveLength(1)
     // A bad name is refused on main, without a trip to the worker.
     expect(await renameMember(zipPath, 'docs/manual.md', 'a/b')).toBe('failed')
+  })
+})
+
+describe('a delete tied to an original on disk', () => {
+  it('takes the member out only while that file is there', async () => {
+    setZipFork(() => new InProcess())
+    const dir = mkdtempSync(join(tmpdir(), 'prism-client-'))
+    const original = join(dir, 'a.txt')
+    const zipPath = join(dir, 'a.zip')
+    const zip = new AdmZip()
+    zip.addFile('a.txt', Buffer.from('the last copy'))
+    zip.writeZip(zipPath)
+    expect(await deleteMember(zipPath, 'a.txt', original)).toBe(false)
+    expect(new AdmZip(zipPath).readAsText('a.txt')).toBe('the last copy')
+    writeFileSync(original, 'back')
+    expect(await deleteMember(zipPath, 'a.txt', original)).toBe(true)
+    expect(new AdmZip(zipPath).getEntries()).toHaveLength(0)
   })
 })
 

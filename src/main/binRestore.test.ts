@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
-import { parseInfo, restoreFromBin, restoreInput, restoreScript, sidOf } from './binRestore'
+import { parseInfo, restoreFromBin, restoreInput, restoreScript, sidOf, swapFromBin } from './binRestore'
 
 /** An `$I` record as Windows 8 and later write it. */
 function infoV2(path: string, deletedAt: bigint): Buffer {
@@ -136,5 +136,45 @@ describe('the shell restore (audit #1)', () => {
   it('sends the paths as JSON data, exactly', () => {
     const paths = names.map((n) => 'C:\\Users\\me\\' + n)
     expect(JSON.parse(restoreInput(paths))).toEqual({ paths })
+  })
+})
+
+describe('swapFromBin', () => {
+  it('touches nothing when the bin has no file from there', async () => {
+    const w = world()
+    const p = join(w.dir, 'a.txt')
+    writeFileSync(p, 'here')
+    let asked = 0
+    expect(await swapFromBin(p, async () => void (asked += 1), [w.binDir])).toBe(false)
+    expect(asked).toBe(0)
+    expect(readFileSync(p, 'utf8')).toBe('here')
+  })
+
+  it('leaves both where they are when the bin refuses the file', async () => {
+    const w = world()
+    const p = join(w.dir, 'a.txt')
+    writeFileSync(p, 'here')
+    w.bin('AAA.txt', p, 1n, 'binned')
+    const refuse = async (): Promise<void> => {
+      throw new Error('in use')
+    }
+    expect(await swapFromBin(p, refuse, [w.binDir])).toBe(false)
+    expect(readFileSync(p, 'utf8')).toBe('here')
+    expect(existsSync(join(w.binDir, '$RAAA.txt'))).toBe(true)
+  })
+
+  it('puts the file back where it was when the other one will not come', async () => {
+    const w = world()
+    const p = join(w.dir, 'a.txt')
+    writeFileSync(p, 'here')
+    w.bin('AAA.txt', p, 1n, 'binned')
+    // The other file leaves the bin while this one is on its way in.
+    const trash = async (): Promise<void> => {
+      rmSync(join(w.binDir, '$RAAA.txt'))
+      rmSync(p)
+      w.bin('BBB.txt', p, 2n, 'here')
+    }
+    expect(await swapFromBin(p, trash, [w.binDir])).toBe(false)
+    expect(readFileSync(p, 'utf8')).toBe('here')
   })
 })

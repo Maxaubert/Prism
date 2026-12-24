@@ -12,6 +12,7 @@ import type { DragPayload } from '../../lib/drag/dragDrop'
 import type { DropVerb } from '../../lib/drag/dropVerb'
 import { formatBytes, formatWhen, savedPercent } from '../../lib/format'
 import type { UndoEntry } from '../../lib/undo'
+import type { ReleaseFiles } from '../../lib/binAway'
 import type { MenuItem } from '../ContextMenu'
 import { ArchiveFactsDialog } from '../../dialogs/ArchiveFactsDialog'
 import { FileMenuIcon, type FileMenuIconName } from '../icons/FileMenuIcon'
@@ -56,6 +57,15 @@ export type ArchiveCardMenu = (
 /** Ctrl+C in the zip card (#483): the picked rows, as the menu's Copy. */
 export type ArchiveCardCopy = (paths: string[], meta: ArchiveMeta, folders: ReadonlySet<string>) => void
 
+/** What was right-clicked in a place inside an archive. No `entry`: the empty
+ *  space, whose Extract rows take `rows`, everything the list shows. */
+export interface ArchiveMenuTarget {
+  entry: BrowseEntry | null
+  paths?: string[]
+  folders?: ReadonlySet<string>
+  rows?: string[]
+}
+
 export interface ArchiveActionDeps {
   navigate: (path: string) => void
   openNewTab: (path: string, isFolder: boolean) => void
@@ -64,6 +74,8 @@ export interface ArchiveActionDeps {
   /** The place on screen changed under Prism's own write. */
   refresh: () => void
   noteUndo: (entry: UndoEntry) => void
+  /** Tabs step off files a move into a zip is about to bin. */
+  release?: ReleaseFiles
   /** The rows an archive's own row OUTSIDE it shares with every file. */
   outside: {
     copy: (entry: BrowseEntry) => void
@@ -85,7 +97,7 @@ export interface ArchiveActionDeps {
  */
 export function useArchiveActions(deps: ArchiveActionDeps): {
   menu: (
-    target: { entry: BrowseEntry | null; paths?: string[]; folders?: ReadonlySet<string> },
+    target: ArchiveMenuTarget,
     meta: ArchiveMeta | null,
     directory: string,
     /** What Open does where the menu is: the project tree expands a folder
@@ -116,7 +128,8 @@ export function useArchiveActions(deps: ArchiveActionDeps): {
   })
   const ops = useArchiveOps({
     refresh: () => latest.current.refresh(),
-    noteUndo: (entry) => latest.current.noteUndo(entry)
+    noteUndo: (entry) => latest.current.noteUndo(entry),
+    release: deps.release
   })
   const {
     extract: extractMembers,
@@ -296,7 +309,7 @@ export function useArchiveActions(deps: ArchiveActionDeps): {
 
   const menu = useCallback(
     (
-      target: { entry: BrowseEntry | null; paths?: string[]; folders?: ReadonlySet<string> },
+      target: ArchiveMenuTarget,
       meta: ArchiveMeta | null,
       directory: string,
       open?: (entry: BrowseEntry) => void
@@ -354,9 +367,9 @@ export function useArchiveActions(deps: ArchiveActionDeps): {
           item(row, () => {
             switch (row.id) {
               case 'extract-here':
-                return extractWhole(meta, true, [])
+                return extractWhole(meta, true, target.rows ?? [])
               case 'extract-to':
-                return extractWhole(meta, false, [])
+                return extractWhole(meta, false, target.rows ?? [])
               case 'add-files':
                 return addFiles(meta, memberOf(meta, directory) ?? '')
               case 'show':

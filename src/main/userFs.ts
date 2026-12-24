@@ -38,7 +38,6 @@ function fwd<K extends keyof P>(k: K): P[K] {
 }
 
 export const access = fwd('access')
-export const appendFile = fwd('appendFile')
 export const copyFile = fwd('copyFile')
 export const cp = fwd('cp')
 export const lstat = fwd('lstat')

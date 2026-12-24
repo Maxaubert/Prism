@@ -71,6 +71,39 @@ describe('extracting out (#70)', () => {
   })
 })
 
+describe('empty folders', () => {
+  it('come out too, alone or below others, and are named as landed', async () => {
+    const zip = new AdmZip()
+    zip.addFile('empty/', Buffer.alloc(0))
+    zip.addFile('docs/a.txt', Buffer.from('a'))
+    zip.addFile('docs/later/', Buffer.alloc(0))
+    zip.addFile('../outside/', Buffer.alloc(0))
+    const at = join(mkdtempSync(join(tmpdir(), 'prism-empty-')), 'e.zip')
+    zip.writeZip(at)
+    const home = mkdtempSync(join(tmpdir(), 'prism-empty-out-'))
+    const out = join(home, 'dest')
+    mkdirSync(out)
+    const r = await extractTo(at, ['empty', 'docs', '../outside'], out)
+    expect(r.ok && r.written).toBe(1)
+    expect(r.ok && [...r.paths].sort()).toEqual([join(out, 'docs'), join(out, 'empty')])
+    expect(existsSync(join(out, 'empty'))).toBe(true)
+    expect(existsSync(join(out, 'docs', 'later'))).toBe(true)
+    expect(existsSync(join(home, 'outside'))).toBe(false)
+  })
+
+  it('one whose name a file already has does not fail the files that landed', async () => {
+    const zip = new AdmZip()
+    zip.addFile('a.txt', Buffer.from('a'))
+    zip.addFile('taken/', Buffer.alloc(0))
+    const at = join(mkdtempSync(join(tmpdir(), 'prism-empty-')), 'e.zip')
+    zip.writeZip(at)
+    const out = mkdtempSync(join(tmpdir(), 'prism-empty-out-'))
+    writeFileSync(join(out, 'taken'), 'mine')
+    expect(await extractTo(at, ['a.txt', 'taken'], out)).toEqual({ ok: true, written: 1, paths: [join(out, 'a.txt')] })
+    expect(readFileSync(join(out, 'taken'), 'utf8')).toBe('mine')
+  })
+})
+
 describe('zip slip', () => {
   it('drops members whose name would land outside the destination', async () => {
     const evil = new AdmZip()

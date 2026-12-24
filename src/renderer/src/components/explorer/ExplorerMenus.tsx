@@ -14,6 +14,7 @@ import type { useFilePaste } from '../../hooks/useFilePaste'
 import type { Ask } from '../../dialogs/asks'
 import { ContextMenu } from '../ContextMenu'
 import { BrowseRename } from '../browse/BrowseRename'
+import { listedPaths } from '../browse/entries'
 import { PropertiesDialog } from '../properties/PropertiesDialog'
 import type { ExplorerController } from './useExplorerController'
 
@@ -137,7 +138,7 @@ export function ExplorerMenus({
           x={emptyMenu.x}
           y={emptyMenu.y}
           onClose={() => setEmptyMenu(null)}
-          items={archiveActions.menu({ entry: null }, browseArchive, active.browse.path) ?? []}
+          items={archiveActions.menu({ entry: null, rows: listedPaths(browsing.listing) }, browseArchive, active.browse.path) ?? []}
         />
       )}
       {emptyMenu && inBinList && active && (

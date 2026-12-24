@@ -180,6 +180,9 @@ export type MoveResult = {
   busy: string[]
   /** What 'replace' sent to the bin, so undo can bring it back. */
   replaced: string[]
+  /** Sources among `moved` whose copy to another drive landed whole, but which
+   *  could not be fully removed (something holds them). Never tried again. */
+  left?: string[]
   /** True when the ROOT WALL refused, which is a different message. */
   refused?: boolean
   /** Cancel stopped it (owner, 2026-11-09): `moved` is what really moved. */

@@ -90,8 +90,6 @@ export function createVisitedDirectories(maxFolders = 64, maxRows = 100_000) {
   }
 }
 
-export type VisitedDirectories = ReturnType<typeof createVisitedDirectories>
-
 /** The one the app uses: every tab and every Explorer surface share it. */
 export const visitedDirectories = createVisitedDirectories()
 

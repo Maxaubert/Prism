@@ -94,19 +94,25 @@ export function useBinOps({ setAsk, setRefreshKey, noteUndo, rows }: BinOpsDeps)
           const stayed = new Set(r.left)
           noteBinned(r.restored.length ? paths.filter((p) => !stayed.has(p)) : [])
           setRefreshKey((n) => n + 1)
+          const landed = new Set(r.restored)
           if (r.restored.length) {
             // Marked where they land (#101). They are on disk already; the list
             // showing that folder (this tab's next place, or another tab) marks them.
             markLanded(r.restored)
-            noteUndo({ kind: 'unbin', paths: r.restored })
+            const replaced = r.replaced.filter((p) => landed.has(p))
+            noteUndo({ kind: 'unbin', paths: r.restored, ...(replaced.length ? { replaced } : {}) })
           }
+          // A Replace bins the old file first. One whose restore then failed is
+          // a delete of its own, and the next undo.
+          const orphans = r.replaced.filter((p) => !landed.has(p))
+          if (orphans.length) noteUndo({ kind: 'trash', paths: orphans })
           if (r.cancelled) {
             job.note(binStopped('Restored', r.restored.length, paths.length))
-            return
+            if (!orphans.length) return
           }
           const failed = r.failed.length || (r.refused ? paths.length - r.restored.length : 0)
           if (failed)
-            setAsk({ kind: 'failed', message: binRestoreFailure(failed, paths.length), op: 'bin-restore' })
+            setAsk({ kind: 'failed', message: binRestoreFailure(failed, paths.length, orphans.length), op: 'bin-restore' })
         }
       )
     },

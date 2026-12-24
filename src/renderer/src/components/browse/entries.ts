@@ -6,6 +6,10 @@ import { browseParent } from '../../lib/browse'
 import type { BrowseEntry, BrowseSort } from './types'
 import type { FolderSizes } from '../../lib/folderSize'
 
+/** Every path the listing holds, folders first. */
+export const listedPaths = (listing: DirListing | null | undefined): string[] =>
+  listing ? [...listing.folders, ...listing.files].map((e) => e.path) : []
+
 /** Every file and folder has its date (#271 sends them after the names). */
 export function datesKnown(listing: DirListing | null): boolean {
   return (

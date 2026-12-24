@@ -127,17 +127,17 @@ describe('renameMember', () => {
 })
 
 describe('deleteMember', () => {
-  it('removes the member for good', () => {
-    expect(deleteMember(zipPath, 'readme.txt')).toBe(true)
+  it('removes the member for good', async () => {
+    expect(await deleteMember(zipPath, 'readme.txt')).toBe(true)
     expect(listArchive(zipPath).map((e) => e.path)).not.toContain('readme.txt')
   })
-  it('takes a folder and its whole subtree', () => {
-    expect(deleteMember(zipPath, 'docs')).toBe(true)
+  it('takes a folder and its whole subtree', async () => {
+    expect(await deleteMember(zipPath, 'docs')).toBe(true)
     expect(listArchive(zipPath).map((e) => e.path)).toEqual(['readme.txt'])
   })
 
-  it('says no when there is nothing under that name', () => {
-    expect(deleteMember(zipPath, 'nope')).toBe(false)
+  it('says no when there is nothing under that name', async () => {
+    expect(await deleteMember(zipPath, 'nope')).toBe(false)
   })
 })
 
@@ -183,6 +183,15 @@ describe('drag and drop (#70)', () => {
     expect(readFileSync(back.path, 'utf8')).toBe('fresh')
   })
 
+  it('adds a file whose path starts at another root, as one on another drive does', async () => {
+    // Same disk, other root: the `\\?\` form and the plain one have no relative path between them.
+    const src = mkdtempSync(join(tmpdir(), 'prism-add-'))
+    writeFileSync(join(src, 'far.txt'), 'from afar')
+    const r = await addToArchive(zipPath, [`\\\\?\\${join(src, 'far.txt')}`], '')
+    expect(r).toMatchObject({ failed: [] })
+    expect(listArchive(zipPath).map((e) => e.path)).toContain('far.txt')
+  })
+
   it('reports a taken name and writes nothing, unless told to keep both', async () => {
     const src = mkdtempSync(join(tmpdir(), 'prism-add2-'))
     writeFileSync(join(src, 'readme.txt'), 'other')
@@ -204,11 +213,11 @@ describe('drag and drop (#70)', () => {
     if (r === 'encrypted' || r === 'failed') throw new Error('expected a result')
     expect(r.failed).toEqual([join(src, 'gone.txt')])
     expect(r.added.map((a) => a.entry)).toEqual(['here.txt'])
-    expect(deleteMember(zipPath, 'here.txt')).toBe(true)
+    expect(await deleteMember(zipPath, 'here.txt')).toBe(true)
   })
 
-  it('moves a member into another folder inside the zip, and names the pair', () => {
-    expect(moveMembers(zipPath, ['readme.txt'], 'docs')).toEqual({
+  it('moves a member into another folder inside the zip, and names the pair', async () => {
+    expect(await moveMembers(zipPath, ['readme.txt'], 'docs')).toEqual({
       moved: [{ from: 'readme.txt', to: 'docs/readme.txt' }],
       clashes: []
     })
@@ -217,8 +226,8 @@ describe('drag and drop (#70)', () => {
     expect(paths).not.toContain('readme.txt')
   })
 
-  it('moves a folder whole, keeping its shape', () => {
-    expect(moveMembers(zipPath, ['docs/img'], '')).toEqual({
+  it('moves a folder whole, keeping its shape', async () => {
+    expect(await moveMembers(zipPath, ['docs/img'], '')).toEqual({
       moved: [{ from: 'docs/img', to: 'img' }],
       clashes: []
     })
@@ -229,27 +238,27 @@ describe('drag and drop (#70)', () => {
 
   // #70 D7 (owner approved the spec "as recommended", 2026-11-01): a taken
   // name asks Keep both, the add's question, instead of a bare refusal.
-  it('reports a taken name as a clash and writes nothing', () => {
+  it('reports a taken name as a clash and writes nothing', async () => {
     const zip = new AdmZip(zipPath)
     zip.addFile('docs/readme.txt', Buffer.from('already here'))
     zip.writeZip(zipPath)
-    expect(moveMembers(zipPath, ['readme.txt'], 'docs')).toEqual({ moved: [], clashes: ['readme.txt'] })
+    expect(await moveMembers(zipPath, ['readme.txt'], 'docs')).toEqual({ moved: [], clashes: ['readme.txt'] })
     expect(listArchive(zipPath).map((e) => e.path)).toContain('readme.txt')
   })
 
-  it('a folder whose name is taken clashes too', () => {
+  it('a folder whose name is taken clashes too', async () => {
     const zip = new AdmZip(zipPath)
     zip.addFile('other/img/x.png', Buffer.from([1]))
     zip.writeZip(zipPath)
-    expect(moveMembers(zipPath, ['other/img'], 'docs')).toEqual({ moved: [], clashes: ['img'] })
+    expect(await moveMembers(zipPath, ['other/img'], 'docs')).toEqual({ moved: [], clashes: ['img'] })
   })
 
-  it('Keep both lands a taken name as "name (2)"', () => {
+  it('Keep both lands a taken name as "name (2)"', async () => {
     const zip = new AdmZip(zipPath)
     zip.addFile('docs/readme.txt', Buffer.from('already here'))
     zip.addFile('docs/readme (2).txt', Buffer.from('and this'))
     zip.writeZip(zipPath)
-    expect(moveMembers(zipPath, ['readme.txt'], 'docs', true)).toEqual({
+    expect(await moveMembers(zipPath, ['readme.txt'], 'docs', true)).toEqual({
       moved: [{ from: 'readme.txt', to: 'docs/readme (3).txt' }],
       clashes: []
     })
@@ -258,8 +267,8 @@ describe('drag and drop (#70)', () => {
     expect(paths).toContain('docs/readme.txt')
   })
 
-  it('lands each member under the name it is given (an undo puts the old name back)', () => {
-    expect(moveMembers(zipPath, ['docs/img'], '', false, ['pictures'])).toEqual({
+  it('lands each member under the name it is given (an undo puts the old name back)', async () => {
+    expect(await moveMembers(zipPath, ['docs/img'], '', false, ['pictures'])).toEqual({
       moved: [{ from: 'docs/img', to: 'pictures' }],
       clashes: []
     })
@@ -284,8 +293,8 @@ describe('drag and drop (#70)', () => {
       zip.writeZip(withDirs)
     })
 
-    it('moves a folder with its folder entries, leaving no empty ghost', () => {
-      expect(moveMembers(withDirs, ['docs/img'], '')).toEqual({
+    it('moves a folder with its folder entries, leaving no empty ghost', async () => {
+      expect(await moveMembers(withDirs, ['docs/img'], '')).toEqual({
         moved: [{ from: 'docs/img', to: 'img' }],
         clashes: []
       })
@@ -294,9 +303,9 @@ describe('drag and drop (#70)', () => {
       )
     })
 
-    it('undo (Keep both, the old name) puts the folder back under its own name', () => {
-      moveMembers(withDirs, ['docs/img'], '')
-      expect(moveMembers(withDirs, ['img'], 'docs', true, ['img'])).toEqual({
+    it('undo (Keep both, the old name) puts the folder back under its own name', async () => {
+      await moveMembers(withDirs, ['docs/img'], '')
+      expect(await moveMembers(withDirs, ['img'], 'docs', true, ['img'])).toEqual({
         moved: [{ from: 'img', to: 'docs/img' }],
         clashes: []
       })
@@ -305,11 +314,11 @@ describe('drag and drop (#70)', () => {
       )
     })
 
-    it('moves an empty folder, which is only its entry', () => {
+    it('moves an empty folder, which is only its entry', async () => {
       const zip = new AdmZip(withDirs)
       zip.addFile('empty/', Buffer.alloc(0))
       zip.writeZip(withDirs)
-      expect(moveMembers(withDirs, ['empty'], 'docs')).toEqual({
+      expect(await moveMembers(withDirs, ['empty'], 'docs')).toEqual({
         moved: [{ from: 'empty', to: 'docs/empty' }],
         clashes: []
       })
@@ -317,11 +326,11 @@ describe('drag and drop (#70)', () => {
       expect(raw()).not.toContain('empty/')
     })
 
-    it('a folder moved onto an EMPTY folder of its name fills it, no question', () => {
+    it('a folder moved onto an EMPTY folder of its name fills it, no question', async () => {
       const zip = new AdmZip(withDirs)
       zip.addFile('img/', Buffer.alloc(0))
       zip.writeZip(withDirs)
-      expect(moveMembers(withDirs, ['docs/img'], '')).toEqual({
+      expect(await moveMembers(withDirs, ['docs/img'], '')).toEqual({
         moved: [{ from: 'docs/img', to: 'img' }],
         clashes: []
       })
@@ -329,16 +338,16 @@ describe('drag and drop (#70)', () => {
       expect(raw()).toContain('img/logo.png')
     })
 
-    it('a file onto an empty folder of its name still asks', () => {
+    it('a file onto an empty folder of its name still asks', async () => {
       const zip = new AdmZip(withDirs)
       zip.addFile('docs/readme.txt/', Buffer.alloc(0))
       zip.writeZip(withDirs)
-      expect(moveMembers(withDirs, ['readme.txt'], 'docs')).toEqual({ moved: [], clashes: ['readme.txt'] })
+      expect(await moveMembers(withDirs, ['readme.txt'], 'docs')).toEqual({ moved: [], clashes: ['readme.txt'] })
     })
   })
 
-  it('does nothing for members already where they are', () => {
-    expect(moveMembers(zipPath, ['docs/guide.md'], 'docs')).toEqual({ moved: [], clashes: [] })
+  it('does nothing for members already where they are', async () => {
+    expect(await moveMembers(zipPath, ['docs/guide.md'], 'docs')).toEqual({ moved: [], clashes: [] })
   })
 
   it('carries the packed size and the time of each member, for the columns', () => {
@@ -355,7 +364,7 @@ describe('drag and drop (#70)', () => {
     writeFileSync(join(src, 'x.txt'), 'x')
     expect(hasEncrypted(copy)).toBe(true)
     expect(await addToArchive(copy, [join(src, 'x.txt')], '')).toBe('encrypted')
-    expect(moveMembers(copy, ['secret.txt'], 'sub')).toBe('encrypted')
+    expect(await moveMembers(copy, ['secret.txt'], 'sub')).toBe('encrypted')
   })
 })
 

@@ -24,11 +24,6 @@ export const BUCKETS = 160
 /** Mono, 8kHz: an envelope needs no more, and it keeps the stream small. */
 export const PEAKS_RATE = 8000
 
-export interface PeakJob {
-  path: string
-  duration: number
-}
-
 /** ffmpeg's argv: first audio track, mono, 8kHz, raw little-endian 16-bit. */
 export function peaksArgs(file: string): string[] {
   return [

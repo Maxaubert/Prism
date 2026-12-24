@@ -48,13 +48,18 @@ export function outermost(paths: readonly string[]): string[] {
  * (2026-08-28) - every window, every IPC reply, the terminals and the Range
  * handler a playing film depends on - for as long as the copy took, and even
  * the rename can stall on a busy or network disk (2026-10-12).
+ *
+ * Answers false when the copy landed whole but its source could not be (fully)
+ * removed: that is a move with something left behind, never a failed one. As a
+ * failure it was tried again, and each try landed one more copy.
  */
-async function moveOne(src: string, target: string, signal?: AbortSignal): Promise<void> {
+async function moveOne(src: string, target: string, signal?: AbortSignal): Promise<boolean> {
   try {
     // The parent may not exist: undoing a MERGE puts files back into a folder
     // that was emptied and removed on the way in.
     await mkdir(dirname(target), { recursive: true })
     await rename(src, target)
+    return true
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
     // CANCEL (owner, 2026-11-09): the copy across drives stops mid-file, its
@@ -62,10 +67,16 @@ async function moveOne(src: string, target: string, signal?: AbortSignal): Promi
     try {
       await copyCounted(src, target, () => {}, { signal, keep: true })
     } catch (err) {
-      if (isAborted(err, signal)) await dropPartial(target)
+      // A copy that did not finish never stays under the file's own name.
+      // EEXIST is the one error that says the name was not this copy's.
+      if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') await dropPartial(target)
       throw err
     }
-    await rm(src, { recursive: true, force: true })
+    // Retried for a moment: a player that just let go can still hold it.
+    return rm(src, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).then(
+      () => true,
+      () => false
+    )
   }
 }
 
@@ -135,11 +146,11 @@ async function mergeInto(
           continue
         }
         if (onClash === 'replace') {
-          out.replaced.push(to)
           await trash(to)
+          out.replaced.push(to)
         } else to = join(target, await uniqueNameAsync(target, e.name))
       }
-      await moveOne(from, to, signal)
+      if (!(await moveOne(from, to, signal))) (out.left ??= []).push(from)
       out.moved.push({ from, to })
     } catch (e) {
       if (isAborted(e, signal)) {
@@ -250,11 +261,11 @@ export async function moveEntries(
         // Only an explicit 'replace' may destroy; everything else lands beside
         // what is there. 'ask' must never reach a write it did not ask about.
         if (onClash === 'replace' && !twin) {
-          out.replaced.push(target)
           await trash(target)
+          out.replaced.push(target)
         } else target = join(destDir, await uniqueNameAsync(destDir, name))
       }
-      await moveOne(p, target, signal)
+      if (!(await moveOne(p, target, signal))) (out.left ??= []).push(p)
       landed.add(name.toLowerCase())
       out.moved.push({ from: p, to: target })
     } catch (e) {

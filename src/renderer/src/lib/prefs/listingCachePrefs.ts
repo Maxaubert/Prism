@@ -16,6 +16,5 @@ const pref = createPref<boolean>({
   fallback: true
 })
 
-export const rememberFolders = pref.get
 export const setRememberFolders = pref.set
 export const useRememberFolders = pref.use
