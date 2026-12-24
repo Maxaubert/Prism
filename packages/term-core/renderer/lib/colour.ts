@@ -8,8 +8,7 @@ import { contrastRatio, mixHex, towardRoom } from './colourMath'
 // Spec: docs/superpowers/specs/2026-10-03-colour-picker-alpha-design.md.
 //
 // Pure: the picker's maths, the one stored form, and the contrast rules a
-// see-through colour is held to. `colourMath.normalizeColor` stays what it is,
-// the opaque reader the palette maths use.
+// see-through colour is held to.
 
 /** r, g, b 0..255 (fractions allowed on the way through), a 0..1. */
 export interface Rgba {
@@ -123,13 +122,6 @@ export function toStored(c: Rgba): string {
   return `#${byte(c.r)}${byte(c.g)}${byte(c.b)}${a === 255 ? '' : byte(a)}`
 }
 
-/** A STORED colour read back: the stored form of a 6 or 8 digit hex, or null
- *  for anything else (the choice goes back to the theme). The one reader both
- *  apps' colour settings use (audit 2026-10-12: two identical copies). */
-export function canonicalStored(v: string | null | undefined): string | null {
-  return v && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v) ? toStored(parseColour(v)!) : null
-}
-
 /** Alpha as text, at most two decimals, no trailing zeros. */
 const alphaText = (a: number): string => String(Number(clamp(a, 0, 1).toFixed(2)))
 
@@ -207,12 +199,6 @@ export function hslToRgb(c: Hsla): Rgba {
 
 /* ---------- helpers on stored strings ---------- */
 
-/** The two hex digits for an alpha, `round(a * 255)`. No clamp: that is the
- *  caller's. */
-export function alphaHex(a: number): string {
-  return Math.round(a * 255).toString(16).padStart(2, '0')
-}
-
 /** An alpha in whole percent, where only opaque reads 100 and only clear
  *  reads 0. The Selection's cap of 254/255 rounds to 100, and a screen reader
  *  told "100 percent opaque" of a selection xterm draws see-through is told
@@ -285,31 +271,6 @@ export function legibleOn(c: string, ground: string, floor: number): string {
   const g = opaque(ground)
   const f = Math.min(floor, contrastRatio(opaque(c), g))
   return towardsFloor(composite(c, g), g, f)
-}
-
-/** The same with the plain floor, for what is floored even when opaque. */
-export function legibleOnStrict(c: string, ground: string, floor: number): string {
-  const g = opaque(ground)
-  return towardsFloor(composite(c, g), g, floor)
-}
-
-/**
- * Black or white text for a fill, chosen on what the eye sees. An OPAQUE fill
- * keeps the tab strip's own rule, byte for byte: text biases WHITE (white on
- * the default orange is the look), black only on genuinely light fills
- * (contrast against black of 12). A SEE-THROUGH fill takes whichever of the
- * two reads better on the composite over `ground`, never under 4.5:1: over a
- * light strip a half tint is a light fill and white on it fails (Prism #254,
- * MEASURED 1.8:1 to 2.1:1). A ground that does not parse: the tint is solid.
- */
-export function inkOn(tint: string, ground: string): string {
-  const t = parseColour(tint)
-  if (t && t.a < 1 && parseColour(ground)) {
-    const fill = composite(tint, ground)
-    return contrastRatio('#000000', fill) >= contrastRatio('#ffffff', fill) ? '#000000' : '#ffffff'
-  }
-  const fill = t ? toStored({ ...t, a: 1 }) : tint
-  return contrastRatio('#000000', fill) < 12 ? '#ffffff' : '#000000'
 }
 
 /**

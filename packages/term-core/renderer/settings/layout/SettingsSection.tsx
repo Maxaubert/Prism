@@ -53,12 +53,3 @@ export function SettingsSection({
     </section>
   )
 }
-
-/** A tag for a section heading ("Shared by both apps"): words, not a button. */
-export function SectionTag({ children }: { children: ReactNode }): JSX.Element {
-  return (
-    <span className="whitespace-nowrap rounded-full border border-[color:var(--p-line)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--p-dim)]">
-      {children}
-    </span>
-  )
-}

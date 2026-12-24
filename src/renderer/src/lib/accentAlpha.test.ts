@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { contrast } from './colour'
-import { alphaHex, composite, parseColour, selectionFor, withAlpha } from 'prism-term-core/renderer/lib/colour'
+import { composite, parseColour, selectionFor, withAlpha } from 'prism-term-core/renderer/lib/colour'
 import { accentAlphaOf, fillOf } from './accentAlpha'
 import { RETIRED_STYLES } from './themes/retired'
 import { cleanDraft, derive, selectionBg, STYLES, variablesFor, type Style } from './theme'
@@ -30,7 +30,6 @@ describe('the accent field shows the opacity as two more digits', () => {
     for (const byte of [0x1a, 0x66, 0x81, 0xc0, 0xfe]) {
       const a = accentAlphaOf(byte / 255)
       const hex = byte.toString(16).padStart(2, '0')
-      expect(alphaHex(a)).toBe(hex)
       expect(withAlpha('#4682fb', a)).toBe('#4682fb' + hex)
     }
   })

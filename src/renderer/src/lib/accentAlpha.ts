@@ -9,7 +9,7 @@
 // the alpha is set in the Accent row's own picker, not a slider of its own
 // (owner, 2026-10-03: alpha "should be built into the colour pickers ... it
 // should not be a separate opacity setting"). The colour maths is the core's
-// (`alphaHex`, `composite`, `selectionFor`); what stays here is how the
+// (`withAlpha`, `composite`, `selectionFor`); what stays here is how the
 // accent's alpha is STORED: a number beside the accent, since a scheme accent
 // is an id, not a hex, and must keep its palette for the visualizer.
 

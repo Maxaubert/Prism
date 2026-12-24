@@ -74,7 +74,6 @@ export function SettingRow({
   label,
   sub,
   warn,
-  off,
   tap,
   children
 }: {
@@ -85,8 +84,6 @@ export function SettingRow({
   sub?: string
   /** The subtext is a warning: amber, with a mark. */
   warn?: boolean
-  /** Cannot be used now: dimmed, not clickable, `aria-disabled`. */
-  off?: boolean
   /** The control is a switch: a press anywhere on the row flips it. */
   tap?: boolean
   children: ReactNode
@@ -104,26 +101,22 @@ export function SettingRow({
     }
   })
   const flip = (e: MouseEvent): void => {
-    if (!tap || off) return
+    if (!tap) return
     if ((e.target as Element).closest('button, input, a, [role="listbox"], [data-row-control] *')) return
     box.current?.querySelector<HTMLButtonElement>('[role="switch"]:not(:disabled)')?.click()
   }
-  const dim = off ? 'pointer-events-none opacity-[.45]' : ''
   return (
     <div
       ref={box}
       data-pref={id}
       data-setting-row
-      aria-disabled={off || undefined}
       onClick={tap ? flip : undefined}
       className={`relative grid min-h-[58px] grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3.5 py-2.5 pl-3.5 pr-4 first:rounded-t-[inherit] last:rounded-b-[inherit] ${RULE} before:left-[60px] [[data-full]+&]:before:left-0 ${ROW_SCOPE} ${
-        tap && !off ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--p-text)_2.5%,transparent)]' : ''
+        tap ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--p-text)_2.5%,transparent)]' : ''
       }`}
     >
-      <div className={dim}>
-        <IconTile icon={icon} />
-      </div>
-      <div className={`min-w-0 ${dim}`}>
+      <IconTile icon={icon} />
+      <div className="min-w-0">
         <label htmlFor={id} className="block text-[13px] font-semibold leading-[1.3] text-[var(--p-text)]">
           {label}
         </label>
@@ -136,7 +129,7 @@ export function SettingRow({
         data-row-control
         role="group"
         aria-label={label}
-        className={`flex items-center justify-end gap-2.5 justify-self-end ${dim}`}
+        className="flex items-center justify-end gap-2.5 justify-self-end"
       >
         {children}
       </div>
