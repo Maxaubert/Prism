@@ -18,13 +18,15 @@ export interface AppDialogs {
   reloadAnswer: { path: string; reload: boolean } | null
   setReloadAnswer: Dispatch<SetStateAction<{ path: string; reload: boolean } | null>>
   onExternalChange: (path: string) => void
-  saveAllThen: (then: () => void) => void
+  saveAllThen: (then: () => void, only?: (path: string) => boolean) => void
   changeFolderIcon: (paths: string[], name: string) => void
   setFolderIcon: (paths: string[], icon: FolderIconChoice | null) => void
   folderIconFromFileAnswer: (ask: Extract<Ask, { kind: 'folder-icon' }>) => void
 }
 
-export function useAppDialogs(saveAll: () => Promise<string[]>): AppDialogs {
+export function useAppDialogs(
+  saveAll: (only?: (path: string) => boolean) => Promise<string[]>
+): AppDialogs {
   const [ask, setAsk] = useState<Ask | null>(null)
   /**
    * Something outside Prism rewrote a file that holds unsaved edits
@@ -38,11 +40,12 @@ export function useAppDialogs(saveAll: () => Promise<string[]>): AppDialogs {
     setAsk({ kind: 'file-changed', path, name: baseName(path) })
   }, [])
   /** "Save all changes" in an unsaved-changes question: write everything,
-   *  then go on. A failed write must not close anything over the top of the
+   *  then go on (`only`: just the files a closing tab asked about, #49 of the
+   *  2026-12-24 audit). A failed write must not close anything over the top of the
    *  text it failed to keep: we stay put and say which file. */
   const saveAllThen = useCallback(
-    (then: () => void): void =>
-      void saveAll().then((failed) => {
+    (then: () => void, only?: (path: string) => boolean): void =>
+      void saveAll(only).then((failed) => {
         if (failed.length) {
           setAsk({ kind: 'failed', message: `Couldn't save ${failed.map(baseName).join(', ')}.`, op: 'save-text' })
           return
@@ -97,6 +100,8 @@ export interface AskAnswerSources {
   leave: AskAnswers['leave']
   discardAll: () => void
   discardTabBuffers: AskAnswers['discardTabBuffers']
+  /** Is this file's unsaved text this tab's (hooks/useTabOps)? */
+  tabHolds: (id: string, path: string) => boolean
   forceCloseTab: AskAnswers['forceCloseTab']
   runInstall: AskAnswers['runInstall']
 }
@@ -116,7 +121,8 @@ export function askAnswersFor(p: AskAnswerSources): AskAnswers {
     runRename: (path, name, onClash) => void fileOps.runRename(path, name, onClash),
     leave: p.leave,
     discardAll: p.discardAll,
-    saveAllThen: dialogs.saveAllThen,
+    saveAllThen: (then) => dialogs.saveAllThen(then),
+    saveTabThen: (id, then) => dialogs.saveAllThen(then, (path) => p.tabHolds(id, path)),
     discardTabBuffers: p.discardTabBuffers,
     forceCloseTab: p.forceCloseTab,
     answerReload: (path, reload) => dialogs.setReloadAnswer({ path, reload }),

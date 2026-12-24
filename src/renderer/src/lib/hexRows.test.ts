@@ -74,7 +74,7 @@ describe('the pages', () => {
 
 describe('what a page request answered', () => {
   it('reads the bytes, counted from where the page starts', async () => {
-    const rows = await pageRows(new Response(bytes(1, 2), { status: 206 }), 1, PAGE_BYTES + 2)
+    const rows = await pageRows(new Response(Uint8Array.of(1, 2), { status: 206 }), 1, PAGE_BYTES + 2)
     expect(rows).toHaveLength(1)
     expect(rows[0].offset).toBe(PAGE_BYTES)
   })

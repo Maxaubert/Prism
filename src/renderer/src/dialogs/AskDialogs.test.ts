@@ -21,6 +21,7 @@ const answers = (): AskAnswers => ({
   leave: vi.fn(),
   discardAll: vi.fn(),
   saveAllThen: vi.fn(),
+  saveTabThen: vi.fn((_id, then: () => void) => then()),
   discardTabBuffers: vi.fn(),
   forceCloseTab: vi.fn(),
   answerReload: vi.fn(),
@@ -37,6 +38,7 @@ interface El {
   props: Record<string, unknown> & {
     onDelete?: () => void
     onDiscard?: () => void
+    onSave?: () => void
     onClose?: () => void
     onReload?: () => void
     onKeepBoth?: () => void
@@ -89,6 +91,14 @@ describe('AskDialogs', () => {
     expect(a.discardAll).toHaveBeenCalled()
     expect(a.dismiss).toHaveBeenCalled()
     expect(a.leave).toHaveBeenCalledWith('install')
+  })
+
+  it('closing a tab saves that tab, never every unsaved file, then closes it', () => {
+    const a = answers()
+    draw({ kind: 'close-tab', id: 't1', names: ['a.txt'] }, 'over', a)?.props.onSave?.()
+    expect(a.saveTabThen).toHaveBeenCalledWith('t1', expect.any(Function))
+    expect(a.saveAllThen).not.toHaveBeenCalled()
+    expect(a.forceCloseTab).toHaveBeenCalledWith('t1')
   })
 
   it('a changed file answers the reload and clears the ask', () => {
