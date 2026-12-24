@@ -690,13 +690,13 @@ export function ImageView({
           // wherever on the bar the hand stopped.
           className={`pointer-events-auto absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 ${CENTRED_PILL} items-center gap-1 rounded-full bg-[var(--p-title)]/90 px-2 py-1 text-[var(--p-text)] backdrop-blur ${chromeClass(chromeLeaving)}`}
         >
-          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-white/15" onClick={() => zoomCentered(1 / 1.18)} title="Zoom out (-)">−</button>
-          <button className="pointer-events-auto min-w-[3.2rem] rounded-full px-2 text-[12px] font-semibold tabular-nums hover:bg-white/15" onClick={reset} title="Reset (0)">
+          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-[var(--p-hover-hi)]" onClick={() => zoomCentered(1 / 1.18)} title="Zoom out (-)">−</button>
+          <button className="pointer-events-auto min-w-[3.2rem] rounded-full px-2 text-[12px] font-semibold tabular-nums hover:bg-[var(--p-hover-hi)]" onClick={reset} title="Reset (0)">
             {Math.round((shownScale || zoom) * 100)}%
           </button>
-          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-white/15" onClick={() => zoomCentered(1.18)} title="Zoom in (+)">+</button>
+          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-[var(--p-hover-hi)]" onClick={() => zoomCentered(1.18)} title="Zoom in (+)">+</button>
           <button
-            className="pointer-events-auto rounded-full px-2 text-[11px] font-semibold tabular-nums hover:bg-white/15"
+            className="pointer-events-auto rounded-full px-2 text-[11px] font-semibold tabular-nums hover:bg-[var(--p-hover-hi)]"
             onClick={oneToOne}
             title="Actual size (1)"
           >
@@ -704,18 +704,18 @@ export function ImageView({
           </button>
           {status != null && (
             <>
-              <div className="mx-1 h-5 w-px bg-white/15" />
+              <div className="mx-1 h-5 w-px bg-[var(--p-divider)]" />
               <span className="px-1 text-[11.5px] tabular-nums text-[var(--p-dim)]">{status}</span>
             </>
           )}
-          <div className="mx-1 h-5 w-px bg-white/15" />
-          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" onClick={() => setRot((d) => (d + 90) % 360)} title="Rotate (R)">
+          <div className="mx-1 h-5 w-px bg-[var(--p-divider)]" />
+          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]" onClick={() => setRot((d) => (d + 90) % 360)} title="Rotate (R)">
             <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M21 12a9 9 0 1 1-3-6.7" />
               <path d="M21 3v5h-5" />
             </svg>
           </button>
-          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" onClick={onToggleFullscreen} title="Fullscreen (F)">
+          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]" onClick={onToggleFullscreen} title="Fullscreen (F)">
             {IconFull}
           </button>
         </div>
