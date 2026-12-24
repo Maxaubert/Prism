@@ -27,6 +27,7 @@ import {
 } from '../lib/colour'
 import { cycleColourFormat, useColourFormat } from '../lib/colourFormat'
 import { ROW_BUTTON } from './fields'
+import { forgetPicker, keepPicker, keptPicker, pickerKey } from './keptPicker'
 import { LAYER } from '../components/layers'
 
 // ONE COLOUR PICKER, WITH ALPHA, FOR EVERY COLOUR IN BOTH APPS (#112; owner,
@@ -105,16 +106,11 @@ function Chip({ colour, className = '' }: { colour: Rgba; className?: string }):
  * this color picker open while switching tabs back and forth, not to stay on
  * screen on another tab, but be there when you go back to settings, same for
  * the other color pickers"). Settings unmounts when another tab is in front,
- * and the picker with it; which one was open, and the colour it opened with,
- * live here, so the field that mounts again with the same key opens it again,
- * showing the colour in force, Escape still putting back the one it opened
- * with. A close the user makes (a press outside, Escape) forgets it. Keyed by
- * the field's label and whether it is in the theme editor, the two places a
- * label could repeat.
+ * and the picker with it; what was open lives in `keptPicker.ts`, so the field
+ * that mounts again with the same key opens it again, showing the colour in
+ * force, Escape still putting back the one it opened with. A close the user
+ * makes (a press outside, Escape) forgets it.
  */
-let keptPicker: { key: string; opened: string } | null = null
-const pickerKey = (swatch: HTMLElement | null, label: string): string =>
-  `${swatch?.closest('[data-theme-editor]') ? 'editor' : 'page'}:${label}`
 
 /** The row control: the code field and the swatch that opens the picker. */
 export function ColourField({
@@ -153,8 +149,10 @@ export function ColourField({
   // Mounted again with the picker that was left open: open it again.
   useLayoutEffect(() => {
     const el = swatch.current
-    if (el && keptPicker && keptPicker.key === pickerKey(el, label))
-      setOpen({ value: keptPicker.opened, revert: onRevert, anchor: el })
+    const kept = el && keptPicker(pickerKey(el, label))
+    // The revert kept with it, never this render's `onRevert`: that one closes
+    // over the colour already edited, and Escape would put nothing back.
+    if (kept) setOpen({ value: kept.opened, revert: kept.revert, anchor: el })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return (
@@ -190,7 +188,8 @@ export function ColourField({
         onClick={(e) => {
           const anchor = e.currentTarget
           const opened = shown ? toStored(shown) : value
-          keptPicker = open ? null : { key: pickerKey(anchor, label), opened }
+          if (open) forgetPicker()
+          else keepPicker({ key: pickerKey(anchor, label), opened, revert: onRevert })
           setOpen((o) => (o ? null : { value: opened, revert: onRevert, anchor }))
         }}
         className={`block h-6 w-9 shrink-0 overflow-hidden rounded-[var(--p-radius-sm)] border border-[color:var(--p-line)] ${FOCUS}`}
@@ -211,7 +210,7 @@ export function ColourField({
           snapAlpha={snapAlpha}
           alphaDisabled={alphaDisabled}
           onClose={(focusSwatch) => {
-            keptPicker = null
+            forgetPicker()
             setOpen(null)
             if (focusSwatch) swatch.current?.focus()
           }}

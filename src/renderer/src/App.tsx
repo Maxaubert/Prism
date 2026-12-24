@@ -596,7 +596,7 @@ export default function App(): JSX.Element {
             onBack={() => browsing.travel(-1)}
             onForward={() => browsing.travel(1)}
             onUp={returnToFolder}
-            onNavigate={(path, typed) => void browsing.navigate(path, undefined, typed)}
+            onNavigate={(path, typed) => browsing.navigate(path, undefined, typed)}
           />
           {browsing.error && (
             <div className="browse-navigation-error" role="status">
@@ -640,6 +640,7 @@ export default function App(): JSX.Element {
               openInNewTab={openInNewTab}
               openBrowseFile={openBrowseFile}
               setAsk={setAsk}
+              refreshKey={refreshKey}
               setRefreshKey={setRefreshKey}
               changeFolderIcon={changeFolderIcon}
               placesVisible={placesVisible}

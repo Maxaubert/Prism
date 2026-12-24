@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   driveGlyph,
   driveName,
+  driveNameParts,
   driveSizes,
   freeLine,
   gaugeSteps,
@@ -141,5 +142,16 @@ describe('driveGlyph', () => {
   it('is the USB stick for a removable drive, the drive for the rest', () => {
     expect(driveGlyph('removable')).toBe('usb')
     for (const k of ['local', 'network', 'optical', undefined] as const) expect(driveGlyph(k)).toBe('drive')
+  })
+})
+
+describe('driveNameParts', () => {
+  it('keeps the letter apart from the label, and together they are the name', () => {
+    for (const name of ['Local Disk (C:)', 'Data (old) (D:)', 'C:\\Users', '\\\\server\\share']) {
+      const p = driveNameParts(name)
+      expect(p.label + p.letter).toBe(name)
+    }
+    expect(driveNameParts('Local Disk (C:)')).toEqual({ label: 'Local Disk', letter: ' (C:)' })
+    expect(driveNameParts('C:\\Users').letter).toBe('')
   })
 })

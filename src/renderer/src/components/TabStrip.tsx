@@ -26,6 +26,7 @@ import { createHoverSwitch, stillInside, type HoverSwitch } from '../lib/drag/ho
 import { ContextMenu } from './ContextMenu'
 import { plusButtonMenu, tabContextMenu } from '../menus/tabStrip'
 import { TabKindIcon } from './icons/TabKindIcon'
+import { revealTab, tabNeedsReveal, wheelStep } from '../lib/tabs/tabScroll'
 import { tabWidthClass, useTabWidth } from '../lib/tabs/tabWidthPrefs'
 import { Icon } from './icons/Icon'
 import { PATHS } from './icons/paths'
@@ -593,9 +594,32 @@ export function TabStrip({
     stripBusyRef.current = stripBusy
     if (!stripBusy) reportStrip()
   })
+  // THE TAB YOU ARE ON IS ON SCREEN: the strip scrolls with its bar hidden, so a
+  // tab opened or stepped to past the edge was picked and never seen. Not while
+  // a tab is carried, which counts on the tabs standing still.
+  const reveal = useCallback((): void => {
+    const el = strip.current
+    const tab = el?.querySelector<HTMLElement>('[data-tab][data-active]')
+    if (!el || !tab || stripBusyRef.current) return
+    const max = el.scrollWidth - el.clientWidth
+    if (max <= 0) return
+    const last = tab.nextElementSibling === plus.current
+    el.scrollLeft = revealTab({ tab: tab.getBoundingClientRect(), view: el.getBoundingClientRect(), scrollLeft: el.scrollLeft, max, last })
+  }, [])
+  const shownFor = useRef({ activeId, count: 0, width, owed: false })
+  useEffect(() => {
+    const was = shownFor.current
+    // Not when a tab behind it closed, or a file dragged past: the strip stays
+    // where the wheel put it, under the X of the next tab to close.
+    const owed = was.owed || tabNeedsReveal(was, { activeId, count: tabs.length, width })
+    // A carry that brought the change is waited out.
+    shownFor.current = { activeId, count: tabs.length, width, owed: owed && stripBusy }
+    if (owed && !stripBusy) reveal()
+  }, [reveal, activeId, tabs.length, width, stripBusy])
   const resizes = useRef<ResizeObserver | null>(null)
   useEffect(() => {
     const on = (): void => {
+      reveal()
       if (!stripBusyRef.current) reportStrip()
     }
     resizes.current = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(on)
@@ -608,7 +632,7 @@ export function TabStrip({
       stripSent.current = ''
       window.prism.tabStrip(null)
     }
-  }, [reportStrip])
+  }, [reportStrip, reveal])
   useEffect(() => {
     const el = strip.current
     if (el === observed.current) return
@@ -690,6 +714,14 @@ export function TabStrip({
       role="tablist"
       aria-label="Open folders"
       ref={strip}
+      // A plain wheel turns it sideways. The + moves with the tabs, so main
+      // hears where it is now (a tab carried in another window lands by it).
+      onWheel={(e) => {
+        if (!stripBusyRef.current) e.currentTarget.scrollLeft += wheelStep(e)
+      }}
+      onScroll={() => {
+        if (!stripBusyRef.current) reportStrip()
+      }}
       onDragOver={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -760,7 +792,7 @@ export function TabStrip({
                     // turned the tab you are on into an opaque slab on glass
                     // (0.80 twice is 0.96, MEASURED on Onyx).
                     'text-[var(--p-text)]'
-                  : 'text-[var(--p-dim)] hover:bg-white/5 hover:text-[var(--p-text)]'
+                  : 'text-[var(--p-dim)] hover:bg-[var(--p-hover)] hover:text-[var(--p-text)]'
             }`}
             data-tab-id={t.id}
             style={{
@@ -802,6 +834,7 @@ export function TabStrip({
             // Tabs reorder by dragging (#70): the half of the tab the pointer
             // is over decides which side of it the dragged tab lands.
             data-tab
+            data-active={on || undefined}
             data-folder-drop={t.kind === 'settings' ? undefined : t.browse.path}
             data-drag-over={fileDropTab === t.id || undefined}
             onDragOver={(e) => {
@@ -898,7 +931,7 @@ export function TabStrip({
             {/* Every tab closes (owner, 2026-10-28), the home tab included:
                 no pin, the X like any other. */}
             <button
-              className={`grid h-4 w-4 shrink-0 place-items-center rounded-sm text-[var(--p-icon)] transition-opacity hover:bg-white/10 hover:text-[var(--p-text)] ${
+              className={`grid h-4 w-4 shrink-0 place-items-center rounded-sm text-[var(--p-icon)] transition-opacity hover:bg-[var(--p-hover-hi)] hover:text-[var(--p-text)] ${
                 on ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
               }`}
               data-tab-close
@@ -916,7 +949,7 @@ export function TabStrip({
       })}
       <button
         ref={plus}
-        className="no-drag my-1 grid w-7 shrink-0 place-items-center rounded text-[var(--p-icon)] transition-colors hover:bg-white/10 hover:text-[var(--p-text)]"
+        className="no-drag my-1 grid w-7 shrink-0 place-items-center rounded text-[var(--p-icon)] transition-colors hover:bg-[var(--p-hover-hi)] hover:text-[var(--p-text)]"
         // The + closes up behind a torn-off tab like the tabs do.
         style={{
           transform:

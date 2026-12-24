@@ -29,3 +29,19 @@ describe('the code editor caret pill and the Save pill (audit #82)', () => {
     expect(s).toMatch(/absolute inset-x-0 bottom-0 z-10 h-0 @container/)
   })
 })
+
+describe('the toast (one pill over the whole window)', () => {
+  it('takes its own width too, breaks a long file name, and wraps in a box', () => {
+    const line = src('Toast.tsx').split('\n').find((l) => /fixed[^`]*left-1\/2/.test(l)) ?? ''
+    expect(line).toMatch(/\$\{CENTRED_PILL\}/)
+    expect(line).toContain('[overflow-wrap:anywhere]')
+    expect(line).not.toContain('rounded-full')
+  })
+})
+
+describe('hover fills and dividers follow the theme', () => {
+  it('no bar paints white over its ground: on a light theme that is no hover at all', () => {
+    for (const f of [['TabStrip.tsx'], ['PanelToggle.tsx'], ['ImageView.tsx'], ['pdf', 'PdfView.tsx'], ['CodeView.tsx']])
+      expect(src(...f), f.join('/')).not.toMatch(/\bbg-white\//)
+  })
+})

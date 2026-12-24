@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom'
 import {
   SWEEP_THRESHOLD,
   bandBox,
+  createEdgeScroll,
   edgeSpeed,
   sameHits,
   type Band,
@@ -155,6 +156,7 @@ export function useSweep<G>(options: SweepOptions<G>): {
     let hits: string[] = []
     let near: string | null = null
     let frame = 0
+    const edgeScroll = createEdgeScroll()
     // The pointer moved (or the list scrolled) since the marks were worked out.
     let dirty = false
     let across: RowAcross | null = null
@@ -259,13 +261,13 @@ export function useSweep<G>(options: SweepOptions<G>): {
     // edge of the list (the pointer is the user's own hand, so it runs under
     // reduced motion too, at half the speed), then the marks, if anything
     // moved. Runs before the frame is drawn, so what it changes is in it.
-    const tick = (): void => {
+    const tick = (now: number): void => {
       frame = 0
       if (!started || cancelled) return
       const sc = opts.current.scroller()
       if (sc && geo) {
         const r = sc.getBoundingClientRect()
-        const dy = edgeSpeed(last.y, r.top, r.bottom, 36, still ? 11 : 22)
+        const dy = edgeScroll(edgeSpeed(last.y, r.top, r.bottom, 36, still ? 11 : 22), now)
         if (dy) {
           const before = sc.scrollTop
           opts.current.scrollBy(dy)
@@ -376,8 +378,6 @@ export function useSweep<G>(options: SweepOptions<G>): {
           resized.observe(box)
           for (const child of box.children)
             if (!child.hasAttribute('data-sweep-band')) resized.observe(child)
-          const tree = box.querySelector('[role="tree"]')
-          if (tree && tree.parentElement !== box) resized.observe(tree)
         }
         // Captured only now: a capture from the press would retarget the click
         // of a plain press, and that click is today's behaviour.

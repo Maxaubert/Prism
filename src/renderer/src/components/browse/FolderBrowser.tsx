@@ -132,7 +132,8 @@ export function FolderBrowser(props: FolderBrowserProps): JSX.Element {
   const measured = useFolderSizes(
     folderPaths,
     !recorded && props.pending === 'none' && !props.searchState?.running && !props.searchState?.window,
-    wanted
+    wanted,
+    props.refreshKey
   )
   const folderSizes = useMemo((): FolderSizes => {
     if (!recorded || !props.listing) return measured

@@ -2,21 +2,26 @@
    line above a place's column header, shared by the archive and the bin
    (PlaceStrip.tsx). Its buttons, .browse-place-button, are also the archive card's
    and the member note's. */
-/* The strip: one 40 px line above the header, on the list's own ground (no
+/* In a list too narrow for the name and the buttons the buttons go under the
+   name, and under each other: one pushed past the edge cannot be pressed.
+   The strip: one 40 px line above the header, on the list's own ground (no
    fill: under glass a second coat is a darker band), a divider below. */
 .browse-place-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   flex-shrink: 0;
-  height: 40px;
-  padding: 0 var(--browse-row-pad, 8px) 0 calc(var(--browse-row-pad, 8px) + 4px);
+  min-height: 40px;
+  padding: 5px var(--browse-row-pad, 8px) 5px calc(var(--browse-row-pad, 8px) + 4px);
   border-bottom: 1px solid var(--p-divider);
   font-size: var(--browse-row-font, 12.5px);
   min-width: 0;
 }
 .browse-place-strip-name {
+  /* Room for "Recycle Bin"; a longer name is cut before the strip grows. */
+  flex: 1 1 110px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -38,8 +43,18 @@
 }
 .browse-place-strip-verbs {
   display: flex;
-  gap: 6px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.browse-place-strip-verbs > .browse-place-button {
+  min-width: 0;
+  max-width: 100%;
+}
+.browse-place-strip-verbs .browse-place-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* Neutral row buttons, the dropdown's look (#202): never the accent. Focus is
    the hover's fill, no ring (#272). */

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { placeTip, TIP_GAP, TIP_MARGIN } from './tipPlace'
 
@@ -28,5 +30,12 @@ describe('placeTip', () => {
     expect(s.x).toBe(8 + 220 + TIP_GAP)
     expect(s.y + tip.height / 2).toBe(217)
     expect(placeTip({ ...row, left: 1000 }, tip, view, 'right').side).toBe('left')
+  })
+})
+
+describe('a long path in a tip', () => {
+  it('breaks inside the box: it has no space to break at', () => {
+    const src = readFileSync(join(__dirname, '../components/Tooltips.tsx'), 'utf8')
+    expect(src).toMatch(/max-w-\[320px\][^`]*\[overflow-wrap:anywhere\]/)
   })
 })

@@ -14,6 +14,7 @@ import { setExplorerSide, useExplorerSide, type ExplorerSide } from '../../lib/p
 import { setPreviewOpensIn, usePreviewOpensIn, type PreviewOpensIn } from '../../lib/prefs/previewPrefs'
 import { TREE_SIDES } from '../../lib/prefs/treePrefs'
 import { visitedDirectories } from '../../lib/visitedDirectories'
+import { changeVerb } from '../../lib/shellVerbChange'
 import { APP_SECTIONS, appOpt } from './appOptions'
 import { iconPath } from '../icons/settingsIcons'
 import { WinEShortcutRow } from './WinEShortcutRow'
@@ -182,6 +183,7 @@ function WindowsSection(): JSX.Element {
   // the switch reports what Windows actually has.
   const [verb, setVerbState] = useState(false)
   const [verbBusy, setVerbBusy] = useState(true)
+  const [verbError, setVerbError] = useState('')
   useEffect(() => {
     let live = true
     void window.prism.shellVerbStatus().then((on) => {
@@ -196,9 +198,10 @@ function WindowsSection(): JSX.Element {
   }, [])
   const setVerb = (on: boolean): void => {
     setVerbBusy(true)
-    void window.prism.setShellVerb(on).then(async () => {
-      // Read it back rather than trusting the write: this is the registry.
-      setVerbState(await window.prism.shellVerbStatus())
+    setVerbError('')
+    void changeVerb(window.prism, on).then((r) => {
+      if (r.on !== undefined) setVerbState(r.on)
+      setVerbError(r.error)
       setVerbBusy(false)
     })
   }
@@ -207,7 +210,12 @@ function WindowsSection(): JSX.Element {
     <SettingsSection id="windows" title={APP_SECTIONS.windows}>
       <WinEShortcutRow />
       <FolderHandlerRow />
-      <SettingRow id="explorer-verb" {...row('explorer-verb')} sub={verbBusy ? 'Checking with Windows.' : menu.sub} tap>
+      <SettingRow id="explorer-verb" {...row('explorer-verb')} sub={verbBusy ? 'Checking with Windows.' : verbError || menu.sub} warn={!verbBusy && !!verbError} tap>
+        {!verbBusy && verbError && (
+          <span role="status" className="sr-only">
+            {verbError}
+          </span>
+        )}
         <Switch on={verb} onChange={setVerb} label={menu.label} disabled={verbBusy} />
       </SettingRow>
       {/* Setup offers this once; this is where you find it afterwards. Windows

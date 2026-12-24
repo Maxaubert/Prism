@@ -23,6 +23,14 @@ export function driveName(path: string, usage?: Pick<BrowseDriveUsage, 'label' |
   return `${label} (${letter}:)`
 }
 
+/** The name in two parts, its label and " (C:)": the row cuts the label when
+ *  the sidebar is narrow and never the letter, which is what tells two drives
+ *  with the same label apart. Together they are `driveName`. */
+export function driveNameParts(name: string): { label: string; letter: string } {
+  const m = /^(.*)( \([A-Z]:\))$/.exec(name)
+  return m ? { label: m[1], letter: m[2] } : { label: name, letter: '' }
+}
+
 /** Used over total, 0 to 1; null when the sizes are missing or nonsense. */
 export function usedFraction(total?: number, free?: number): number | null {
   if (total === undefined || free === undefined) return null

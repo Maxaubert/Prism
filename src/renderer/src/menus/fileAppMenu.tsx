@@ -2,6 +2,7 @@ import type { OpenWithApp } from '@shared/types'
 import type { JSX } from 'react'
 import type { MenuItem } from '../components/ContextMenu'
 import { FileMenuIcon } from '../components/icons/FileMenuIcon'
+import { say } from '../lib/say'
 import { Icon } from '../components/icons/Icon'
 
 const applicationIcon = (choose = false): JSX.Element => (
@@ -28,7 +29,13 @@ export function fileAppMenu(path: string, apps: OpenWithApp[] | null | undefined
             ) : (
               applicationIcon()
             ),
-            onPick: () => void window.prism.openWith(path, app.id)
+            onPick: () => {
+              // Registered for the type, yet gone or blocked: the click says so.
+              const failed = (): void => say(`${app.name} could not be started.`, { op: 'open-with', level: 'warn' })
+              void window.prism.openWith(path, app.id).then((ok) => {
+                if (!ok) failed()
+              }, failed)
+            }
           }))),
       {
         label: 'Choose another app…',

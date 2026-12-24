@@ -10,7 +10,7 @@ import {
   updateBrowseLocation
 } from './browse'
 import {
-  addTab,
+  addExplorerTab,
   navigateBrowse,
   newTab,
   setBrowseLocation,
@@ -194,7 +194,7 @@ describe('browsing alongside the viewer', () => {
 
   it('opens a separate top-level tab without changing the browsing tab', () => {
     const browser = navigateBrowse([newTab(payload, 'browser')], 'browser', other)[0]
-    const result = addTab([browser], { root: other, files: [], index: -1 }, 'second')
+    const result = addExplorerTab([browser], { root: other, files: [], index: -1 }, 'second')
     const tabs = result.tabs
     expect(tabs).toHaveLength(2)
     expect(tabs[0]).toBe(browser)

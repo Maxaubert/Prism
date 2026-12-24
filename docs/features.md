@@ -1621,7 +1621,10 @@ fails first, so a folder pays nothing). What people paste is accepted at the one
 route goes through, `navigate`: double quotes (Windows' Copy as path), forward slashes, spaces
 around it (`pastedPath`). No wall moved: its folder is asked for as any typed folder is, and only
 a row of that folder counts, so a path that is nothing still says so. A file the listing does not
-show (a dotfile) is therefore not opened this way. The `openByPath` e2e holds it,
+show (a dotfile) is therefore not opened this way. A path that does not open leaves the list as it
+was, names itself in a toast and comes back into the field to be put right (2026-12-24: the error
+took the list's place under the old address and read as if that folder had broken;
+`useFolderBrowsing.moves.test.ts`). The `openByPath` e2e holds it,
 `src/shared/path.test.ts` the spellings.
 
 ## A file Prism cannot show opens the way Windows would (owner, 2026-11-09, #494)
@@ -3391,7 +3394,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   never what a delete key takes, the Explorer's rule in the tree too); Alt+Up the tree's parent row (Alt+Left/Right claimed, nothing;
   App leaves Alt+Up/Down to the lists, or it walks and OPENS the row above first);
   type-to-jump in the tree too (OWNER: taken only on a match, else the letter reaches the
-  viewer; LETTERS only, `isJumpKey`, since a digit is the player's seek and a jump opens); F3 the folder search or the tree filter (OWNER: the PDF keeps F3 only with the
+  viewer; LETTERS only, since a digit is the player's seek and a jump opens); F3 the folder search or the tree filter (OWNER: the PDF keeps F3 only with the
   focus in it; its window listener yields a claimed F3 and letter); Alt+Enter Prism's own
   Properties (OWNER); Ctrl+Shift+C the full paths as text, one per line, the menu's Copy path
   (no badge, as the menu); Ctrl+Enter a folder in a new Explorer tab. NOT Ctrl+Left/Right

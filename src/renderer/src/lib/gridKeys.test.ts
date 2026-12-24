@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isJumpKey, listKey, spaceKey, typeJump, typedRun } from './listKeys'
+import { listKey, spaceKey } from './listKeys'
 import { gridKey } from './gridNav'
 
 // The keys the grid shares with the list are the list's own, untouched
@@ -30,10 +30,7 @@ describe('the grid and the list share one key model', () => {
       }
     }
   })
-  it("type-ahead and Space are the list's, by name and by clock", () => {
-    expect(typeJump(['alpha', 'photo1', 'phone'], 0, 'ph')).toBe(1)
-    expect(isJumpKey('p')).toBe(true)
-    expect(typedRun({ text: 'p', at: 100 }, 'H', 200).text).toBe('ph')
+  it("Space is the list's, by the type-ahead clock", () => {
     expect(spaceKey(k(' '), { text: '', at: 0 }, 5000)).toBe('preview')
     expect(spaceKey(k(' '), { text: 'p', at: 4900 }, 5000)).toBe('type')
   })

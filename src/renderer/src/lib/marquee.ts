@@ -103,6 +103,31 @@ export function edgeSpeed(y: number, top: number, bottom: number, edge = 36, max
   return 0
 }
 
+/** What the edge speeds are given for: a frame of a 60 Hz screen, in ms. */
+const FRAME_MS = 1000 / 60
+/** The longest step taken at once, so a stalled window does not leap. */
+const FRAME_MAX_MS = 50
+
+/**
+ * Edge scrolling at one speed on every screen. Asked once per frame with the
+ * speed (pixels per 60 Hz frame) and the frame's time, it answers the whole
+ * pixels to move now: a 240 Hz screen moves a quarter as far, four times as
+ * often. The part of a pixel left over waits for the next frame.
+ */
+export function createEdgeScroll(): (speed: number, now: number) => number {
+  let last: number | null = null
+  let rest = 0
+  return (speed, now) => {
+    const ms = last === null ? FRAME_MS : Math.min(FRAME_MAX_MS, Math.max(0, now - last))
+    last = now
+    if (!speed || Math.sign(speed) !== Math.sign(rest)) rest = 0
+    const move = rest + (speed * ms) / FRAME_MS
+    const whole = Math.trunc(move)
+    rest = move - whole
+    return whole
+  }
+}
+
 /** A sweep's selection: what it covers now, plus what was marked before it
  *  when it was a Ctrl sweep. Shrinking the rectangle gives rows back, since
  *  the base is fixed when the sweep starts, not grown as it goes. */
@@ -139,18 +164,6 @@ export function sweepSelect(base: ReadonlySet<string>, hits: readonly string[]):
   const out = new Set(base)
   for (const h of hits) out.add(h)
   return out
-}
-
-/** Is a press at x on the row's own part? Everything from the row's left edge
- *  to the right edge of its last leading box (chevron, icon, name) is the
- *  row's: a press there clicks or drags the file. Only the space past the
- *  name sweeps. Testing each box on its own left the gaps between them, the
- *  padding and the indent as sweep ground, so a drag from a hair beside the
- *  icon drew a rectangle instead of carrying the file (review of #257). */
-export function onRowOwnPart(x: number, rects: Iterable<{ right: number }>): boolean {
-  let end = -Infinity
-  for (const r of rects) end = Math.max(end, r.right)
-  return x <= end
 }
 
 /** Two hit lists the same? Saves a render per pointer move that changed nothing. */

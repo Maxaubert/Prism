@@ -15,7 +15,10 @@ import { PREF_KEYS, type PrefKey, type PrefScope } from '@shared/prefKeys'
  *
  * Two ways to read, both as they were before the stores shared this:
  * - `once`: read when the module loads and held in memory; a refused write
- *   keeps the choice for the session. `reload()` reads again (tests).
+ *   keeps the choice for the session. A shared key is read again when another
+ *   window sets it, listened to or not: a window kept ready has no component
+ *   yet, and a store that writes several choices together starts from the
+ *   held ones. `reload()` reads again (tests).
  * - `always`: storage is asked on every read, so another window's choice is
  *   what the next read sees. `live` also renders again on its storage event.
  */
@@ -82,6 +85,13 @@ export function createPref<T>(options: PrefOptions<T>): Pref<T> {
 
   let held: T = options.read === 'always' ? fallback : load()
   const get = options.read === 'always' ? readNow : (): T => held
+
+  if (options.read !== 'always' && PREF_KEYS[key] === 'shared' && typeof window !== 'undefined')
+    window.addEventListener?.('storage', (event) => {
+      if (event.key !== key && event.key !== null) return
+      held = load()
+      for (const l of [...listeners]) l()
+    })
 
   const subscribe = (listener: () => void): (() => void) => {
     listeners.add(listener)

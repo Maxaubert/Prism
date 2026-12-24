@@ -148,12 +148,16 @@ export function useAppTabs(): AppTabs {
 
   // Tell main what is open, whenever it changes: persistence for next launch.
   const hadTabs = useRef(false)
+  /** The folder tab last in front: Settings is not saved, so with it in front
+   *  the next launch comes back to the tab behind it, not to the first one. */
+  const lastFolderTab = useRef<string | null>(null)
   useEffect(() => {
     const folderTabs = tabs.filter((t) => t.kind !== 'settings')
     // Mount says nothing (there is nothing to persist); once a tab has
     // existed, an empty list is real news: the last tab closed.
     if (folderTabs.length) hadTabs.current = true
     else if (!hadTabs.current) return
+    if (folderTabs.some((t) => t.id === activeId)) lastFolderTab.current = activeId
     window.prism.tabsChanged(
       folderTabs.map((t) => ({
         id: t.id,
@@ -165,7 +169,7 @@ export function useAppTabs(): AppTabs {
       })),
       Math.max(
         0,
-        folderTabs.findIndex((t) => t.id === activeId)
+        folderTabs.findIndex((t) => t.id === lastFolderTab.current)
       )
     )
   }, [tabs, activeId])

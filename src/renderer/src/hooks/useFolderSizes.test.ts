@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FolderSizeResult } from '@shared/folderSize'
+import type { FolderSizes } from '../lib/folderSize'
+import { act, fakeWindow, mountHook } from '../lib/testHook'
 import { createElement, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createVisibleFolderSizes, forgetFolderSizes, rememberedFolderSizes, useFolderSizes } from './useFolderSizes'
@@ -182,6 +184,49 @@ describe('visible folder size requests', () => {
     second.requests[0].resolve(null)
     await vi.runAllTimersAsync()
     expect(rememberedFolderSizes(['a'])).toEqual({ a: size(7) })
+  })
+})
+
+describe('a refresh (F5, a paste into a listed folder)', () => {
+  it('measures the folders on screen again, and keeps the shown sizes meanwhile', async () => {
+    const f = fixture(['a', 'b'])
+    f.controller.setVisible(['a'])
+    f.requests[0].resolve(size(7))
+    await vi.runAllTimersAsync()
+    f.controller.setVisible(['a', 'b'])
+    f.publish.mockClear()
+    // `b` is still being measured on what the disk said before: asked anew.
+    f.controller.refresh()
+    expect(f.api.cancelFolderSize).toHaveBeenCalledWith(f.requests[1].id)
+    expect(f.requests.slice(2).map((r) => r.path)).toEqual(['a', 'b'])
+    f.requests[1].resolve(size(1))
+    await vi.runAllTimersAsync()
+    expect(f.publish).not.toHaveBeenCalled()
+    f.requests[2].resolve(size(9))
+    await vi.runAllTimersAsync()
+    expect(f.publish).toHaveBeenCalledWith({ a: size(9) })
+  })
+  it('the hook asks again when the refresh key moves, over the sizes it has', async () => {
+    let bytes = 7
+    const folderSize = vi.fn(async () => size(bytes))
+    vi.stubGlobal(
+      'window',
+      fakeWindow({ folderSize, folderSizesCached: async () => ({}), cancelFolderSize: () => {}, onFolderSizeProgress: () => () => {} })
+    )
+    const paths = ['a']
+    const settle = (): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(50)))
+    const h = await mountHook<number, FolderSizes>((key) => useFolderSizes(paths, true, paths, key), 0)
+    await settle()
+    expect(h.now()).toEqual({ a: size(7) })
+    expect(folderSize).toHaveBeenCalledTimes(1)
+    bytes = 9
+    await h.render(1)
+    expect(h.now()).toEqual({ a: size(7) })
+    await settle()
+    expect(h.now()).toEqual({ a: size(9) })
+    expect(folderSize).toHaveBeenCalledTimes(2)
+    await h.unmount()
+    vi.unstubAllGlobals()
   })
 })
 

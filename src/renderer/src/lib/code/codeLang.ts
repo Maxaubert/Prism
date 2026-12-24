@@ -246,7 +246,8 @@ function parentName(path: string): string {
  */
 export function langFor(name: string, path?: string): CodeLang | null {
   const n = name.toLowerCase()
-  const byName = BY_NAME[n]
+  // Own keys only: a file may be named `constructor`.
+  const byName = Object.hasOwn(BY_NAME, n) ? BY_NAME[n] : undefined
   if (byName) return byName
   if (JSONC_FAMILY.test(n)) return JSONC
   // VS Code's own folder: settings, launch, tasks, extensions all take comments.

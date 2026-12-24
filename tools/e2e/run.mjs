@@ -19702,7 +19702,7 @@ async function opensInWindowsScenario(fixtures) {
     await typePath(win, setup)
     await handed('the path in the address field')
     ok(await inList(), 'the address field: the list stays where it is')
-    ok(!(await win.evaluate(() => document.body.innerText)).includes('This folder cannot be opened'), 'and it reports no error')
+    ok(!(await win.evaluate(() => document.body.innerText)).includes('cannot be opened'), 'and it reports no error')
 
     await pane(true)
     await pick('setup.exe')
@@ -21043,7 +21043,7 @@ const settingsLookOf = (win) =>
     const row = document.querySelector('[data-setting-row]')
     const label = row?.querySelector('label')
     const sub = row?.querySelector('label + [data-subtext], label + [title]')
-    const tile = row?.firstElementChild?.firstElementChild
+    const tile = row?.firstElementChild
     const warnEl = document.querySelector('[data-setting-row] :is([data-subtext], [title]) svg')?.closest('[data-subtext], [title]')
     const ink = (el) => over(parse(getComputedStyle(el).color), panelGround)
     const chosen = document.querySelector('[data-settings-tab][aria-current="page"]')
@@ -23503,8 +23503,14 @@ async function openByPathScenario(fixtures) {
     ok(await landed(win, join(dir, 'inside folder')), 'a folder path still goes to the folder')
     await explorerAt(win, dir)
     await typePath(win, join(dir, 'nothing here.md'))
-    ok(await until(async () => (await body()).includes('This folder cannot be opened'), 5000), `a path that is nothing says so (${JSON.stringify((await body()).slice(0, 160))})`)
+    ok(await until(async () => (await body()).includes('nothing here.md cannot be opened'), 5000), `a path that is nothing says so (${JSON.stringify((await body()).slice(0, 160))})`)
     ok((await win.locator(FOLDER_LIST).count()) > 0, 'and the list stays')
+    ok((await listRow(win, 'notes.txt').count()) === 1, 'with its rows')
+    const field = win.locator('.folder-browser input[aria-label="Folder path"]')
+    ok(
+      await until(async () => (await field.count()) === 1 && (await field.inputValue()) === join(dir, 'nothing here.md'), 3000),
+      'and the typed path is back in the field to be put right'
+    )
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })
@@ -23777,7 +23783,7 @@ async function markdownPreviewScenario(fixtures) {
     await win.waitForSelector('[data-testid="browse-list"] .browse-row', { timeout: 10000 })
     // A path that failed just before (the row selection it leaves is not the file's).
     await typePath(win, join(dir, 'nothing here'))
-    await until(async () => (await win.evaluate(() => document.body.innerText)).includes('This folder cannot be opened'), 5000)
+    await until(async () => (await win.evaluate(() => document.body.innerText)).includes('nothing here cannot be opened'), 5000)
     await typePath(win, dir)
     await landed(win, dir)
     await pick('README.md')

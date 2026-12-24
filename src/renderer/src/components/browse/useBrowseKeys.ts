@@ -341,7 +341,9 @@ export function useBrowseKeys(a: KeysIn): {
     return true
   }
   const typeAheadKeys: ListKeyHandler = (e) => {
-    if (e.key.length !== 1 || e.shiftKey) return true
+    // Shift is part of typing a name (`my_file`, a capital); a lone Shift+Space
+    // is not a name's start.
+    if (e.key.length !== 1 || (e.key === ' ' && e.shiftKey)) return true
     const now = performance.now()
     typed.current = {
       text:

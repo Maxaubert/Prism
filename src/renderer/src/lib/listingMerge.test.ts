@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DirListing, ViewerFile } from '@shared/types'
-import { applyDetails, carryDetails, detailsPending, sameRows } from './listingMerge'
+import { applyDetails, carryDetails, sameRows } from './listingMerge'
 import { sortFiles } from './prefs/sortPrefs'
 import { addRestoredTab, newTab, type Tab } from './tabs/tabs'
 import { smallFolderChildren } from '../hooks/useListingPrefetch'
@@ -23,7 +23,6 @@ describe('names first, then details (#271)', () => {
     })
     expect(half.files.map((f) => f.size)).toEqual([5, undefined])
     expect(half.complete).toBe(false)
-    expect(detailsPending(half)).toBe(true)
     const done = applyDetails(half, {
       path: 'C:\\x',
       files: [{ path: 'C:\\x\\b', size: 0, mtimeMs: 2 }],
@@ -31,7 +30,6 @@ describe('names first, then details (#271)', () => {
     })
     expect(done.files.map((f) => f.size)).toEqual([5, 0])
     expect(done.complete).toBeUndefined()
-    expect(detailsPending(done)).toBe(false)
     // The rows themselves are the same objects where nothing changed: React
     // keys by path, so the selection and the scroll have nothing to lose.
     expect(done.files[0]).toBe(half.files[0])

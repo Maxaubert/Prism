@@ -97,3 +97,9 @@ describe('the Lezer grammars it names', () => {
     await expect(lang!.load()).resolves.toBeDefined()
   })
 })
+
+describe('a name every object has', () => {
+  it('is not a language', () => {
+    for (const n of ['constructor', '__proto__', 'a.constructor']) expect(langFor(n), n).toBeNull()
+  })
+})

@@ -1177,6 +1177,26 @@ export function cleanDraft(o: Overrides): Overrides {
 }
 
 /**
+ * DARK OR LIGHT IS THE GROUND'S (2026-12-24). A theme's own word stands while
+ * its inks read on the ground: white on a dark theme, black on a light one, at
+ * 3:1. Past that the colour was edited across to the other side, and an accent
+ * lifted towards white could never be seen on white. The glass keeps the level
+ * it had, since its default follows the mode, and an edge drawn for the other
+ * side goes. The same object back when nothing moved.
+ */
+function onItsSide(s: Style): Style {
+  if (s.mode !== 'dark' && s.mode !== 'light') return s
+  if (contrast(opaque(s.bg), s.mode === 'light' ? '#000000' : '#ffffff') >= 3) return s
+  const out: Style = { ...s, mode: s.mode === 'light' ? 'dark' : 'light' }
+  if (s.glass === undefined && (s.material === 'acrylic' || s.material === 'mica')) out.glass = defaultGlass(s)
+  if (s.table) {
+    out.table = { ...s.table }
+    delete out.table.edge
+  }
+  return out
+}
+
+/**
  * The saved presets as read from storage, through the same checks as the
  * draft. A preset whose Primary or Text is not a colour is dropped (there is
  * nothing to draw it with); an optional colour that is not one is forgotten;
@@ -1208,7 +1228,7 @@ export function cleanPresets(raw: unknown): Style[] {
     }
     if (s.side === undefined) s.side = s.bg
     if (s.title === undefined) s.title = s.bg
-    out.push(s)
+    out.push(onItsSide(s))
   }
   return out
 }
@@ -1397,7 +1417,7 @@ function edited(s: Style): Style {
     out.material = draft.acrylic <= 0 ? 'solid' : s.material === 'mica' ? 'mica' : 'acrylic'
     if (draft.acrylic > 0) out.glass = GLASS_MAX - (draft.acrylic / 100) * GLASS_SPAN
   }
-  return out
+  return draft.bg ? onItsSide(out) : out
 }
 
 /* ---------- the store ---------- */
@@ -1580,19 +1600,6 @@ export function setAcrylic(level: number | null): void {
   const next: Overrides = { ...draft }
   if (level === null) delete next.acrylic
   else next.acrylic = Math.round(level)
-  draft = next
-  saveJson(DRAFT_KEY, draft)
-  apply()
-}
-
-/** How solid the accent's fills are, 0.1 to 1, or null to give the style's
- *  own back. Its own value put back is not an edit, as with a colour. */
-export function setAccentAlpha(level: number | null): void {
-  const next: Overrides = { ...draft }
-  const own = accentAlphaOf(byId(current).accentAlpha)
-  const value = level === null ? null : accentAlphaOf(level)
-  if (value === null || value === own) delete next.accentAlpha
-  else next.accentAlpha = value
   draft = next
   saveJson(DRAFT_KEY, draft)
   apply()

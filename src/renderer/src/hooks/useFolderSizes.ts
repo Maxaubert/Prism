@@ -41,7 +41,7 @@ export function createVisibleFolderSizes(
   paths: readonly string[],
   api: FolderSizeApi,
   publish: (updates: FolderSizes) => void
-): { setVisible: (paths: readonly string[]) => void; dispose: () => void } {
+): { setVisible: (paths: readonly string[]) => void; refresh: () => void; dispose: () => void } {
   const allowed = new Set(paths)
   const known: FolderSizes = {}
   const complete = new Set<string>()
@@ -122,6 +122,15 @@ export function createVisibleFolderSizes(
       }
       pump()
     },
+    /** What was measured may have changed (F5, a paste into one of these
+     *  folders): measure again. The sizes shown stay until the new ones land. */
+    refresh(): void {
+      if (!alive) return
+      complete.clear()
+      for (const id of pending.keys()) api.cancelFolderSize(id)
+      pending.clear()
+      pump()
+    },
     dispose(): void {
       alive = false
       if (timer !== undefined) clearTimeout(timer)
@@ -137,7 +146,9 @@ export function createVisibleFolderSizes(
 export function useFolderSizes(
   paths: string[],
   enabled = true,
-  visiblePaths: string[] = paths
+  visiblePaths: string[] = paths,
+  /** A new value measures again (App's refresh key). */
+  refreshKey = 0
 ): FolderSizes {
   // Keyed by the folders, not the array: every refreshed listing hands in a
   // new array, and a new key used to cancel every request and start over.
@@ -166,6 +177,12 @@ export function useFolderSizes(
   useEffect(() => {
     controller.current?.setVisible(visiblePaths)
   }, [visiblePaths, scanKey])
+  const measuredFor = useRef(refreshKey)
+  useEffect(() => {
+    if (measuredFor.current === refreshKey) return
+    measuredFor.current = refreshKey
+    controller.current?.refresh()
+  }, [refreshKey])
   const seeded = useMemo(() => rememberedFolderSizes(stablePaths), [stablePaths])
   // ONE object until something changes (review, 2026-10-16): a fresh one per
   // render made every Explorer render, a scroll's included, look like new

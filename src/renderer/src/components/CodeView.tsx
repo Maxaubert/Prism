@@ -782,7 +782,7 @@ export function CodeView({
           )}
           {onClose && (
             <button
-              className="rounded-full px-3 py-1 text-[12px] font-semibold text-[var(--p-text-soft)] hover:bg-white/15 hover:text-[var(--p-text)]"
+              className="rounded-full px-3 py-1 text-[12px] font-semibold text-[var(--p-text-soft)] hover:bg-[var(--p-hover-hi)] hover:text-[var(--p-text)]"
               onClick={onClose}
               title="Stop editing"
             >
@@ -793,7 +793,7 @@ export function CodeView({
             className={`rounded-full px-3 py-1 text-[12px] font-semibold ${
               dirty
                 ? 'bg-[var(--p-accent)] text-[var(--p-on-accent)] hover:brightness-110'
-                : 'text-[var(--p-dim)] hover:bg-white/15'
+                : 'text-[var(--p-dim)] hover:bg-[var(--p-hover-hi)]'
             }`}
             onClick={() => void save()}
             title="Save (Ctrl+S)"

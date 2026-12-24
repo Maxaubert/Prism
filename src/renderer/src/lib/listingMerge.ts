@@ -106,7 +106,3 @@ export function sameRows(a: DirListing, b: DirListing): boolean {
   }
   return true
 }
-
-/** Some file in it has no size or date yet. */
-export const detailsPending = (listing: DirListing | null | undefined): boolean =>
-  !!listing && listing.files.some((f) => f.size === undefined || f.mtimeMs === undefined)

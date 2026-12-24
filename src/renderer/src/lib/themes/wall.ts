@@ -12,9 +12,10 @@ export const WALL_COLS = 6
 export const WALL_COLS_NARROW = 3
 /** The narrowest a card may be before the wall drops to three across. */
 export const CARD_MIN = 124
-/** The gap between columns, and the padding round the wall. */
-export const GAP_X = 16
-export const WALL_PAD = 10
+/** The gap between columns, and the padding round the wall, as ThemeWall's
+ *  grid draws them (`gap-x-2`, `p-1.5`). */
+export const GAP_X = 8
+export const WALL_PAD = 6
 
 /** The motion, from the approved mockup (owner, 2026-10-06). */
 export const WALL_EASE = 'cubic-bezier(.33,1,.68,1)'

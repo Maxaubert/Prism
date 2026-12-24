@@ -986,13 +986,14 @@ body[data-internal-file-drag] .browse-path:focus-within {
   transition: opacity 120ms ease-out 120ms;
 }
 /* Past 300 ms: a thin bar running under the header. Always in the layout,
-   on top of the header's bottom rule, so nothing moves when it shows. */
+   on top of the header's bottom rule, so nothing moves when it shows: it
+   stands in the flow after the header and its margins give the height back,
+   so it follows the header at every zoom and under a place's strip. */
 .browse-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--browse-row-h, 26px) + 6px - 1px);
+  position: relative;
+  flex: none;
   height: 2px;
+  margin: -1px 0;
   z-index: 2;
   overflow: hidden;
   opacity: 0;
