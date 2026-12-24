@@ -4,7 +4,7 @@ import { act, fakeWindow, mountHook } from '../lib/testHook'
 import { useStripReport } from './useStripReport'
 
 type Args = Parameters<typeof useStripReport>[0]
-type Change = Partial<Pick<Args, 'stripBusy' | 'activeId' | 'count' | 'width'>>
+type Change = Partial<Pick<Args, 'stripRef' | 'stripBusy' | 'activeId' | 'count' | 'width'>>
 
 /** A 200 px wide strip of 100 px tabs, then a 28 px +. Places follow the scroll, as on screen. */
 function bench(first: { count: number; active: number }) {
@@ -136,6 +136,17 @@ describe('telling main where the strip is', () => {
     await b.render({ activeId: 't0', count: 1 })
     expect([...b.watched]).toEqual([b.stripRef.current])
     expect(b.sent).toHaveLength(3)
+    await b.unmount()
+  })
+
+  it('set up again on the same strip, it reports and watches from scratch', async () => {
+    const b = bench({ count: 1, active: 0 })
+    await b.mount()
+    // Another ref to the same strip runs the listeners' cleanup and setup, as a dev reload does.
+    await b.render({ stripRef: { current: b.stripRef.current } })
+    expect(b.ended()).toBe(1)
+    expect(b.sent.map((r) => r?.strip.right ?? null)).toEqual([200, null, 200])
+    expect([...b.watched]).toEqual([b.stripRef.current])
     await b.unmount()
   })
 })
