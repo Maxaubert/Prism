@@ -1,3 +1,11 @@
+- **What the package holds** (2026-12-24, installer 290 MB to 204 MB, installed 745 MB to 522 MB):
+  `app.asar` takes `out/`, `package.json` and the modules `dependencies` reach, nothing else, and
+  `tools/check-packed.mjs` fails the build on any other entry or on a missing licence in `resources/bin`.
+  Page scripts are minified with function names kept, so the diagnostics log still names them. Only the
+  `en-US` and `nb` Chromium packs ship; the order of names follows Windows' own locale in every language
+  (`shared/path.ts`), while a page's default formats fall back to English where there is no pack.
+- **After a re-pin of ffmpeg or FluidSynth**, update the list in `tools/gather-licences.mjs` and run it: it
+  gathers the licence texts of the libraries built into them into `build/licences/`, which ships.
 # Build, test, release and conventions
 
 The full build, test, release and conventions notes, moved verbatim from `CLAUDE.md` on
