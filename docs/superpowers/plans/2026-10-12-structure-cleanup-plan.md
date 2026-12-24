@@ -1,7 +1,7 @@
 # Structure cleanup (DRY and architecture): plan
 
 Owner, 2026-10-12: "make a plan and then go straight ahead and fix all of these things". Source: the
-audit `C:\Users\Admin\Documents\Claude\research\prism\2026-10-12-code-structure-audit.md` (Sonnet
+code structure audit of 2026-10-12, not in this repo (Sonnet
 mapping, Opus staging; 188 raw findings, 56 kept). Each stage below is that report's stage of the
 same number; its Touches / Single home / Holds lines are the spec. One branch,
 `refactor/structure`, one commit per stage, behaviour unchanged unless a line here says otherwise.

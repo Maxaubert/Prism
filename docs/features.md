@@ -1870,7 +1870,7 @@ The owner chose "all 5 bugs" from the 2026-11-18 audit. Each has a test that fai
 
 ## A busy folder sorted by size (owner, 2026-11-18)
 
-Owner, 2026-11-18, on `C:\Users\Admin\AppData\Local`: "loads for a long time and folders pop in making the
+Owner, 2026-11-18, on `%LOCALAPPDATA%`: "loads for a long time and folders pop in making the
 list scroll ... sometimes i have to go in then out then back into a folder to get it to show the biggest
 folders". Two causes, two fixes:
 - **Another program's write no longer holds the index back.** The folder's watch names the entries that

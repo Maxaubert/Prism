@@ -1,7 +1,6 @@
 # Prism roadmap
 
-A fast, universal media viewer for Windows, built on the shared **`prism-core`** engine that
-also powers Filesmith's previews. This roadmap is the source of truth for what is planned and
+A fast, universal media viewer for Windows. This roadmap is the source of truth for what is planned and
 shipped; keep it current.
 
 Decisions locked at kickoff:
@@ -9,10 +8,11 @@ Decisions locked at kickoff:
 - **Product:** a universal *quick-viewer* (open → view/play → arrow through the folder). Not a
   library, player-with-playlists, or editor in v1.
 - **Stack:** Electron + React + TypeScript + Vite + Tailwind v4 (same as Filesmith).
-- **Code sharing:** a shared package, **`prism-core`**, in its own repo; Filesmith and Prism
-  both consume it. Separate app repos, no runtime dependency between the two apps.
+- **Code sharing:** planned as a shared package, **`prism-core`**, for Filesmith and Prism. It was
+  never extracted: the viewer lives in this repo. Separate app repos, no runtime dependency
+  between the two apps.
 - **File associations:** opt-in only (Settings), never silently change defaults.
-- **Filesmith relationship:** independent; Filesmith keeps its built-in preview via `prism-core`.
+- **Filesmith relationship:** independent; Filesmith keeps its own built-in preview.
 
 ---
 

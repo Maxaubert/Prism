@@ -2,7 +2,7 @@
 
 Owner, 2026-10-12: "build the properties pop up window a bit nicer looking ... for the drives we
 could show a circle diagram that displays how the drive is divided". Picked through three rounds of
-mockups (`Documents\Claude\research\prism\mockups\2026-10-12-properties\`: `index.html` round 1,
+mockups (2026-10-12, in the owner's design notes, not in this repo: `index.html` round 1,
 `round2/` the drive, `audio/` the default art, `final/` the picks together). Then: "plan then build".
 
 ## What each kind shows

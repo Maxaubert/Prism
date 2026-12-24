@@ -8,8 +8,7 @@ Issue #300. Branch `feat/300-zip-as-folder`. One approval covers this spec and t
 you open them like any other folder but you get the zip relevant right click menu options. this would
 work the same in project mode". After the mockup: "I like the look for zip files, use that".
 
-Approved mockup: `C:\Users\Admin\Documents\Claude\research\prism\2026-10-06-zip-as-folder\index.html`,
-screenshots in `shots\` beside it: 01 Downloads with zips and the zip's preview card, 02 the menu on a
+Approved mockup (2026-10-06, in the owner's design notes, not in this repo), with screenshots: 01 Downloads with zips and the zip's preview card, 02 the menu on a
 zip from outside, 03 inside the zip root (strip, Packed column), 04a/04 a subfolder with a file
 previewed after a short unpacking step, 07 the menu on a folder inside, 08 the menu on a file inside,
 09/10 project mode (the zip as an expandable tree node, a member open read-only with the note "In
@@ -73,7 +72,7 @@ session temp folder first.
 A place inside an archive is ONE Windows-shaped path, what File Explorer itself shows:
 
 ```
-C:\Users\Admin\Downloads\Wind-0.2.2.zip\Wind-0.2.2\src\main
+C:\Users\me\Downloads\Wind-0.2.2.zip\Wind-0.2.2\src\main
 ```
 
 It is the `path` of a `BrowseLocation`, a history entry, a tab's `browse.path`, a crumb, a selected

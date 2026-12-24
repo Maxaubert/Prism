@@ -14,8 +14,6 @@ strip and keeps desktop browsing separate from phone sharing.
 
 ![Recursive folder sizes](screenshots/folder-browsing/folder-sizes.png)
 
-![Folder Properties](screenshots/folder-browsing/folder-properties.png)
-
 - One pinned Explorer tab stays first and remembers its location. The + and Ctrl+T open ordinary
   Explorer tabs. Right-click a folder and choose Open as project to open a separate tab with a
   fixed project tree and an empty workspace, with no selected file or Explorer list. This explicit

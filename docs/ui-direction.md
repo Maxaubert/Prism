@@ -52,7 +52,7 @@ was such a decision: a navigation panel bounded by the folder Prism opened in, n
 
 **18 THEMES ON ONE WALL, NO COLOUR MODE** (#298; owner, 2026-10-06, of 42 mocked: "perfect, go
 ahead and build"; spec `docs/superpowers/specs/2026-10-06-new-themes-design.md`, research and the
-approved mockup in `Documents/Claude/research/prism/2026-10-06-new-themes/`). The ten old styles
+approved mockup in the owner's design notes, not in this repo). The ten old styles
 are gone (Aurora, Void and Frost kept, refined). The rules (`lib/theme.ts`, `lib/themes/`):
 - **The 18, in wall order**: dark Aurora, Void (`new-void`), Carbon, Crimson, Jade, Volt,
   Midnight HC, Glacier, Lagoon; light Frost, Paper, Sand, Sage, Blush, Chalk, Daylight HC, Orchid,

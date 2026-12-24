@@ -17,10 +17,10 @@ rewrites that paragraph.
 
 ## Research this rests on
 
-- `C:\Users\Admin\Documents\Claude\research\prism\2026-10-08-explorer-marquee.md`: how Explorer draws
+- The Explorer marquee research (2026-10-08): how Explorer draws
   its box (one source of position, integer pixels, about one composed frame behind the hardware
   cursor) and why Chromium is two to four frames behind. Option 6 is this design.
-- `C:\Users\Admin\Documents\Claude\research\prism\2026-10-09-native-overlay-facts.md`: measured facts.
+- The native overlay measurements (2026-10-09).
   The two that decide the design: both DirectComposition target slots on Prism's own BrowserWindow
   HWND are free in the browser process (S_OK, measured), and a minimal N-API addon built against Node
   24 headers loads unchanged in Electron 43 main (measured).

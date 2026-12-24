@@ -1,6 +1,7 @@
-# Dependency update PRs (#534 #20). Every push to main ships a release, so a
-# stale dependency ships too; these open PRs only. Nothing merges by itself:
-# each one waits for CI and the owner's yes, like any other PR.
+# Dependency update PRs (#534 #20). A stale dependency ships with every release,
+# so these open PRs, and only PRs. Nothing merges by itself: each one waits for
+# CI and the owner's yes, like any other PR. They do not bump Prism's version, so
+# a merged one releases nothing by itself: it ships with the next version bump.
 version: 2
 updates:
   - package-ecosystem: npm

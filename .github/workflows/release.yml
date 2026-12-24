@@ -1,7 +1,8 @@
-# Every push to main ships: build the NSIS installer and publish it as a
-# GitHub Release named after package.json's version. A NEW version creates the
-# release (with generated notes from the merged PRs). Existing versions are
-# immutable; a release requires a new package version.
+# A push to main with a NEW package.json version ships: build the NSIS installer
+# and publish it as a GitHub Release named after the version (with generated
+# notes from the merged PRs). Existing versions are immutable: a push that keeps
+# the version (a dependency merge) ends green with a "Not released" notice, and
+# what it brought ships with the next bump.
 #
 # The gates here are typecheck, lint and unit tests. The e2e suite deliberately does
 # NOT run on CI: it drives real windows, real shells and a real claude CLI on
@@ -12,19 +13,38 @@ name: release
 on:
   push:
     branches: [main]
-    # Licence text cannot change the binary. A push that touches only these would
-    # otherwise fail on "Require a new version", or, bumped, publish an installer
-    # identical to the last one under a new name for nothing.
+    # Docs and licence text cannot change the app, so a push that touches only
+    # these starts no run.
     paths-ignore:
       - LICENSE
-      - THIRD-PARTY-NOTICES.md
+      - '**/*.md'
+      - 'docs/**'
 
 concurrency:
   group: release-main
   cancel-in-progress: true
 
 jobs:
+  # Is this version out already? Asked first, so an unbumped push costs seconds.
+  # ci.yml runs the same gates on every push to main, released or not.
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.ask.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release-needed.mjs
+
   release:
+    needs: version
+    if: needs.version.outputs.needed == 'true'
     runs-on: windows-latest
     permissions:
       contents: write
@@ -45,16 +65,6 @@ jobs:
       - run: npm run test:win-e
 
       - run: npm run lint
-
-      - name: Require a new version
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          gh release view "v$v" *> $null
-          if ($LASTEXITCODE -eq 0) { throw "Release v$v already exists. Bump package.json in the PR." }
-          $global:LASTEXITCODE = 0
 
       # Unsigned, per-user NSIS; no dependency is rebuilt (npmRebuild is false in
       # the builder config) and Prism's own sweep addon comes from build:sweep.
