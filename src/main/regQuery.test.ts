@@ -40,6 +40,9 @@ describe('reading the registry with letters outside ASCII', () => {
     const out = Buffer.from(line('C:\\Users\\Lukasz\\app.exe'))
     expect(mayBeLossy(out, ['C:\\Users\\\u0141ukasz', 'C:\\Prism.exe'])).toBe(true)
     expect(mayBeLossy(out, ['C:\\Users\\user', 'C:\\Prism.exe'])).toBe(false)
+    // A program outside that folder lost nothing of it: no second question.
+    const elsewhere = Buffer.from(line('C:\\Program Files\\App\\app.exe'))
+    expect(mayBeLossy(elsewhere, ['C:\\Users\\\u0141ukasz', 'C:\\Prism.exe'])).toBe(false)
   })
 
   it('keeps the first answer when the second fails, and never repeats a write', async () => {

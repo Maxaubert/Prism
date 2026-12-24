@@ -13,14 +13,21 @@ import { powershellExe, systemExe } from './systemBin'
  * same lines. An all-ASCII answer, nearly every one, never pays for that.
  */
 
-const beyondAscii = (s: string): boolean => /[^\x00-\x7f]/.test(s) // eslint-disable-line no-control-regex
+/** Where the first letter outside ASCII is, or -1. */
+const beyondAscii = (s: string): number => s.search(/[^\x00-\x7f]/) // eslint-disable-line no-control-regex
 
 /** Could this answer have lost letters? A "?" is what a missing letter turns
  *  into; the nearest plain letter leaves no trace, so where the user's own
- *  folder or Prism's holds such letters, any answer with a path is asked again. */
+ *  folder or Prism's holds such letters, an answer with a path that starts as
+ *  that folder does is asked again. A path elsewhere (Program Files) is not:
+ *  one Open with list is dozens of these answers, each a PowerShell. */
 export function mayBeLossy(out: Buffer, own: readonly string[] = [homedir(), process.execPath]): boolean {
   if (out.some((b) => b > 0x7f || b === 0x3f)) return true
-  return own.some(beyondAscii) && out.includes(':\\')
+  const said = out.toString('latin1').toLowerCase()
+  return own.some((p) => {
+    const at = beyondAscii(p)
+    return at > 0 && said.includes(p.slice(0, at).toLowerCase())
+  })
 }
 
 /** The PowerShell command that runs `reg.exe args` with UTF-8 output. The
