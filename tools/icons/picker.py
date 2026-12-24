@@ -35,9 +35,7 @@ from PIL import Image
 
 import round14
 import round15
-import round20
 import round21
-import round22
 import round23
 from round12 import INK, Kind, _spec, build_layers, lines
 from round13 import clapper

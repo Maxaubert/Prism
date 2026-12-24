@@ -191,7 +191,7 @@ def crate(d, n, box, col, hole=None):
 def layers(d, n, box, col, hole=None):
     """Three slabs: many things stored as one, without naming the container."""
     x0, y0, x1, y1 = box
-    w, h = x1 - x0, y1 - y0
+    h = y1 - y0
     for i in range(3):
         y = y0 + i * h * 0.36
         d.rounded_rectangle([g(n, x0), g(n, y), g(n, x1), g(n, y + h * 0.26)],
@@ -450,7 +450,7 @@ def chevron_slash(d, n, box, col, hole=None):
     """Brackets with a slash between them: the same, said harder."""
     chevrons(d, n, box, col, hole)
     x0, y0, x1, y1 = box
-    w, h = x1 - x0, y1 - y0
+    w = x1 - x0
     d.polygon([(g(n, x0 + w * 0.58), g(n, y0)), (g(n, x0 + w * 0.74), g(n, y0)),
                (g(n, x0 + w * 0.44), g(n, y1)), (g(n, x0 + w * 0.28), g(n, y1))], fill=col)
 

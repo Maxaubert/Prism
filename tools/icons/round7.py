@@ -149,7 +149,6 @@ def _audio(d, n, p):
 
 def _audio_head(img, n, p):
     """The notehead goes on last so it owns the joint with the stem."""
-    from math import cos, hypot, radians, sin
     rx, ry = g(n, 3.1), g(n, 2.3)
     hx, hy = g(n, 6.4), g(n, 11.5)
     pad = int(max(rx, ry) * 2)

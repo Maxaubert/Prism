@@ -24,7 +24,7 @@ import sys
 from math import cos, pi, sin
 
 from round18 import COMICS as R18
-from round18 import CREAM_A, CYAN, INK_A, LEMON_A, P, PINK, _frame, comic_flat
+from round18 import CREAM_A, INK_A, LEMON_A, P, PINK, _frame, comic_flat
 from round21 import framed
 from round5 import g
 

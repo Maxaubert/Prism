@@ -40,9 +40,9 @@ import pathlib
 import sys
 from io import BytesIO
 
-from final_icons import BOX, COLOURS, PAGE_GLYPHS, render
+from final_icons import BOX, COLOURS, PAGE_GLYPHS
 from round12 import INK, Kind, _spec, build_layers
-from round15 import CHIP_A, archive_layers, folder_zip, folder_zip_ink
+from round15 import archive_layers, folder_zip, folder_zip_ink
 
 SIZES = (16, 24, 32, 48)
 ZOOM = 96

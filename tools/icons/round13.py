@@ -23,7 +23,7 @@ on top of a solid shape, so a hole can never eat the silhouette.
 import pathlib
 import sys
 
-from round12 import CHIP, INK, Kind, _spec, build, contrast_note
+from round12 import INK, Kind, _spec, build, contrast_note
 from round5 import g
 
 # The glyph box: below the overhanging chip, and a little wider than round12's

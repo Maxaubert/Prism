@@ -52,7 +52,7 @@ def chevron_slash(d, n, box, col, hole=None):
     """Brackets with a slash between them: the same, said harder."""
     chevrons(d, n, box, col, hole)
     x0, y0, x1, y1 = box
-    w, h = x1 - x0, y1 - y0
+    w = x1 - x0
     d.polygon([(g(n, x0 + w * 0.60), g(n, y0)), (g(n, x0 + w * 0.74), g(n, y0)),
                (g(n, x0 + w * 0.40), g(n, y1)), (g(n, x0 + w * 0.26), g(n, y1))], fill=col)
 

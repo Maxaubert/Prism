@@ -29,9 +29,8 @@ with whatever colour is chosen.
 import pathlib
 import sys
 
-from round18 import (COMICS as R18, CREAM_A, CYAN, INK_A, KEY, LEMON, LEMON_A,
-                     P, PINK, PINK_A, _dots, _frame, _ink_splat, _panel,
-                     comic_flat)
+from round18 import (COMICS as R18, CREAM_A, CYAN, INK_A, KEY, LEMON_A,
+                     P, PINK, PINK_A, _dots, _frame, _ink_splat, comic_flat)
 from round5 import g
 
 LIGHT = (255, 255, 255, 78)
