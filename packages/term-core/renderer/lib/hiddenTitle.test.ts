@@ -63,6 +63,24 @@ describe('what the app copy brought with it', () => {
   })
 })
 
+describe('a name clamped to its lines (the grid tiles)', () => {
+  const tile = (scrollHeight: number): ReturnType<typeof el> => el({ innerText: 'a long name.txt', scrollHeight, clientHeight: 32 })
+  const enter = (target: TitleTarget): string => {
+    hiddenTitle('a long name.txt', true).onMouseEnter({ currentTarget: target })
+    return target.title
+  }
+  it('gets the whole name when a line is cut below', () => {
+    expect(enter(tile(48))).toBe('a long name.txt')
+  })
+  it('and nothing when it fits, letters a pixel past the box included', () => {
+    expect(enter(tile(32))).toBe('')
+    expect(enter(tile(34))).toBe('')
+  })
+  it('a one-line label never asks about its height', () => {
+    expect(hover(tile(48), 'a long name.txt')).toBe('')
+  })
+})
+
 describe('labels that repeat themselves', () => {
   const read = (p: string): string => readFileSync(join(__dirname, p), 'utf8')
   it.each([

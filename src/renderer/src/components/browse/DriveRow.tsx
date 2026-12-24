@@ -3,6 +3,7 @@ import type { BrowseDriveUsage } from '@shared/browse'
 import {
   driveGlyph,
   driveName,
+  driveNameParts,
   driveSizes,
   freeLine,
   gaugeSteps,
@@ -64,7 +65,13 @@ export function DriveBody({
   )
   const icon = (chip: boolean): JSX.Element =>
     chip ? <span className="browse-drive-chip">{glyph}</span> : glyph
-  const nameEl = <span className="browse-drive-name">{name}</span>
+  const { label, letter } = driveNameParts(name)
+  const nameEl = (
+    <span className="browse-drive-name">
+      <span className="browse-drive-label">{label}</span>
+      {letter && <span className="browse-drive-letter">{letter}</span>}
+    </span>
+  )
 
   if (look === 'ring') {
     return (
