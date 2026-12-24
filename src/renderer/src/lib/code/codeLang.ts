@@ -38,7 +38,8 @@ const lexed = (name: string, load: () => Promise<StreamParser<unknown>>): CodeLa
 
 /* ---------- Lezer grammars: highlighting, folding, and real errors ---------- */
 
-const JS = parsed('JavaScript', async () => (await import('@codemirror/lang-javascript')).javascript())
+// JSX in a plain .js is what React projects write, and JSX is no error there.
+const JS = parsed('JavaScript', async () => (await import('@codemirror/lang-javascript')).javascript({ jsx: true }))
 const JSX = parsed('JSX', async () => (await import('@codemirror/lang-javascript')).javascript({ jsx: true }))
 const TS = parsed('TypeScript', async () => (await import('@codemirror/lang-javascript')).javascript({ typescript: true }))
 const TSX = parsed('TSX', async () => (await import('@codemirror/lang-javascript')).javascript({ jsx: true, typescript: true }))
@@ -57,12 +58,20 @@ const JSONC: CodeLang = {
 // JSON5 has bare keys, single quotes and hex, which jsoncErrors would call
 // wrong: the same colours, and no claims about errors.
 const JSON5: CodeLang = { name: 'JSON5', parsed: false, load: JSONC.load }
+/** Another language's grammar, for its colours only: what it calls an error is
+ *  its own rule, not this file's. */
+const borrowed = (name: string, from: CodeLang): CodeLang => ({ name, parsed: false, load: from.load })
+// Prettier reads its bare-named file as JSON or as YAML.
+const PRETTIERRC = borrowed('JSON', JSON_)
 const CSS = parsed('CSS', async () => (await import('@codemirror/lang-css')).css())
 const HTML = parsed('HTML', async () => (await import('@codemirror/lang-html')).html())
+const SVELTE = borrowed('Svelte', HTML)
+const ASTRO = borrowed('Astro', HTML)
 const XML = parsed('XML', async () => (await import('@codemirror/lang-xml')).xml())
 const PYTHON = parsed('Python', async () => (await import('@codemirror/lang-python')).python())
 const MARKDOWN = parsed('Markdown', async () => (await import('@codemirror/lang-markdown')).markdown())
 const RUST = parsed('Rust', async () => (await import('@codemirror/lang-rust')).rust())
+const ZIG = borrowed('Zig', RUST)
 const CPP = parsed('C++', async () => (await import('@codemirror/lang-cpp')).cpp())
 const JAVA = parsed('Java', async () => (await import('@codemirror/lang-java')).java())
 const PHP = parsed('PHP', async () => (await import('@codemirror/lang-php')).php())
@@ -139,12 +148,12 @@ const BY_EXT: Record<string, CodeLang> = {
   '.ts': TS, '.mts': TS, '.cts': TS, '.tsx': TSX,
   '.json': JSON_, '.jsonc': JSONC, '.json5': JSON5, '.ipynb': JSON_,
   '.css': CSS, '.scss': SCSS, '.sass': SASS, '.less': LESS, '.styl': STYLUS,
-  '.html': HTML, '.xhtml': HTML, '.svelte': HTML, '.astro': HTML, '.vue': VUE,
+  '.html': HTML, '.xhtml': HTML, '.svelte': SVELTE, '.astro': ASTRO, '.vue': VUE,
   '.xml': XML, '.svg': XML,
   '.py': PYTHON, '.pyw': PYTHON,
   '.md': MARKDOWN, '.markdown': MARKDOWN, '.mdown': MARKDOWN, '.mkd': MARKDOWN, '.mkdn': MARKDOWN,
   '.rst': MARKDOWN, '.adoc': MARKDOWN,
-  '.rs': RUST, '.zig': RUST,
+  '.rs': RUST, '.zig': ZIG,
   '.cpp': CPP, '.cxx': CPP, '.cc': CPP, '.hpp': CPP, '.hh': CPP, '.hxx': CPP,
   '.c': C, '.h': C,
   '.m': OBJC, '.mm': OBJCPP,
@@ -205,7 +214,7 @@ const BY_NAME: Record<string, CodeLang> = {
   '.npmrc': PROPERTIES,
   '.editorconfig': PROPERTIES,
   '.env': PROPERTIES,
-  '.prettierrc': JSON_,
+  '.prettierrc': PRETTIERRC,
   // The tools that read these allow comments in them, so JSONC (#312).
   '.eslintrc': JSONC,
   '.eslintrc.json': JSONC,
