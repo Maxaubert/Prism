@@ -12,12 +12,13 @@
  * `ipcContract.test.ts`. That list only gets shorter, so a NEW channel starts
  * here. Done so far: the app version and
  * pickers (`open.ts`), the link opener (`links.ts`), the tile pictures
- * (`thumbs.ts`).
+ * (`thumbs.ts`), the folder icons (`folderIcons.ts`).
  *
  * `args` are what the PAGE sends. A main handler may declare its parameters
  * wider (`unknown`), which is how it stays a validator of what it was handed.
  */
 import { CALL } from './channels'
+import type { IconList, IconPick, IconSave } from './folderIconFiles'
 import type { ThumbWant, ThumbsWantReply } from './thumbTypes'
 
 /** One channel's arguments (as the page sends them) and its answer. */
@@ -33,6 +34,10 @@ export interface InvokeContract {
   [CALL.dialogPickFolder]: Shape<[], string | null>
   [CALL.dialogPickFiles]: Shape<[], string[]>
   [CALL.thumbsWant]: Shape<[tabId: string, gen: number, items: ThumbWant[]], ThumbsWantReply>
+  [CALL.folderIconPick]: Shape<[], IconPick>
+  [CALL.folderIconSave]: Shape<[png: Uint8Array], IconSave>
+  [CALL.folderIconFiles]: Shape<[], IconList>
+  [CALL.folderIconPrune]: Shape<[keep: string[]], number>
 }
 
 /** `ipcRenderer.send` / `ipcMain.on`: fire and forget. */

@@ -218,13 +218,13 @@ const api = {
   },
   /** Folder icons from a file (2026-10-31): the picked picture's bytes (never
    *  its path), null when cancelled, or why it cannot be one. */
-  pickFolderIcon: (): Promise<IconPick> => ipcRenderer.invoke(CALL.folderIconPick),
+  pickFolderIcon: (): Promise<IconPick> => invoke(CALL.folderIconPick),
   /** Keep the 64 px PNG the page drew; its id and data URL. */
-  saveFolderIcon: (png: Uint8Array): Promise<IconSave> => ipcRenderer.invoke(CALL.folderIconSave, png),
+  saveFolderIcon: (png: Uint8Array): Promise<IconSave> => invoke(CALL.folderIconSave, png),
   /** Every kept copy, `{ id: dataUrl }`, and whether every read worked. */
-  folderIconFiles: (): Promise<IconList> => ipcRenderer.invoke(CALL.folderIconFiles),
+  folderIconFiles: (): Promise<IconList> => invoke(CALL.folderIconFiles),
   /** Remove the kept copies not in `keep`. */
-  pruneFolderIcons: (keep: string[]): Promise<number> => ipcRenderer.invoke(CALL.folderIconPrune, keep),
+  pruneFolderIcons: (keep: string[]): Promise<number> => invoke(CALL.folderIconPrune, keep),
   /** Report the tab strip, for persistence only. The root wall is never
    *  rebuilt from a snapshot (it raced payloads in flight). */
   tabsChanged: (
