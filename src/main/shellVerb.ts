@@ -125,24 +125,6 @@ function reg(args: string[]): Promise<{ ok: boolean; out: string }> {
   return runReg(args, 10000)
 }
 
-/**
- * Should the verb be (re)written on this launch?
- *
- * THE ONE FACT WORTH STORING IS THE NO. Everything else can be read back from
- * the registry, and a marker saying "the default has been applied" recorded the
- * wrong thing: every upgrade runs the old uninstaller, which deletes the verb
- * keys, while userData survives - so the marker said done, the keys were gone,
- * and the verb had to be switched on by hand after every build.
- *
- * `saidNo` is honoured forever, which is the rule that stops a default
- * reapplying itself and making the switch a lie. Without it, an absent verb is
- * simply a verb to put back: a user who never touched the switch cannot tell an
- * upgrade from a fresh install and should not have to.
- */
-export function shouldWriteVerb(saidNo: boolean, installed: boolean): boolean {
-  return !saidNo && !installed
-}
-
 /** Is the verb registered, and pointing at this executable? */
 export async function verbInstalled(exe: string, run: RegistryRunner = reg): Promise<boolean> {
   for (const key of verbKeys()) {
@@ -182,7 +164,7 @@ export async function verbRegistered(
  * The labels changed on 2026-09-19 (#167) and again on 2026-10-26, and the
  * verb is on by default, so nearly every machine carries the old text. AN UPGRADE THROUGH THE INSTALLER
  * DOES NOT NEED THIS: the old uninstaller deletes the three keys on the way
- * (see `shouldWriteVerb`), the startup repair writes them back, and what it
+ * (see `shellVerbSetting.ts`), the startup repair writes them back, and what it
  * writes carries the current labels by construction. This is for the
  * registration that SURVIVES into a build with new words, which everything
  * else in this file leaves alone precisely because it works: an uninstaller

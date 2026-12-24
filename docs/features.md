@@ -4413,9 +4413,9 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   **THE TAB STRIP IS SAVED OFF MAIN** (owner, 2026-10-12: the app "stalled for like 5 seconds",
   first after an unpin, then on entering Downloads). A CPU profile of the owner's main process
   put every sample of a 3954 ms freeze in `writeFileSync` under `writeTabs`: the tab strip's
-  20 KB save, 400 ms after any tab change, waiting on a busy disk. `tabs.ts` `tabsWriter` now
-  writes it on libuv's pool and swaps it in with a rename; only the quit flush is synchronous,
-  and a write that lands after a newer one is dropped. `tabs.test.ts` holds both.
+  20 KB save, 400 ms after any tab change, waiting on a busy disk. `tabsSession.ts` (over
+  `latestWrite.ts`) now writes it on libuv's pool and swaps it in with a rename; only the quit flush is synchronous,
+  and a write that lands after a newer one is dropped. `latestWrite.test.ts` holds both.
   **ZIP WORK RUNS IN ITS OWN PROCESS** (owner, 2026-10-12: "handle this, create a plan then go
   ahead"; plan `docs/superpowers/plans/2026-10-12-zip-worker-plan.md`). adm-zip reads and
   writes a whole archive synchronously, so listing, previewing, renaming, deleting, adding or

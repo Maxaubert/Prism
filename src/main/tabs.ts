@@ -1,7 +1,6 @@
 import { containerSync } from './archiveBrowse'
 import { isLocalFixed } from './driveKinds'
 import { readFileSync } from 'fs' // own-fs: tabs.json, Prism's own file in userData
-import { latestWriter } from './latestWrite'
 import { userFs } from './userFs'
 import { isAbsolute } from 'path'
 import { isBinPlace } from '@shared/binPlace'
@@ -246,28 +245,5 @@ export function readSessionRaw(path: string): string | null {
     return readFileSync(path, 'utf8')
   } catch {
     return null
-  }
-}
-
-/**
- * THE TAB STRIP IS SAVED OFF THE MAIN THREAD (owner, 2026-10-12: the app
- * "stalled for like 5 seconds"). `writeFileSync` on the debounce held main for
- * 3954 ms writing a 20 KB file while Windows had the disk busy (MEASURED, a
- * CPU profile of the owner's main process: every sample of the stall was in
- * writeFileUtf8 under writeTabs). `write` hands the bytes to libuv's thread
- * pool and swaps them in with a rename, so a slow disk delays the file, never
- * the app, and a crash mid-write leaves the old file whole. Only `flushSync`,
- * at quit, still waits: a lost last write is a strip that never comes back.
- * Writes run one at a time and the newest lands last (`latestWriter`).
- */
-export function tabsWriter(path: () => string): {
-  write: (state: SavedTabs) => Promise<void>
-  flushSync: (state: SavedTabs) => void
-} {
-  const file = latestWriter(path)
-  return {
-    write: (state) => file.write(JSON.stringify(state)),
-    // sync-ok: the quit flush (window close)
-    flushSync: (state) => file.flushSync(JSON.stringify(state))
   }
 }

@@ -74,6 +74,12 @@ export function createShellVerbSetting(
           }
           return true
         }
+        // THE ONE FACT WORTH STORING IS THE NO. Every upgrade runs the old
+        // uninstaller, which deletes the verb's keys, while userData survives:
+        // a marker saying "the default has been applied" said done over an
+        // empty registry, and the verb had to be switched on by hand after
+        // every build. So an absent verb is put back, unless the user said no,
+        // which is honoured forever.
         if (!options.automatic || (await deps.saidNo())) return false
         // Preserve a working registration owned by another installed copy.
         // What install writes carries the current labels by construction.
