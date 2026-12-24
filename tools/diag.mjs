@@ -12,46 +12,32 @@
 //   npm run diag -- --kinds page-stall,main-lag
 //   npm run diag -- --dir <logs folder> any folder holding a diag.jsonl
 //   npm run diag -- --n 50              how many problems (default 20)
-//   npm run diag -- --agent             the agent indicator's timeline: hooks,
-//                                       titles, marks and why, restores, tabs
-//   npm run diag -- --agent --tab t3    one tab's
+//   npm run diag -- --tab t3            one tab's lines (and those of no tab)
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { AGENT, isContext, isProblem, noteSummary, opSummary } from './lib/diagProblems.mjs'
+import { isContext, isProblem, noteSummary, opSummary, sinceMs } from './lib/diagProblems.mjs'
 
 const APPS = { prism: 'Prism' }
-/** The crumbs and lines an agent timeline (`--agent`) shows beside them. */
-const AGENT_CRUMBS = new Set(['tab-open', 'tab-close', 'tab-switch', 'shell-spawn', 'shell-exit'])
-const inAgentTimeline = (l) => AGENT.has(l.k) || l.k === 'session' || l.k === 'quit' || l.k === 'mark' || (l.k === 'crumb' && AGENT_CRUMBS.has(l.a))
 const CRUMBS_BEFORE = 5
 /** A crumb older than this before a problem says nothing about it. */
 const CRUMB_WINDOW_MS = 120_000
 
 function args(argv) {
-  const out = { app: 'prism', since: null, all: false, kinds: null, dir: null, n: 20, agent: false, tab: null }
+  const out = { app: 'prism', since: null, all: false, kinds: null, dir: null, n: 20, tab: null }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
     const next = () => argv[++i]
     if (a === '--app') out.app = next()
-    else if (a === '--since') out.since = next()
+    else if (a === '--since') out.since = next() ?? ''
     else if (a === '--all') out.all = true
     else if (a === '--kinds') out.kinds = new Set(next().split(','))
     else if (a === '--dir') out.dir = next()
     else if (a === '--n') out.n = Number(next()) || 20
-    else if (a === '--agent') out.agent = true
     else if (a === '--tab') out.tab = next()
     else if (a === '--help' || a === '-h') out.help = true
   }
   return out
-}
-
-/** "10m" as ms; null for nothing or nonsense. */
-function duration(s) {
-  const m = /^(\d+(?:\.\d+)?)(ms|s|m|h|d)?$/.exec(s ?? '')
-  if (!m) return null
-  const unit = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2] ?? 'm']
-  return Number(m[1]) * unit
 }
 
 function logDir(o) {
@@ -125,16 +111,6 @@ function summary(l) {
       const { a, ...rest } = f
       return `${a} ${Object.keys(rest).length ? JSON.stringify(rest) : ''}`.trim()
     }
-    case 'agent-hook':
-      return `${l.id} ${l.state}${l.kind ? ` (${l.kind})` : ''}${l.repeats ? ` x${l.repeats} more` : ''}`
-    case 'agent-title':
-      return `${l.id} title ${l.state}${l.agent ? ` (${l.agent})` : ''}`
-    case 'agent-mark': {
-      const held = (l.held ?? []).filter((m) => m !== l.to)
-      return `${l.id} ${l.from} -> ${l.to}${held.length ? ` (holds ${held.join(', ')})` : ''}: ${l.why}${l.restored !== undefined ? `, ${(l.restored / 1000).toFixed(1)}s after restore` : ''}`
-    }
-    case 'agent-restore':
-      return `${l.id} restored with resume in ${l.cwd ?? '?'}`
     default:
       return JSON.stringify(f)
   }
@@ -157,13 +133,13 @@ function main() {
     console.log(head.slice(0, end).join('\n').replace(/^\/\/ ?/gm, ''))
     return
   }
+  const since = sinceMs(o.since)
   const dir = logDir(o)
   const all = readLines(dir)
   if (all.length === 0) {
     console.log(`No diagnostics log in ${dir}`)
     return
   }
-  const since = duration(o.since)
   const from = since === null ? -Infinity : Date.now() - since
   const lines = all.filter((l) => l._ms >= from)
   const sessions = lines.filter((l) => l.k === 'session')
@@ -174,12 +150,9 @@ function main() {
 
   // A line of no tab (a session, a mark) stays in a tab's view.
   const ofTab = (x) => !o.tab || x.id === undefined || x.id === o.tab
-  if (o.all || o.agent) {
-    // A tab's capped flood (#152): how many lines before this one were not written.
-    const dropped = (l) => (AGENT.has(l.k) && l.dropped ? `  [${l.dropped} dropped before]` : '')
-    const shown = lines.filter((x) => (o.kinds ? o.kinds.has(x.k) : !o.agent || inAgentTimeline(x)) && ofTab(x))
-    if (o.agent && !shown.some((x) => AGENT.has(x.k))) console.log('No agent indicator lines here (an app older than #152 writes none).\n')
-    for (const l of shown) console.log(`${clock(l._ms)}  ${String(l.src ?? '?').padEnd(4)}  ${l.k.padEnd(14)}  ${summary(l)}${dropped(l)}`)
+  if (o.all) {
+    const shown = lines.filter((x) => (!o.kinds || o.kinds.has(x.k)) && ofTab(x))
+    for (const l of shown) console.log(`${clock(l._ms)}  ${String(l.src ?? '?').padEnd(4)}  ${l.k.padEnd(14)}  ${summary(l)}`)
     return
   }
 
@@ -197,4 +170,9 @@ function main() {
   }
 }
 
-main()
+try {
+  main()
+} catch (e) {
+  console.error(e.message)
+  process.exitCode = 1
+}

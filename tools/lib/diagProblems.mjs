@@ -22,9 +22,6 @@ export const PROBLEMS = new Set([
   'mark'
 ])
 
-/** The agent indicator's record (#152): not problems, the context for one. */
-export const AGENT = new Set(['agent-hook', 'agent-title', 'agent-mark', 'agent-restore'])
-
 /**
  * A problem: one of PROBLEMS, a `-slow` kind, an operation that failed (not
  * one the user cancelled, nor a copy a newer copy replaced), or a note that
@@ -49,10 +46,21 @@ export const hiddenStall = (l) => (l.k === 'page-stall' || l.k === 'window-slow'
  *  wake took, each Win+E press, standby and the quit's reason. Context. */
 export const LAUNCH = new Set(['session', 'startup', 'win-e', 'second-instance', 'standby', 'quit', 'lock-lost'])
 
-/** Context shown before a problem: the crumbs, the marks' moves, and every
- *  operation's outcome, so a note shows the operation it came from. */
-export const isContext = (l) =>
-  l.k === 'crumb' || l.k === 'op' || l.k === 'agent-mark' || l.k === 'agent-restore' || LAUNCH.has(l.k)
+/** Context shown before a problem: the crumbs and every operation's
+ *  outcome, so a note shows the operation it came from. */
+export const isContext = (l) => l.k === 'crumb' || l.k === 'op' || LAUNCH.has(l.k)
+
+/**
+ * `--since` as milliseconds ("10m", "2h"; a bare number is minutes), or null
+ * when it was not given. A value it cannot read throws: showing the whole log
+ * instead would make old problems look recent.
+ */
+export function sinceMs(s) {
+  if (s === null || s === undefined) return null
+  const m = /^(\d+(?:\.\d+)?)(ms|s|m|h|d)?$/.exec(s)
+  if (!m) throw new Error(`--since "${s}" is not a time. Write a number and s, m, h or d, like 10m.`)
+  return Number(m[1]) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2] ?? 'm']
+}
 
 /** An `op` line, said briefly. */
 export function opSummary(l) {
