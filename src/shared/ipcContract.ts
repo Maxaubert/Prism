@@ -7,8 +7,10 @@
  *
  * Migrated area by area. A channel NOT listed here is still called and
  * handled with the plain `ipcRenderer`/`ipcMain`; moving it in means adding
- * its row and switching its two ends to the typed wrappers (the preload's
- * `invoke`/`send`, main's `ipc/typed.ts`). Done so far: the app version and
+ * its row, switching its two ends to the typed wrappers (the preload's
+ * `invoke`/`send`, main's `ipc/typed.ts`) and taking it off the list in
+ * `ipcContract.test.ts`. That list only gets shorter, so a NEW channel starts
+ * here. Done so far: the app version and
  * pickers (`open.ts`), the link opener (`links.ts`), the tile pictures
  * (`thumbs.ts`).
  *

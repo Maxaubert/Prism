@@ -86,9 +86,12 @@ import type {
 } from '@shared/types'
 
 // The typed bridge the renderer uses. Kept small and stable; prism-core consumes
-// `mediaUrl` + the open payload, nothing app-specific. Every channel is named
-// through `@shared/channels` and every answer typed from `@shared/ipcTypes`
-// (or its feature file), so main and this file cannot drift apart.
+// `mediaUrl` + the open payload, nothing app-specific. Every channel is NAMED
+// through `@shared/channels`, so a name cannot differ between main and this
+// file. The SHAPES are checked on both sides only for a channel in
+// `@shared/ipcContract`, asked through `invoke`/`send` below. Every other call
+// here states its answer by hand and nothing checks it against main's handler;
+// `ipcContract.test.ts` lists those, and the list only gets shorter.
 
 /** Whether these bytes are a picture to the decoder the clipboard write uses.
  *  A plain byte array: the sandbox has no Node buffers (measured, Electron 45:
