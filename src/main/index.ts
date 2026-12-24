@@ -37,7 +37,7 @@ import { userPaths } from './paths'
 import { haveInstanceLock } from './instanceLock'
 import { startDiagnostics, type Diagnostics } from 'prism-term-core/main/diagnostics'
 import { withStackPolicy } from 'prism-term-core/main/diagIpc'
-import { LONG_WAIT_CHANNELS } from './diagChannels'
+import { LONG_WAIT_CHANNELS, OPAQUE_CHANNELS } from './diagChannels'
 import { mainCrumb } from './diagCrumb'
 import { binListing } from './binList'
 import { binDirs } from './binRoots'
@@ -862,7 +862,8 @@ if (!haveInstanceLock()) {
       if (E2E) e2eOpenedPaths.push(dir)
       else void shell.openPath(dir)
     },
-    longWaitChannels: [...LONG_WAIT_CHANNELS],
+    longWaitChannels: LONG_WAIT_CHANNELS,
+    opaqueChannels: OPAQUE_CHANNELS,
     powerMonitor: () => powerMonitor,
     // The `memory` crumb every five minutes and `mem-high` (perf review,
     // 2026-10-28): the core had them since 2026-10-16, but Prism never passed

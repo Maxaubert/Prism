@@ -34,8 +34,11 @@ export interface DiagnosticsDeps {
   /** Show the log folder (Settings' Open folder). */
   openFolder(dir: string): void
   /** The host's channels that wait on the user or a download: never
-   *  `ipc-slow`, never in `inflight` (`ipcTiming`'s `LONG_WAIT`). */
-  longWaitChannels?: string[]
+   *  `ipc-slow`, never in `inflight` (`ipcTiming`'s `longWait`). */
+  longWaitChannels?: readonly string[]
+  /** The host's channels whose arguments are logged by kind and size only
+   *  (`ipcTiming`'s `opaque`). */
+  opaqueChannels?: readonly string[]
   /** Electron's `powerMonitor`, as a getter: it cannot be used before the
    *  app is ready, so it is hooked in `watchWindow`. Its `suspend` and
    *  `resume` keep a sleep from being logged as a lag. */
@@ -102,7 +105,11 @@ export function startDiagnostics(deps: DiagnosticsDeps): Diagnostics {
     ...(deps.sessionFields ?? {})
   })
 
-  const timing = timeIpcMain(deps.ipcMain, log, { longWait: deps.longWaitChannels })
+  const opaque = new Set<string>(deps.opaqueChannels)
+  const timing = timeIpcMain(deps.ipcMain, log, {
+    longWait: deps.longWaitChannels,
+    opaque: (ch) => opaque.has(ch)
+  })
   /** Every window watched, by its page's id: the stack is asked of the page
    *  that stopped beating, never of whichever window came last (2026-10-29). */
   const wins = new Map<number, DiagWindow>()
