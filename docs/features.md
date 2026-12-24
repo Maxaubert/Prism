@@ -178,8 +178,10 @@ changing a feature: each entry records what the owner decided, why, and what hol
   `src/renderer/src/lib/drag/dragInFlight.test.ts`.
 - **The list scrollbar ends a thumb drag when it loses the pointer** (audit #37). Held by
   `src/renderer/src/components/browse/OverlayScrollbar.test.ts`.
-- **The showcase tools name a missing control or missing ffprobe** (audit #96, #97). Held by
-  `tools/lib/captureGuard.test.mjs` and `tools/lib/durationOf.test.mjs`.
+- **The trailer script names a missing control** (audit #96). Held by `tools/lib/captureGuard.test.mjs`.
+  The older shot list, take picker and film generator (`shots.mjs`, `stage.mjs`, `films.mjs`) drove the
+  file tree that left on 2026-10-26, so they were deleted on 2026-12-24. `media.mjs`, `showcase.mjs`,
+  `cut.mjs` and `peek.mjs` stay.
 ## Audit wave A, safety (2026-11-21)
 
 - **Undo's shell restore reads paths as data** (audit #1): `shellRestore` no longer builds file names into the

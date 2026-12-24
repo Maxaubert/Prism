@@ -13,7 +13,7 @@
  *
  *   node tools/showcase/media.mjs      # build the folder it browses (once)
  *   node tools/showcase/showcase.mjs   # shoot   → .demo/raw.mp4 + marks.json
- *   node tools/showcase/trailer.mjs    # cut     → docs/media/showcase.mp4 + .gif
+ *   node tools/showcase/cut.mjs        # cut     → videos/prism-showcase/assets
  *
  * Takes about 40 seconds, and the window sits on top while it runs.
  */
