@@ -35,6 +35,7 @@ const VIDEOLAN = 'code.videolan.org'
 
 const CHROMAPRINT = '3b38c100022bdfb49be7797c4828a476f1621d55'
 const GLIB = '5cf924587ed152260d85c6ca8733546bcad5ee42'
+const PANGO = '6bd640fdbdfe4d751cc17e0fff25caa6a372d303'
 const PCRE2 = '49d26bca00694ae940adde6d8bd056d8bfc168fa'
 const CURL = 'd999cc6c6bb1f73ca60593355e522f97240317ad'
 const OPENMPT = 'ad7ba02b3fd1212e65cca02c41476af4368491ce'
@@ -193,7 +194,11 @@ const FFMPEG = [
   ['OpenJPEG', gh('uclouvain/openjpeg', '8314119b067c0fc77834731168daaebd379fdb12', 'LICENSE')],
   ['OpenSSL', gh('openssl/openssl', 'openssl-3.6.5', 'LICENSE.txt')],
   ['Opus', gh('xiph/opus', 'f1afc4222aff7c5456d27581ec618ae64158fbe1', 'COPYING')],
-  ['Pango', gh('GNOME/pango', '6bd640fdbdfe4d751cc17e0fff25caa6a372d303', 'COPYING')],
+  ['Pango', gh('GNOME/pango', PANGO, 'COPYING')],
+  ['Emoji scanner (in Pango; Apache 2.0, and Chromium\'s BSD licence as in libpsl)', [
+    ...head(gh('GNOME/pango', PANGO, 'pango/emoji_presentation_scanner.c')),
+    ...head(gh('GNOME/pango', PANGO, 'pango/pango-emoji.c'))
+  ]],
   ['PCRE2', gh('PCRE2Project/pcre2', PCRE2, 'LICENCE.md')],
   ['SLJIT (in PCRE2)', gh('zherczeg/sljit', '23d64b71b8f5fa51d774a01459770f7e1b68d371', 'LICENSE')],
   ['Pixman', gl('gitlab.freedesktop.org', 'pixman/pixman', 'b88b92e512a33a222e08352e87ff90a57d33c7b5', 'COPYING')],
@@ -296,8 +301,10 @@ function crateLicences(tgz) {
   return out
 }
 
-/** The first comment of a C source, with its markers taken off. */
-function firstComment(source) {
+/** The first comment of a C source, with its markers taken off. A generated
+ *  file (Ragel) has `#line` lines before it. */
+function firstComment(generated) {
+  const source = generated.replace(/^(?:#line .*\n)+/, '')
   const block = /^\s*\/\*([\s\S]*?)\*\//.exec(source)
   if (block) return block[1].replace(/^[ \t]*\*+ ?/gm, '')
   const lines = /^(?:\s*\/\/.*\n)+/.exec(source)

@@ -1317,9 +1317,10 @@ place".
 - **ffmpeg 9.1, with no GPL-only library in it** (2026-12-24, owner decision). The 9.0.1 build held FFTW
   (inside Chromaprint) and parts of ZVBI, which are GPL. The new build has neither, and is 27 MB bigger
   unpacked. It brings a VapourSynth reader (it runs scripts), an SVG decoder and a libcurl protocol, and no
-  file reaches them: `ffmpegInput.ts` allows the `file` protocol only, keeps `vapoursynth` off the list, and
-  drops `image2` for a `.svg` name, because `image2` picks its decoder by name. A JPEG that holds more
-  pictures (phones store a gain map so) now opens as `jpeg_mpf` and gives its main picture. KNOWN LIMIT: when
+  file reaches them: `ffmpegInput.ts` allows the `file` protocol only, keeps `vapoursynth` off the formats, and
+  lists every decoder but `librsvg` (`image2` and a song's APE tag pick a decoder by name, so the list of formats
+  alone did not hold it). KNOWN LIMIT: ffprobe gives up on a song whose APE tag holds an SVG cover, so Prism gets no
+  facts about it. A JPEG that holds more pictures (phones store a gain map so) now opens as `jpeg_mpf` and gives its main picture. KNOWN LIMIT: when
   the index of those pictures is damaged, ffmpeg now refuses the file, or cuts the picture when the index
   gives a size that is too small, so its thumbnail or copy fails or is cut; the viewer is Chromium's and still
   shows it. HDR film for the phone comes out DARKER on the GPU route (libplacebo), measured on grey steps, 0

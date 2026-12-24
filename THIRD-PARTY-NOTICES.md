@@ -43,9 +43,10 @@ is under the GPL alone (checked 2026-12-24).
 - **Two licences, one chosen**: Zstandard is BSD or GPL v2, used here under BSD. Mbed TLS is
   Apache-2.0 or GPL v2 or later, used under Apache-2.0. Cairo is LGPL v2.1 or MPL 1.1, used under
   the LGPL.
-- **LGPL** (v2.1 or later, or v3): libiconv, FriBidi, GMP, libssh, libbluray, libudfread, Game
-  Music Emu, LAME, TwoLAME, SoX Resampler, libplacebo, OpenAL Soft, Chromaprint, aribb24, GLib with
-  proxy-libintl, Pango, librsvg, and the VapourSynth headers (VapourSynth itself is not included).
+- **LGPL** (v2 or later, v2.1 or later, or v3): libiconv, FriBidi, GMP, libssh, libbluray,
+  libudfread, Game Music Emu, LAME, TwoLAME, SoX Resampler, libplacebo, OpenAL Soft, Chromaprint,
+  aribb24, GLib with proxy-libintl, Pango (its emoji scanner is Apache-2.0), librsvg, and the VapourSynth
+  headers (VapourSynth itself is not included).
   Because aribb24 and GMP are LGPL v3, the build is configured with `--enable-version3`, which puts
   ffmpeg's own code under LGPL v3 or later.
 - **GPL v3 with the GCC Runtime Library Exception**: GCC's own runtime libraries.
