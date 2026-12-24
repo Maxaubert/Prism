@@ -4,10 +4,12 @@
 
 import { clamp } from '../clamp'
 import {
-  bandRanges,
+  approach,
+  bandRangesFor,
   bandValue,
   makeBands,
   bandColor,
+  fade,
   rgba,
   shape,
   sweep,
@@ -40,20 +42,24 @@ function makeRingBands(half: number, normalize = 0.45, smoothPasses = 3): {
   return {
     vals,
     update(d, o) {
+      // The bins were chosen at 44.1 kHz; another output rate spaces them differently.
+      const toBin = 44100 / d.sampleRate
+      const react = approach(REACTION, d.step)
+      const fall = fade(0.995, d.step)
       for (let m = 0; m < half; m++) {
         const frac = m / half
-        const bin = 2 + Math.floor(Math.pow(frac, 1.5) * 430)
+        const bin = Math.max(1, Math.round((2 + Math.floor(Math.pow(frac, 1.5) * 430)) * toBin))
         const raw = d.freq[Math.min(d.freq.length - 1, bin)] / 255
 
         // Absolute: real dynamics, but leaves the quiet bands as stubs.
         const absolute = Math.pow(raw, CONTRAST) * (1 + frac * TILT) * LEVEL * RESPONSIVENESS
         // Normalised against each band's own recent peak: even all the way round,
         // but flat and lifeless on its own.
-        peaks[m] = Math.max(raw, peaks[m] * 0.995)
+        peaks[m] = Math.max(raw, peaks[m] * fall)
         const norm = (raw / Math.max(peaks[m], 0.06)) * clamp(raw * 6, 0, 1) * 0.28
 
         const target = (absolute * (1 - normalize) + norm * normalize) * o.sensitivity
-        cur[m] += (target - cur[m]) * REACTION
+        cur[m] += (target - cur[m]) * react
       }
 
       // Couple each ray to its neighbours: a 1-2-1 kernel, so when one band
@@ -146,23 +152,22 @@ const P_ICE = ['#eafcff', '#8fd6ff', '#3f6dff']
 // ---- Drop-burst variants -------------------------------------------------
 //
 // The Halo ring fires one of these when a drop lands (see the `ripples` style).
-// A burst is just {kind, age}; age runs 0->1 (past 1 for the staggered ones) at
-// the per-kind speed below, and the draw switch turns age into the visual. The
-// numbers here are what the gear panel's 1-10 row selects.
+// A burst is just {kind, age}; age runs 0->1 at the per-kind speed below, and the
+// draw switch turns age into the visual. Nothing in the app picks a variant any
+// more, but a number saved long ago (`prism.viz.drop`) still selects one.
 
 export const DEFAULT_DROP_STYLE = 1
-// The combo variant: the shockwave (1) on beats/drops PLUS a continuous
+// The combo variant: the shockwave (1) on a drop PLUS a continuous
 // bass-reactive centre bloom - handled specially in the ripples style.
 export const COMBO_DROP_STYLE = 11
 
-// How fast each variant advances (per frame). All live one unit (age 0->1).
+// How fast each variant advances (per 60 Hz frame). All live one unit (age 0->1).
 // 1 shockwave, 2 fill, 3 core bloom, 4 nova, 5 implosion, 6 halo, 7 sweep,
 // 8 pulse, 9 starburst, 10 ignite.
 const DROP_SPEED: Record<number, number> = {
   1: 0.02, 2: 0.03, 3: 0.026, 4: 0.035, 5: 0.022,
   6: 0.03, 7: 0.02, 8: 0.045, 9: 0.03, 10: 0.045
 }
-const DROP_MAXAGE: Record<number, number> = {}
 
 const easeOutQuart = (x: number): number => 1 - Math.pow(1 - x, 4)
 const easeOutCubic = (x: number): number => 1 - Math.pow(1 - x, 3)
@@ -205,8 +210,7 @@ function glowRing(
 }
 
 /** Draw one drop burst. cx/cy is the centre, R the inner-ring radius, minD the
- *  frame's short side. `age` is 0->1 (or beyond for kind 8). `p` is the power:
- *  ~0.5 for the per-beat pulse, 1 for a full drop.
+ *  frame's short side. `age` is 0->1.
  *
  *  Everything is drawn additively with feathered gradient edges and a struck
  *  brightness envelope, so a burst reads as a pulse of light blooming and fading
@@ -219,12 +223,10 @@ function drawDropBurst(
   R: number,
   o: VizOpts,
   kind: number,
-  age: number,
-  p: number
+  age: number
 ): void {
   const a = clamp(age, 0, 1)
   const col = o.accent
-  const sz = 0.55 + 0.45 * p // how far the outward variants travel
   const g = strike(a) // brightness envelope: quick attack, smooth decay
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
@@ -236,9 +238,9 @@ function drawDropBurst(
       // Shockwave: a crisp ring races out from the halo rim (not the centre),
       // thinning and fading as it goes.
       const e = easeOutQuart(a)
-      const r = R + e * minD * 0.9 * sz
+      const r = R + e * minD * 0.9
       const fade = 1 - a
-      ctx.strokeStyle = rgba(col, fade * 0.9 * p)
+      ctx.strokeStyle = rgba(col, fade * 0.9)
       ctx.lineWidth = Math.max(1, minD * 0.02 * fade)
       ctx.beginPath()
       ctx.arc(cx, cy, r, 0, TAU)
@@ -250,7 +252,7 @@ function drawDropBurst(
       const rad = R * easeOutQuart(clamp(a * 1.5, 0, 1))
       const edge = minD * 0.02
       const grad = ctx.createRadialGradient(cx, cy, Math.max(0, rad - edge), cx, cy, rad + edge)
-      const al = (1 - a) * 0.6 * p
+      const al = (1 - a) * 0.6
       grad.addColorStop(0, rgba(col, al))
       grad.addColorStop(0.7, rgba(col, al))
       grad.addColorStop(1, rgba(col, 0))
@@ -264,7 +266,7 @@ function drawDropBurst(
       // Core bloom: a hot orb ignites at the centre and swells to a soft glow.
       const rad = R * (0.2 + easeOutCubic(a) * 1.15)
       const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, rad))
-      const al = g * 0.95 * p
+      const al = g * 0.95
       grad.addColorStop(0, rgba(col, al))
       grad.addColorStop(0.35, rgba(col, al * 0.55))
       grad.addColorStop(0.75, rgba(col, al * 0.18))
@@ -278,7 +280,7 @@ function drawDropBurst(
     case 4: {
       // Nova: tapered beams lance out radially past the rays and draw back.
       const N = 32
-      const reach = R + minD * 0.36 * sz * Math.sin(easeOutCubic(a) * Math.PI)
+      const reach = R + minD * 0.36 * Math.sin(easeOutCubic(a) * Math.PI)
       ctx.lineWidth = Math.max(1, minD * 0.007)
       for (let k = 0; k < N; k++) {
         const ang = (k / N) * TAU
@@ -289,7 +291,7 @@ function drawDropBurst(
         const x1 = cx + ca * reach
         const y1 = cy + sa * reach
         const lg = ctx.createLinearGradient(x0, y0, x1, y1)
-        lg.addColorStop(0, rgba(col, (1 - a) * 0.85 * p))
+        lg.addColorStop(0, rgba(col, (1 - a) * 0.85))
         lg.addColorStop(1, rgba(col, 0))
         ctx.strokeStyle = lg
         ctx.beginPath()
@@ -304,12 +306,12 @@ function drawDropBurst(
       if (a < 0.72) {
         const e = easeOutCubic(a / 0.72)
         const r = minD * 0.62 * (1 - e)
-        glowRing(ctx, cx, cy, r, minD * (0.015 + 0.02 * e), col, (0.3 + 0.7 * e) * 0.95 * p)
+        glowRing(ctx, cx, cy, r, minD * (0.015 + 0.02 * e), col, (0.3 + 0.7 * e) * 0.95)
       } else {
         const b = (a - 0.72) / 0.28
         const rad = R * (0.3 + b * 1.1)
         const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, rad))
-        const al = (1 - b) * 0.95 * p
+        const al = (1 - b) * 0.95
         grad.addColorStop(0, rgba(col, al))
         grad.addColorStop(0.5, rgba(col, al * 0.4))
         grad.addColorStop(1, rgba(col, 0))
@@ -323,7 +325,7 @@ function drawDropBurst(
     case 6: {
       // Halo: the ring itself flares - a bright soft aura pulses in place on the
       // rim and fades, without travelling.
-      glowRing(ctx, cx, cy, R * 1.04, minD * (0.015 + 0.02 * g), col, g * 0.95 * p)
+      glowRing(ctx, cx, cy, R * 1.04, minD * (0.015 + 0.02 * g), col, g * 0.95)
       break
     }
     case 7: {
@@ -335,7 +337,7 @@ function drawDropBurst(
       for (let s = 0; s < segs; s++) {
         const f = s / segs
         const a0 = head - f * tail
-        ctx.strokeStyle = rgba(col, (1 - f) * (1 - f) * (1 - a) * 0.95 * p)
+        ctx.strokeStyle = rgba(col, (1 - f) * (1 - f) * (1 - a) * 0.95)
         ctx.beginPath()
         ctx.arc(cx, cy, R, a0 - tail / segs - 0.01, a0)
         ctx.stroke()
@@ -346,7 +348,7 @@ function drawDropBurst(
       // Pulse: a bright core disc throbs once at the centre - a heartbeat.
       const rad = R * (0.16 + g * 0.5)
       const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, rad))
-      const al = g * 0.95 * p
+      const al = g * 0.95
       grad.addColorStop(0, rgba(col, al))
       grad.addColorStop(0.6, rgba(col, al * 0.4))
       grad.addColorStop(1, rgba(col, 0))
@@ -359,7 +361,7 @@ function drawDropBurst(
     case 9: {
       // Starburst: sharp tapered blades stab out radially and retract.
       const N = 12
-      const len = minD * 0.32 * sz * Math.sin(easeOutCubic(a) * Math.PI)
+      const len = minD * 0.32 * Math.sin(easeOutCubic(a) * Math.PI)
       const wide = minD * 0.022 * (1 - a * 0.4)
       for (let k = 0; k < N; k++) {
         const ang = (k / N) * TAU
@@ -372,7 +374,7 @@ function drawDropBurst(
         const baseX = cx + ca * R
         const baseY = cy + sa * R
         const lg = ctx.createLinearGradient(baseX, baseY, tipX, tipY)
-        lg.addColorStop(0, rgba(col, (1 - a * 0.5) * 0.9 * p))
+        lg.addColorStop(0, rgba(col, (1 - a * 0.5) * 0.9))
         lg.addColorStop(1, rgba(col, 0))
         ctx.fillStyle = lg
         ctx.beginPath()
@@ -388,8 +390,8 @@ function drawDropBurst(
       // Ignite: the ring discharges - a bright band flares just past the rim and
       // fades fast, a short sharp burst rather than a travelling wave.
       const e = easeOutQuart(a)
-      const r = R * (1.0 + e * 0.4 * sz)
-      glowRing(ctx, cx, cy, r, minD * 0.03 * (1 - a * 0.5), col, (1 - a) * (1 - a) * 0.95 * p)
+      const r = R * (1.0 + e * 0.4)
+      glowRing(ctx, cx, cy, r, minD * 0.03 * (1 - a * 0.5), col, (1 - a) * (1 - a) * 0.95)
       break
     }
   }
@@ -476,7 +478,7 @@ export const VIZ_STYLES: VizStyle[] = [
         for (let i = 0; i < n; i++) {
           const v = clamp(b.values[i], 0, 1)
           // Fall fast enough to actually reach the centre line between hits.
-          peak[i] = Math.max(peak[i] - 0.022, v)
+          peak[i] = Math.max(peak[i] - 0.022 * d.step, v)
           const off = Math.max(o.dpr, peak[i] * reach)
           const x = i * slot + (slot - bw) / 2
           const col = bandColor(o, i / (n - 1), d.t)
@@ -594,12 +596,14 @@ export const VIZ_STYLES: VizStyle[] = [
     blurb: 'A smooth filled band that swells with the mix.',
     create() {
       const n = 56
-      const ranges = bandRanges(n, 30, 16000)
+      const rangesAt = bandRangesFor(n, 16000)
       const v = new Float32Array(n)
       return (ctx, W, H, d, o) => {
         const mid = H / 2
+        const ranges = rangesAt(d.sampleRate)
+        const react = approach(0.18, d.step)
         for (let i = 0; i < n; i++) {
-          v[i] += (shape(bandValue(d.freq, ranges[i]), i, n, o) - v[i]) * 0.18
+          v[i] += (shape(bandValue(d.freq, ranges[i]), i, n, o) - v[i]) * react
         }
         let a = v
         for (let pass = 0; pass < 3; pass++) {
@@ -647,7 +651,7 @@ export const VIZ_STYLES: VizStyle[] = [
   {
     id: 'ripples',
     name: 'Bass Ripples',
-    blurb: 'Rings fire on every kick and spread through a spectrum halo.',
+    blurb: 'A spectrum halo that sends out a ring on every drop.',
     create() {
       // Mirrored and shaped like the Filesmith ring. Unmirrored, bass and treble
       // sit on opposite sides and the outline reads lopsided; with per-band
@@ -658,14 +662,12 @@ export const VIZ_STYLES: VizStyle[] = [
       // Slightly less coupling than before (3 passes), so individual bars keep a
       // touch more of their own movement instead of fully melting together.
       const bands = makeRingBands(HALF, 0.55, 3)
-      // The selected variant IS the ring's pulse: a modest burst fires on every
-      // beat ("all spots"), and a full-power one on a drop. `power` scales each.
-      const bursts: Array<{ kind: number; age: number; power: number }> = []
+      // The selected variant fires once on a drop, and only on a drop.
+      const bursts: Array<{ kind: number; age: number }> = []
       let dropArmed = true // rearms between drops so one drop fires one ring
       let flash = 0 // decaying core flare, spikes on a drop
       let bassBloom = 0 // combo variant: bass-reactive centre glow
-      let bassRef = 0 // slow sub-bass baseline for the kick detector (all variants)
-      let lastPreview: number | undefined // fire a burst whenever this nonce changes
+      let bassRef = 0 // slow sub-bass baseline for the combo's kick detector
       return (ctx, W, H, d, o) => {
         const cx = W / 2
         const cy = H / 2
@@ -679,10 +681,10 @@ export const VIZ_STYLES: VizStyle[] = [
         const kind = combo ? 1 : selected
 
         // Kick detector: a sharp rise in sub-bass (~40-95 Hz, where the drum lives)
-        // gated by an absolute presence floor. The ring fires on real drum hits
-        // only - the old broad bass transient (d.beat) tripped on guitar strings
-        // and filtered build-up noise, firing rings constantly. Sub-bass has almost
-        // no guitar energy, and a build/sweep before a drop has no sub-bass either,
+        // gated by an absolute presence floor. The combo's centre bloom thumps to
+        // real drum hits only: the old broad bass transient (d.beat) tripped on
+        // guitar strings and filtered build-up noise. Sub-bass has almost no
+        // guitar energy, and a build/sweep before a drop has no sub-bass either,
         // so this stays quiet through both.
         const binHz = d.sampleRate / 2048
         const slo = Math.max(1, Math.round(40 / binHz))
@@ -690,7 +692,7 @@ export const VIZ_STYLES: VizStyle[] = [
         let sub = 0
         for (let b = slo; b <= shi; b++) sub += d.freq[b]
         sub = sub / (shi - slo + 1) / 255
-        bassRef += (sub - bassRef) * 0.04
+        bassRef += (sub - bassRef) * approach(0.04, d.step)
         const rise = clamp((sub - bassRef) * 5, 0, 1)
         const present = clamp((sub - 0.62) / 0.25, 0, 1)
         const kick = rise * present
@@ -699,34 +701,23 @@ export const VIZ_STYLES: VizStyle[] = [
         // analysis (analyzeDrops): playback crossing a pre-computed drop timestamp.
         // One ring per drop, rearmed once the pulse falls.
         if (d.drop > 0.5 && dropArmed) {
-          bursts.push({ kind, age: 0, power: 1 })
+          bursts.push({ kind, age: 0 })
           flash = 1
           dropArmed = false
         }
         if (d.drop < 0.2) dropArmed = true
-        // Click-to-preview: when the nonce changes, fire one full-power burst of
-        // the current variant so it can be seen on demand (even while paused).
-        const preview = o.previewBurst ?? 0
-        if (lastPreview === undefined) {
-          lastPreview = preview
-        } else if (preview !== lastPreview) {
-          bursts.push({ kind, age: 0, power: 1 })
-          flash = 1
-          if (combo) bassBloom = 0.8 // show the bass bloom on preview too
-          lastPreview = preview
-        }
-        flash *= 0.9
+        flash *= fade(0.9, d.step)
         if (bursts.length > 24) bursts.splice(0, bursts.length - 24)
 
         bands.update(d, o)
 
         // Combo: a centre bloom that thumps to the bass drum, driven by the same
-        // sub-bass kick detector as the ring (above), so it too ignores guitar and
+        // sub-bass kick detector (above), so it ignores guitar and
         // build-up noise. A slow attack / slow release smooths it into a gentle
         // thump; it swells on a bass drop. Drawn behind the rays so the ring sits
         // over it.
         if (combo) {
-          bassBloom += (kick - bassBloom) * (kick > bassBloom ? 0.3 : 0.09)
+          bassBloom += (kick - bassBloom) * approach(kick > bassBloom ? 0.3 : 0.09, d.step)
           const raw = clamp(bassBloom + d.drop * 0.7, 0, 1)
           // Compress the register: a gamma curve lifts the small hits (less subtle
           // at the bottom) and the tighter size range caps the peak (a lot less
@@ -753,7 +744,7 @@ export const VIZ_STYLES: VizStyle[] = [
         // the ring sits over them; the outward effects pop on top after the orb.
         for (const b of bursts) {
           if (b.kind === 2 || b.kind === 3 || b.kind === 8) {
-            drawDropBurst(ctx, cx, cy, minD, R, o, b.kind, b.age, b.power)
+            drawDropBurst(ctx, cx, cy, minD, R, o, b.kind, b.age)
           }
         }
 
@@ -804,10 +795,10 @@ export const VIZ_STYLES: VizStyle[] = [
         for (let i = bursts.length - 1; i >= 0; i--) {
           const b = bursts[i]
           if (b.kind !== 2 && b.kind !== 3 && b.kind !== 8) {
-            drawDropBurst(ctx, cx, cy, minD, R, o, b.kind, b.age, b.power)
+            drawDropBurst(ctx, cx, cy, minD, R, o, b.kind, b.age)
           }
-          b.age += DROP_SPEED[b.kind] ?? 0.025
-          if (b.age > (DROP_MAXAGE[b.kind] ?? 1)) bursts.splice(i, 1)
+          b.age += (DROP_SPEED[b.kind] ?? 0.025) * d.step
+          if (b.age > 1) bursts.splice(i, 1)
         }
       }
     }

@@ -8,10 +8,9 @@ import {
 } from './styles'
 
 // A tiny reactive store for the visualizer + transport-colour settings, so the
-// in-canvas gear panel (AudioView) and the app Settings window are two views over
+// players (AudioView, VideoView) and the app Settings window are two views over
 // ONE source of truth. Everything persists to localStorage under the same keys the
-// app has always used, so existing saved looks carry over. `preview` is transient
-// (a counter the drop-effect picker bumps to fire a one-off preview).
+// app has always used, so existing saved looks carry over.
 
 export interface Preset {
   id: string
@@ -41,8 +40,7 @@ const K = {
   barCycle: 'prism.viz.barCycle',
   barMove: 'prism.viz.barMove',
   presets: 'prism.viz.presets',
-  presetsSeed: 'prism.viz.presetsSeed',
-  removed: 'prism.viz.removedThemes'
+  presetsSeed: 'prism.viz.presetsSeed'
 } as const
 
 // Bump when DEFAULT_PRESETS changes and the new set should replace what users
@@ -100,9 +98,7 @@ export interface VizState {
   barGlow: boolean
   barCycle: boolean
   barMove: boolean
-  preview: number
   presets: Preset[]
-  removed: string[]
 }
 
 function num(key: string, fallback: number): number {
@@ -129,42 +125,29 @@ function loadPresets(seed = true): Preset[] {
   return DEFAULT_PRESETS
 }
 
-function loadRemoved(persist = true): string[] {
-  try {
-    const raw = localStorage.getItem(K.removed)
-    if (raw) {
-      // Keep only ids that still exist; once a removal has been baked into the
-      // code the theme is gone, so drop it rather than showing a stale count.
-      const live = new Set(THEMES.map((t) => t.id))
-      const kept = (JSON.parse(raw) as string[]).filter((id) => live.has(id))
-      if (persist) localStorage.setItem(K.removed, JSON.stringify(kept))
-      return kept
-    }
-  } catch {
-    /* ignore */
+/** Every setting as localStorage holds it now. `seed` writes the shipped presets
+ *  when a newer set is due, so only the first read asks for it. */
+function readState(seed: boolean): VizState {
+  return {
+    style: localStorage.getItem(K.style) || DEFAULT_STYLE_ID,
+    theme: localStorage.getItem(K.theme) || DEFAULT_THEME_ID,
+    height: num(K.height, 88),
+    pos: num(K.pos, 50),
+    width: localStorage.getItem(K.width) || 'full',
+    logo: localStorage.getItem(K.logo) === '1',
+    drop: num(K.drop, DEFAULT_DROP_STYLE),
+    glow: localStorage.getItem(K.glow) === '1',
+    cycle: localStorage.getItem(K.cycle) === '1',
+    move: localStorage.getItem(K.move) === '1',
+    barTheme: localStorage.getItem(K.barTheme) || DEFAULT_BAR_THEME,
+    barGlow: localStorage.getItem(K.barGlow) === '1',
+    barCycle: localStorage.getItem(K.barCycle) === '1',
+    barMove: localStorage.getItem(K.barMove) === '1',
+    presets: loadPresets(seed)
   }
-  return []
 }
 
-let state: VizState = {
-  style: localStorage.getItem(K.style) || DEFAULT_STYLE_ID,
-  theme: localStorage.getItem(K.theme) || DEFAULT_THEME_ID,
-  height: num(K.height, 88),
-  pos: num(K.pos, 50),
-  width: localStorage.getItem(K.width) || 'full',
-  logo: localStorage.getItem(K.logo) === '1',
-  drop: num(K.drop, DEFAULT_DROP_STYLE),
-  glow: localStorage.getItem(K.glow) === '1',
-  cycle: localStorage.getItem(K.cycle) === '1',
-  move: localStorage.getItem(K.move) === '1',
-  barTheme: localStorage.getItem(K.barTheme) || DEFAULT_BAR_THEME,
-  barGlow: localStorage.getItem(K.barGlow) === '1',
-  barCycle: localStorage.getItem(K.barCycle) === '1',
-  barMove: localStorage.getItem(K.barMove) === '1',
-  preview: 0,
-  presets: loadPresets(),
-  removed: loadRemoved()
-}
+let state: VizState = readState(true)
 
 const listeners = new Set<() => void>()
 function apply(p: Partial<VizState>): void {
@@ -172,24 +155,21 @@ function apply(p: Partial<VizState>): void {
   listeners.forEach((l) => l())
 }
 
-// Lists received from another window must replace the cached lists before a
-// local save/delete derives its next value. Receiving them never writes back.
+// A change made in another window: that window's settings are in localStorage
+// already, so all of them are read again. Receiving never writes back.
+const KEYS: ReadonlySet<string> = new Set(Object.values(K))
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.storageArea !== localStorage) return
-    if (event.key === K.presets) apply({ presets: loadPresets(false) })
-    else if (event.key === K.removed) apply({ removed: loadRemoved(false) })
-    else if (event.key === null)
-      apply({ presets: loadPresets(false), removed: loadRemoved(false) })
+    if (event.key === null || KEYS.has(event.key)) apply(readState(false))
   })
 }
 
-/** Themes still visible in the picker (not curated out). */
 /** The schemes a picker offers. The accent-following one is left out: it is not
  *  a colour of its own, and offering it as an *accent* would be circular. The
  *  visualizer's own picker puts it back, resolved. */
 export function visibleThemes(): typeof THEMES {
-  return THEMES.filter((t) => !state.removed.includes(t.id) && t.id !== ACCENT_THEME_ID)
+  return THEMES.filter((t) => t.id !== ACCENT_THEME_ID)
 }
 
 /**
@@ -231,22 +211,6 @@ export const setStyle = (id: string): void => {
 export const setTheme = (id: string): void => {
   localStorage.setItem(K.theme, id)
   apply({ theme: id })
-}
-export const setHeight = (n: number): void => {
-  localStorage.setItem(K.height, String(n))
-  apply({ height: n })
-}
-export const setPos = (n: number): void => {
-  localStorage.setItem(K.pos, String(n))
-  apply({ pos: n })
-}
-export const setWidth = (w: string): void => {
-  localStorage.setItem(K.width, w)
-  apply({ width: w })
-}
-export const setDrop = (n: number): void => {
-  localStorage.setItem(K.drop, String(n))
-  apply({ drop: n })
 }
 export const setGlow = (b: boolean): void => {
   localStorage.setItem(K.glow, b ? '1' : '0')
@@ -292,49 +256,6 @@ export function applyPreset(p: Preset): void {
     width: p.width,
     logo: p.logo
   })
-}
-
-function savePresets(list: Preset[]): void {
-  localStorage.setItem(K.presets, JSON.stringify(list))
-  apply({ presets: list })
-}
-
-/** Save the current settings under `name`; an existing name is overwritten in
- *  place, keeping its position in the row. */
-export function savePreset(name: string): void {
-  const trimmed = name.trim()
-  if (!trimmed) return
-  const entry: Preset = {
-    id: trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-    name: trimmed,
-    style: state.style,
-    height: state.height,
-    pos: state.pos,
-    width: state.width,
-    logo: state.logo,
-    theme: state.theme
-  }
-  const i = state.presets.findIndex((p) => p.name.toLowerCase() === trimmed.toLowerCase())
-  if (i >= 0) {
-    const next = state.presets.slice()
-    next[i] = { ...entry, id: state.presets[i].id }
-    savePresets(next)
-  } else {
-    savePresets([...state.presets, entry])
-  }
-}
-
-export const deletePreset = (id: string): void => savePresets(state.presets.filter((p) => p.id !== id))
-
-export function removeTheme(id: string): void {
-  const next = state.removed.includes(id) ? state.removed : [...state.removed, id]
-  localStorage.setItem(K.removed, JSON.stringify(next))
-  apply({ removed: next })
-  // If we just hid the active theme, jump to the next surviving one.
-  if (id === state.theme) {
-    const survivor = THEMES.find((t) => t.id !== id && !next.includes(t.id))
-    if (survivor) setTheme(survivor.id)
-  }
 }
 
 /** The current settings, for callers that are not components. */

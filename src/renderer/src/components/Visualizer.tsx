@@ -1,5 +1,5 @@
 import { useEffect, useRef, type JSX } from 'react'
-import type { AudioFrame, DrawFn, VizOpts, VizTheme } from '../lib/viz/core'
+import { approach, fade, frameStep, type AudioFrame, type DrawFn, type VizOpts, type VizTheme } from '../lib/viz/core'
 import { clamp } from '../lib/clamp'
 import { styleById, styleIsBuilt } from '../lib/viz/styles'
 import { analyzeDropsOffMain } from '../lib/viz/dropsOffMain'
@@ -31,12 +31,14 @@ function rgbOf(colour: string): [number, number, number] {
   return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [13, 15, 20]
 }
 
+/** The analyser's own smoothing, per 60 Hz frame. */
+const SMOOTHING = 0.6
+
 export function Visualizer({
   media,
   styleId,
   theme,
   dropStyle,
-  previewBurst,
   glow,
   cycle,
   move
@@ -45,7 +47,6 @@ export function Visualizer({
   styleId: string
   theme: VizTheme
   dropStyle: number
-  previewBurst: number
   glow: boolean
   cycle: boolean
   move: boolean
@@ -69,7 +70,6 @@ export function Visualizer({
   const styleRef = useRef(styleId)
   const themeRef = useRef(theme)
   const dropStyleRef = useRef(dropStyle)
-  const previewRef = useRef(previewBurst)
   useEffect(() => {
     styleRef.current = styleId
     wakeRef.current?.()
@@ -82,10 +82,6 @@ export function Visualizer({
     dropStyleRef.current = dropStyle
     wakeRef.current?.()
   }, [dropStyle])
-  useEffect(() => {
-    previewRef.current = previewBurst
-    wakeRef.current?.()
-  }, [previewBurst])
 
   // Analyse the file for drops in the background while it plays. Decoding +
   // analysis take a second or two; until then dropTimes is empty and no drop
@@ -129,7 +125,7 @@ export function Visualizer({
     if (!graph) return // already sourced elsewhere, or not readable
     const analyser = ctx.createAnalyser()
     analyser.fftSize = 2048
-    analyser.smoothingTimeConstant = 0.6
+    analyser.smoothingTimeConstant = SMOOTHING
     graph.gain.connect(analyser)
     analyserRef.current = analyser
     // Only for a track that is PLAYING (review, 2026-10-16): any click
@@ -171,7 +167,7 @@ export function Visualizer({
     const time = new Uint8Array(2048).fill(128)
     const frame: AudioFrame = {
       freq, time, bass: 0, mid: 0, treble: 0, level: 0, beat: 0, drop: 0,
-      t: 0, playing: false, sampleRate: 44100
+      t: 0, step: 1, playing: false, sampleRate: 44100
     }
     const opts: VizOpts = { accent: theme.accent, palette: theme.palette, sensitivity: 1, dpr: 1 }
 
@@ -182,6 +178,11 @@ export function Visualizer({
     // crosses a pre-computed drop timestamp, then let the pulse decay.
     let drop = 0
     let lastTime = 0
+    // When the last frame was drawn, and how many 60 Hz frames ago the analyser
+    // last had new sound.
+    let lastDraw = 0
+    let heardAt = -1
+    let sinceHeard = 0
     let draw: DrawFn | null = null
     let builtFor = ''
     let builtW = 0
@@ -210,7 +211,7 @@ export function Visualizer({
     let stillFrames = 0
     let idleW = 0
     let idleH = 0
-    const SETTLE_FRAMES = 45
+    const SETTLE_FRAMES = 45 // of 60 Hz: the same 0.75 s on every screen
 
     /**
      * Settled and paused, the loop PARKS (perf review, 2026-10-28): it asks
@@ -218,7 +219,7 @@ export function Visualizer({
      * canvas's size. Prism's window is never throttled, so that was the
      * display's refresh rate per paused audio tab, all day. What it watched
      * for now wakes it instead: play, a resize (a ResizeObserver), and a style,
-     * drop, preview or effect change (`wakeRef`, from the effects above).
+     * drop or effect change (`wakeRef`, from the effects above).
      */
     let parked = false
     const wake = (): void => {
@@ -238,6 +239,7 @@ export function Visualizer({
     const tick = (now: number): void => {
       if (!canvasShown(canvas)) {
         raf = 0
+        lastDraw = 0
         sleep = window.setTimeout(() => {
           sleep = 0
           raf = requestAnimationFrame(tick)
@@ -257,13 +259,17 @@ export function Visualizer({
         if (idleFrame(idle, stillFrames, SETTLE_FRAMES, changed) === 'park') {
           parked = true
           raf = 0
+          lastDraw = 0
           return
         }
         idleW = Math.round(r.width)
         idleH = Math.round(r.height)
         stillFrames = 0
       }
-      stillFrames = idle ? stillFrames + 1 : 0
+      // The first frame after a park or a hidden spell starts afresh.
+      const step = lastDraw > 0 ? frameStep(now - lastDraw) : 1
+      lastDraw = now
+      stillFrames = idle ? stillFrames + step : 0
       const rect = canvas.getBoundingClientRect()
       // The display's real ratio, not a flat 2. A 225% screen was drawing a
       // 2360x611 buffer and letting the compositor stretch it to 2655x689, which
@@ -287,7 +293,16 @@ export function Visualizer({
         }
 
         const an = analyserRef.current
+        sinceHeard += step
         if (an) {
+          // It smooths once per read that finds new sound, so the constant
+          // covers the time since the last such read.
+          const heard = getAudioContext().currentTime
+          if (heard !== heardAt) {
+            an.smoothingTimeConstant = fade(SMOOTHING, Math.min(sinceHeard, 6))
+            heardAt = heard
+            sinceHeard = 0
+          }
           an.getByteFrequencyData(freq)
           an.getByteTimeDomainData(time)
         }
@@ -296,6 +311,7 @@ export function Visualizer({
         const bin = (hz: number): number => Math.max(1, Math.round(hz / binHz))
         frame.sampleRate = sr
         frame.t = now
+        frame.step = step
         frame.playing = !!media && !media.paused
         frame.bass = bandAvg(bin(20), bin(160))
         frame.mid = bandAvg(bin(160), bin(2000))
@@ -310,8 +326,8 @@ export function Visualizer({
 
         // A light bass-transient (kept for any style that wants a beat pulse).
         if (frame.playing) {
-          bassAvg = bassAvg * 0.96 + frame.bass * 0.04
-          beat = Math.max(beat * 0.9, clamp((frame.bass - bassAvg * 1.22) * 3.4, 0, 1))
+          bassAvg += (frame.bass - bassAvg) * approach(0.04, step)
+          beat = Math.max(beat * fade(0.9, step), clamp((frame.bass - bassAvg * 1.22) * 3.4, 0, 1))
         } else {
           beat = 0
         }
@@ -319,6 +335,8 @@ export function Visualizer({
         // Drops: fire when normal forward playback crosses a pre-computed drop
         // timestamp. The small-advance guard means a seek (a big jump in
         // currentTime) doesn't fire every drop it skips over.
+        // The pulse fades before a new one is set, so a slow frame cannot swallow it.
+        drop *= fade(0.9, step)
         const ct = media ? media.currentTime : 0
         if (frame.playing && ct > lastTime && ct - lastTime < 1) {
           const dts = dropTimesRef.current
@@ -330,7 +348,6 @@ export function Visualizer({
           }
         }
         lastTime = ct
-        drop *= 0.9
         frame.beat = beat
         frame.drop = drop
 
@@ -343,7 +360,6 @@ export function Visualizer({
         opts.cycle = fxRef.current.cycle
         opts.move = fxRef.current.move
         opts.dropStyle = dropStyleRef.current
-        opts.previewBurst = previewRef.current
         opts.dpr = dpr
 
         const style2 = styleById(styleRef.current)
@@ -351,7 +367,7 @@ export function Visualizer({
         if (style2.trails) {
           // Fade towards the window's own colour rather than a fixed dark.
           const [r, g, b] = rgbOf(bg)
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.22)`
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${approach(0.22, step)})`
           ctx.fillRect(0, 0, W, H)
         } else {
           ctx.clearRect(0, 0, W, H)
