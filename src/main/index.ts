@@ -469,6 +469,7 @@ const e2eOpenedLinks: string[] = []
  *  way under --e2e (#322): a test run never opens an Explorer window. */
 const e2eOpenedPaths: string[] = []
 if (E2E) Object.assign(globalThis, { __e2eOpenedLinks: e2eOpenedLinks, __e2eOpenedPaths: e2eOpenedPaths })
+
 /**
  * A WEB LINK LEAVES THE APP HERE, AND NEVER UNDER --e2e (#222; owner,
  * 2026-09-24: "make sure that future runs don't do that in my real browser").
