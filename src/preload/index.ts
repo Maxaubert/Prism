@@ -515,6 +515,9 @@ const api = {
 
   /** Undo a delete: ask Windows for these paths back out of the Recycle Bin. */
   restoreFromBin: (paths: string[]): Promise<boolean> => ipcRenderer.invoke(CALL.fileRestore, paths),
+  /** The file at `path` to the bin, and the one binned from there before it
+   *  back in its place. False when nothing was changed. */
+  swapFromBin: (path: string): Promise<boolean> => ipcRenderer.invoke(CALL.fileSwapBin, path),
   /** The same, as a job: progress on `pasteProgress`, Cancel between paths,
    *  and the answer names what came back and what did not. */
   restoreFromBinJob: (paths: string[], jobId: string): Promise<RestoreOutcome> =>

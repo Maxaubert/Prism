@@ -33,7 +33,7 @@ import { documentImages } from '../docImages'
 import { encodeText, fallbackShape, moveShapes } from '../textFile'
 import { replaceFile } from '../replaceFile'
 import { readTail, startTail, stopTail } from '../fileTail'
-import { runRestore } from '../binRestore'
+import { runRestore, swapFromBin } from '../binRestore'
 import { PASTE_TICK_MS, runPaste } from '../pasteJob'
 import { binDirs, slowBinMs } from '../binRoots'
 import { binReader } from '../binList'
@@ -553,6 +553,20 @@ export function registerShellIpc(ctx: MainCtx): void {
     return runRestore({ send: (c, p) => void windows.sendTo(e.sender, c, p), written }, all, job)
   })
 
+  // Undo and redo of a Restore that replaced a file (`swapFromBin`): the same
+  // wall as the bin verb above.
+  ipcMain.handle(CALL.fileSwapBin, async (_e, p: unknown): Promise<boolean> => {
+    if (typeof p !== 'string' || !(ctx.editable(p) || ctx.wall.putBack(p))) return false
+    try {
+      return await swapFromBin(p, trashItem)
+    } catch {
+      return false
+    } finally {
+      binReader.clear()
+      await written(p)
+    }
+  })
+
   /* ----- the Recycle Bin view's verbs (Recycle Bin feature, D13 to D15) -----
    * Thin: binOps.ts does the work and refuses any path the last bin listing did
    * not grant, so these channels cannot touch an arbitrary file. Each is a
@@ -575,7 +589,7 @@ export function registerShellIpc(ctx: MainCtx): void {
       try {
         const r = await restoreItems(binEnv(), strings(paths), mode, stop.signal, progressTick(e.sender, job))
         // Undo and redo of this Restore may bin and restore exactly these.
-        ctx.wall.grantPutBack(r.restored)
+        ctx.wall.grantPutBack([...r.restored, ...r.replaced])
         if (r.restored.length || r.replaced.length) binReader.clear()
         await written(...r.restored, ...r.replaced)
         return r

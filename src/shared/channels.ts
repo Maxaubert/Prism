@@ -142,6 +142,8 @@ export const CALL = {
   fileNewFolder: 'file:newFolder',
   fileBinIfEmpty: 'file:binIfEmpty',
   fileRestore: 'file:restore',
+  /** Swap a path with what the bin holds from it (undo of a Restore that replaced). */
+  fileSwapBin: 'file:swapBin',
   // The Recycle Bin view's own verbs (Recycle Bin feature, D13 to D15): main
   // acts on the bin's pairs itself, and only on entries the last listing granted.
   binRestore: 'bin:restore',

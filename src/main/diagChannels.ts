@@ -76,6 +76,8 @@ export const LONG_WAIT_CHANNELS: readonly string[] = [
   CALL.fileDuplicate,
   // Undoing a delete: a PowerShell child walks the Recycle Bin (20 s cap).
   CALL.fileRestore,
+  // It bins a file, and Windows takes its time over a big folder.
+  CALL.fileSwapBin,
   // The bin view's Restore, Delete permanently and Empty: counted jobs that
   // last as long as the bin is big.
   CALL.binRestore,

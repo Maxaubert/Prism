@@ -151,6 +151,31 @@ async function moveBack(path: string, best: { dir: string; id: string }): Promis
   return true
 }
 
+/**
+ * SWAP a path with what the bin holds from it: the file there goes to the bin,
+ * the latest one binned from there before comes back. This is undo and redo of
+ * a Restore that REPLACED a file. Both files were binned from the same path, so
+ * "restore this path" would bring back the one just sent away; the record is
+ * therefore found BEFORE anything moves. Nothing found: nothing is touched.
+ */
+export async function swapFromBin(
+  path: string,
+  trash: (path: string) => Promise<void>,
+  bins?: string[]
+): Promise<boolean> {
+  const found = (await binIndex([path], bins)).find(path)
+  if (!found) return false
+  try {
+    await trash(path)
+  } catch {
+    return false
+  }
+  if (await moveBack(path, found)) return true
+  // The other one would not come: this one goes back where it was.
+  await restoreIndexed(path, await binIndex([path], bins))
+  return false
+}
+
 /** The shell restore's script. It holds NO path: the paths arrive as JSON on
  *  stdin (`restoreInput`), so no character of a file name is ever PowerShell
  *  source (audit #1; the curly quotes U+2018 to U+201B end a string there). */
