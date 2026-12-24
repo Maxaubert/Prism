@@ -321,7 +321,7 @@ describe('tearing a tab off (one of several)', () => {
     r.move({ x: 900, y: 600 }, 400)
     expect(r.log).toEqual(['ghost show x'])
     // The source kept the tab live: what the drop packs is what goes.
-    const now: TabCarry = { ...carry, buffers: [{ path: 'C:\\x\\a.txt', text: 'typed later' }], marks: [{ key: 'm', t: 42, paused: false }] }
+    const now: TabCarry = { ...carry, buffers: [{ path: 'C:\\x\\a.txt', text: 'typed later' }], marks: [{ key: 'm', t: 42, paused: false, held: false }] }
     const answer = r.tear.end(r.source, 'drop', now)
     expect(r.log).toEqual(['ghost show x'])
     r.setListening(true)
