@@ -190,7 +190,7 @@ export function TabStrip({
   // rect clear of the strip, one tab width of grace past the +) it tears, and
   // a real window under the cursor holds it, moved by main. Back over this
   // strip for 120 ms, it attaches again; over ANY other Prism window's strip
-  // it attaches there (step 4, the hover below). Escape, a right-click, a lost capture
+  // it attaches there (step 4, useIncomingTabHover.ts). Escape, a right-click, a lost capture
   // or the window losing focus put everything back. The numbers:
   // src/shared/tabTear.ts; the rules: docs/features.md.
   // While ANY drag is in flight the strip stops being a window-drag handle.
