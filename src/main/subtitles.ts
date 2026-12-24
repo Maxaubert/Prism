@@ -69,7 +69,8 @@ export function srtToVtt(srt: string): string {
     .replace(/^\uFEFF/, '')
     .replace(/\r\n?/g, '\n')
     // "00:01:02,345 --> 00:01:04,000" - the comma is the whole disagreement.
-    .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')
+    // Some tools write the hours with one digit; WebVTT wants two.
+    .replace(/(\d{1,3})(:\d{2}:\d{2}),(\d{3})/g, (_m, h: string, ms: string, f: string) => `${h.padStart(2, '0')}${ms}.${f}`)
   return 'WEBVTT\n\n' + body.trim() + '\n'
 }
 

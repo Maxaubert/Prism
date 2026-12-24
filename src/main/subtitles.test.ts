@@ -61,6 +61,12 @@ describe('srtToVtt', () => {
     expect(vtt).toContain('Hello there')
   })
 
+  it('reads hours written with one digit, as some tools do', () => {
+    const vtt = srtToVtt('1\n0:00:01,000 --> 0:00:02,500\nHi\n\n2\n100:00:01,000 --> 100:00:02,000\nLate\n')
+    expect(vtt).toContain('\n00:00:01.000 --> 00:00:02.500\n')
+    expect(vtt).toContain('\n100:00:01.000 --> 100:00:02.000\n')
+  })
+
   it('normalises CRLF and strips a BOM', () => {
     const vtt = srtToVtt('﻿1\r\n00:00:01,000 --> 00:00:02,000\r\nHi\r\n')
     expect(vtt).toBe('WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nHi\n')
