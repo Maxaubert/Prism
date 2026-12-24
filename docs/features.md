@@ -201,7 +201,7 @@ changing a feature: each entry records what the owner decided, why, and what hol
   stopped when its 2 MB were first full and no later freeze was in it; it is one now.
 - **The page runs in Chromium's sandbox** (audit #148, 2026-12-24): `sandbox: true` on the window and on its
   preview window, always the same value on both, or the preview window cannot open. The preload has no Node there
-  (no `Buffer`), so Copy image checks the picture with the page's own decoder. Held by `previewWindow.test.ts`,
+  (no `Buffer`), so Copy image hands its check a plain byte array. Held by `previewWindow.test.ts`,
   `src/preload/sandbox.test.ts` and the e2e `pageWalls` (the process as Windows runs it).
 - **A window goes to its own page only** (audit #223, 2026-12-24): `src/main/ownPage.ts`, index.html on disk or the
   dev server's in an unpacked run. Chromium reports a refused navigation as started, so only a navigation to that

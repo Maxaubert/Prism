@@ -192,8 +192,8 @@ installed Prism or close active user terminals. This document makes no installat
 Package the follow-up trial with `npm run package -- --config.directories.output=dist/folder-size-trial`.
 Then open `dist/folder-size-trial/win-unpacked/Prism.exe --preview --user-data-dir=<repo>\.e2e\folder-size-profile`
 (a separate profile). The `--preview` flag suppresses automatic Explorer menu registration so
-trying the branch does not repoint the installed application's shell verb. To run the focused suite
-against that executable, set `PRISM_BROWSE_EXECUTABLE` to its absolute path before invoking Playwright.
+trying the branch does not repoint the installed application's shell verb. Playwright
+cannot drive a packed Prism (its fuses, `docs/features.md`); the e2e drives the build in `out/`.
 The separate output path also lets the earlier trial remain open while the new build is prepared.
 Set `PRISM_TEST_WORD=1` to also verify image paste in a temporary Word document. That optional
 local check requires installed Word with no running Word process, and closes its own unsaved document.

@@ -10,7 +10,7 @@ import type {
   BrowseShortcut,
   SavedBrowse
 } from '@shared/browse'
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { contextBridge, ipcRenderer, nativeImage, webUtils } from 'electron'
 
 /** Started by the e2e harness (#356: its clipboard is main's fake). Main
  *  passes --prism-e2e through additionalArguments: the renderer has its own argv. */
@@ -90,19 +90,12 @@ import type {
 // through `@shared/channels` and every answer typed from `@shared/ipcTypes`
 // (or its feature file), so main and this file cannot drift apart.
 
-/** The page's own decoder (this project's types are Node's, which lack it). */
-declare const createImageBitmap: (image: Blob) => Promise<{ close(): void }>
-
-/** Whether these bytes are a picture. Decoded by the page's process, off its
- *  thread and off main's; the sandbox has no Node `Buffer` for nativeImage. */
-async function decodes(png: ArrayBuffer): Promise<boolean> {
-  try {
-    const bitmap = await createImageBitmap(new Blob([png]))
-    bitmap.close()
-    return true
-  } catch {
-    return false
-  }
+/** Whether these bytes are a picture to the decoder the clipboard write uses.
+ *  A plain byte array: the sandbox has no Node buffers (measured, Electron 45:
+ *  it answers as main does, on a 200 megapixel picture too). */
+function decodes(png: ArrayBuffer): boolean {
+  const bytes = new Uint8Array(png) as Parameters<typeof nativeImage.createFromBuffer>[0]
+  return !nativeImage.createFromBuffer(bytes).isEmpty()
 }
 
 type PushChannel = (typeof PUSH)[keyof typeof PUSH]
@@ -486,7 +479,7 @@ const api = {
    * without a word.
    */
   copyImageToClipboard: async (png: ArrayBuffer): Promise<boolean> =>
-    (await decodes(png)) && ipcRenderer.invoke(CALL.imageCopyClip, png),
+    decodes(png) && ipcRenderer.invoke(CALL.imageCopyClip, png),
   /**
    * Save the picture as an ordinary PNG or JPEG. Main asks where, and that
    * dialog is the consent that lets it land outside every root. The dialog
