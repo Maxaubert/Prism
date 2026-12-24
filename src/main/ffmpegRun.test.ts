@@ -17,6 +17,12 @@ vi.mock('./spawnWorker', () => ({
     return nodeExecFile(exe, args, opts, cb)
   }
 }))
+/** Set by a test that wants a file whose close it decides. */
+let opened: object | null = null
+vi.mock('./userFs', async (actual) => {
+  const real = await actual<typeof import('./userFs')>()
+  return { ...real, open: (...a: Parameters<typeof real.open>) => (opened ? Promise.resolve(opened) : real.open(...a)) }
+})
 
 const { execFile, plainJpeg } = await import('./ffmpegRun')
 const { decodeIconPng } = await import('./imageDecode')
@@ -80,6 +86,28 @@ describe('the look at the first bytes', () => {
     expect(answers).toHaveLength(3)
     expect(answers.every((e) => e instanceof Error)).toBe(true)
     expect(started).not.toHaveBeenCalled()
+  })
+})
+
+describe('a kill during the look', () => {
+  it('is answered only once the file is closed, so a move can follow', async () => {
+    const order: string[] = []
+    let letGo: (() => void) | null = null
+    opened = {
+      read: () => Promise.resolve({ buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]), bytesRead: 4 }),
+      close: () => new Promise<void>((done) => (letGo = done))
+    }
+    try {
+      execFile('no-such-ffmpeg', inputArgs('held.jpg'), {}, () => void order.push('answered')).kill()
+      await vi.waitFor(() => expect(letGo).not.toBeNull())
+      order.push('closed')
+      letGo!()
+      await vi.waitFor(() => expect(order).toContain('answered'))
+      expect(order).toEqual(['closed', 'answered'])
+      expect(started).not.toHaveBeenCalled()
+    } finally {
+      opened = null
+    }
   })
 })
 

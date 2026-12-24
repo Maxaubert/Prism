@@ -61,7 +61,8 @@ async function read4(file: string): Promise<Buffer> {
 
 /** `execFile` of the process worker, for an ffmpeg or ffprobe that may read a
  *  picture. A kill or an abort during the look starts nothing, and the
- *  callback still answers once. */
+ *  callback still answers once: after a kill only when the look has let go of
+ *  the file, since the holders rename it as soon as they hear (holders.ts). */
 export function execFile(
   exe: string,
   args: readonly string[],
@@ -83,12 +84,13 @@ export function execFile(
   const { signal } = options
   let child: { kill(): void } | null = null
   let stopped = false
-  const stop = (message: string, code?: string): void => {
+  let look: Promise<unknown> = Promise.resolve()
+  const stop = (message: string, code?: string, after: Promise<unknown> = Promise.resolve()): void => {
     if (stopped || child) return
     stopped = true
     signal?.removeEventListener('abort', abort)
     const err: ExecError = Object.assign(new Error(message), { code, killed: true })
-    queueMicrotask(() => {
+    void after.then(() => {
       if (options.encoding === 'buffer') (callback as ExecBufferCallback)(err, Buffer.alloc(0), '')
       else (callback as ExecCallback)(err, '', '')
     })
@@ -97,11 +99,11 @@ export function execFile(
   if (signal?.aborted) abort()
   else {
     signal?.addEventListener('abort', abort, { once: true })
-    void plainJpeg(args).then((plain) => {
+    look = plainJpeg(args).then((plain) => {
       if (stopped) return
       signal?.removeEventListener('abort', abort)
       child = execWorker(exe, plain, options, callback as ExecCallback)
     })
   }
-  return { kill: () => (child ? child.kill() : stop('killed before it started')) }
+  return { kill: () => (child ? child.kill() : stop('killed before it started', undefined, look)) }
 }
