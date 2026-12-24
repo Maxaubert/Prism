@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type JSX,
   type ReactNode,
   type PointerEvent as ReactPointerEvent
@@ -14,6 +15,8 @@ import type { TransportStyle } from '../lib/transport'
 import { paletteAt } from '../lib/viz/core'
 import { ownWindow } from '../lib/ownWindow'
 import { tipLeft } from '../lib/scrubTip'
+import { followPan } from '../lib/panDrag'
+import { useDismiss } from '../hooks/useDismiss'
 
 // The transport bar shared by every player. One of ten shapes (chosen in
 // Settings) draws the same set of controls — a scrub bar with hover-time and
@@ -90,20 +93,16 @@ function Scrubber({
     e.currentTarget.setPointerCapture(e.pointerId)
     c.seekTo(frac(e.clientX) * dur)
     // The bar's own window: the preview window's drag never reaches this page's.
-    const w = ownWindow(e.currentTarget)
-    const move = (ev: PointerEvent): void => c.seekTo(frac(ev.clientX) * dur)
-    const up = (): void => {
-      w.removeEventListener('pointermove', move)
-      w.removeEventListener('pointerup', up)
-    }
-    w.addEventListener('pointermove', move)
-    w.addEventListener('pointerup', up)
+    // It follows this pointer alone and also ends when the browser takes the
+    // touch away, or the next touch anywhere would go on seeking.
+    const from = e.clientX
+    followPan(ownWindow(e.currentTarget), e.nativeEvent, (dx) => c.seekTo(frac(from + dx) * dur), () => {})
   }
 
   const tooltip =
     hoverX != null && dur > 0 ? (
       <div
-        className="pointer-events-none absolute bottom-full mb-1.5 -translate-x-1/2 rounded bg-black/85 px-1.5 py-0.5 text-[11px] tabular-nums text-[var(--p-text)]"
+        className="pointer-events-none absolute bottom-full mb-1.5 -translate-x-1/2 rounded bg-black/85 px-1.5 py-0.5 text-[11px] tabular-nums text-[var(--p-on-dark)]"
         style={{ left: tipLeft(hoverX) }}
       >
         {formatTime(hoverX * dur)}
@@ -114,19 +113,21 @@ function Scrubber({
     <div
       ref={barRef}
       data-scrub
-      className={`group/bar relative cursor-pointer ${className}`}
+      // touch-none: a finger on the bar seeks, the browser does not pan with it.
+      className={`group/bar relative cursor-pointer touch-none ${className}`}
       onPointerDown={onDown}
-      onMouseMove={(e) => setHoverX(frac(e.clientX))}
-      onMouseLeave={() => setHoverX(null)}
+      // A finger hovers nothing, and leaves no "gone" behind to hide the time.
+      onPointerMove={(e) => e.pointerType !== 'touch' && setHoverX(frac(e.clientX))}
+      onPointerLeave={() => setHoverX(null)}
     >
       {look.kind === 'line' && (
         <>
           <div
             data-scrub-track
-            className="absolute inset-x-0 rounded-full bg-[var(--p-divider)] transition-[height]"
+            className="absolute inset-x-0 rounded-full bg-[var(--bar-line)] transition-[height]"
             style={look.top ? { top: 0, height: look.h } : { top: '50%', height: look.h, transform: 'translateY(-50%)' }}
           >
-            <div className="absolute inset-y-0 left-0 rounded-full bg-[var(--p-divider)]" style={{ width: `${bufPct}%` }} />
+            <div className="absolute inset-y-0 left-0 rounded-full bg-[var(--bar-line)]" style={{ width: `${bufPct}%` }} />
             <div
               className="absolute inset-y-0 left-0 rounded-full"
               style={{
@@ -159,7 +160,7 @@ function Scrubber({
         <div className="flex h-full items-center gap-[2px]" style={{ animation: groupAnim }}>
           {(peaks.length ? peaks : FALLBACK_WAVE).map((p, i, arr) => {
             const played = (i / arr.length) * 100 <= pct
-            const col = played ? barAt(i / arr.length) : 'rgba(255,255,255,.2)'
+            const col = played ? barAt(i / arr.length) : restInk(20)
             return (
               <div
                 key={i}
@@ -179,7 +180,7 @@ function Scrubber({
         <div className="flex h-full items-center gap-[3px]" style={{ animation: groupAnim }}>
           {SEG.map((_, i) => {
             const lit = (i / SEG.length) * 100 <= pct
-            const col = lit ? barAt(i / SEG.length) : 'rgba(255,255,255,.14)'
+            const col = lit ? barAt(i / SEG.length) : restInk(14)
             return (
               <div
                 key={i}
@@ -195,6 +196,9 @@ function Scrubber({
     </div>
   )
 }
+
+/** A waveform bar or segment not played yet: the controls' own ink, faint. */
+const restInk = (pct: number): string => `color-mix(in srgb, var(--bar-ink) ${pct}%, transparent)`
 
 const SEG = Array.from({ length: 48 })
 // Shown by the waveform styles until the real peaks finish decoding.
@@ -243,6 +247,16 @@ function VolHover({ c, bare }: { c: MediaControls; bare?: boolean }): JSX.Elemen
   // the moment the pointer crosses the edge the popup is gone, mid-drag
   // included.
   const [open, setOpen] = useState(false)
+  // A FINGER HAS NO HOVER: its tap on the button opens the column, which then
+  // stays until a tap somewhere else. The mute is the next tap on the button.
+  const [tapped, setTapped] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const touch = useRef(false)
+  const shut = (): void => {
+    setOpen(false)
+    setTapped(false)
+  }
+  useDismiss(tapped, box, shut)
   const closer = useRef<number | null>(null)
   const dragging = useRef(false)
   const inside = useRef(false)
@@ -258,26 +272,38 @@ function VolHover({ c, bare }: { c: MediaControls; bare?: boolean }): JSX.Elemen
     if (dragging.current) return
     closer.current = window.setTimeout(() => {
       closer.current = null
-      setOpen(false)
+      shut()
     }, VOL_GRACE)
   }
   useEffect(() => () => hold(), [])
   return (
     <div
+      ref={box}
       className="group/vol relative flex items-center"
-      onPointerEnter={() => {
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'touch') return
         inside.current = true
         hold()
         setOpen(true)
       }}
-      onPointerLeave={() => {
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'touch') return
         inside.current = false
         leave()
       }}
     >
       <button
         className="grid place-items-center hover:text-[var(--color-accent-hi)]"
-        onClick={c.toggleMute}
+        onPointerDown={(e) => {
+          touch.current = e.pointerType === 'touch'
+        }}
+        onClick={() => {
+          const opens = touch.current && !open
+          touch.current = false // a key's click has no press before it
+          if (!opens) return c.toggleMute()
+          setOpen(true)
+          setTapped(true)
+        }}
         title={`Mute (M) - now ${pct}%`}
       >
         {c.muted || c.vol === 0 ? IconMute : IconVol}
@@ -299,7 +325,7 @@ function VolHover({ c, bare }: { c: MediaControls; bare?: boolean }): JSX.Elemen
       >
         <span
           className={`cursor-pointer select-none text-[10px] tabular-nums ${
-            pct > 100 ? 'text-[var(--color-accent-hi)]' : 'text-[var(--p-dim)]'
+            pct > 100 ? 'text-[var(--color-accent-hi)]' : bare ? 'text-[var(--p-on-dark-dim)]' : 'text-[var(--p-dim)]'
           }`}
           onClick={() => c.setVol(1)}
           title="Back to 100%"
@@ -322,17 +348,21 @@ function VolHover({ c, bare }: { c: MediaControls; bare?: boolean }): JSX.Elemen
           aria-label="Volume"
           onPointerDown={(e) => {
             dragging.current = true
+            const finger = e.pointerType === 'touch'
             const w = ownWindow(e.currentTarget)
             const up = (): void => {
               dragging.current = false
               w.removeEventListener('pointerup', up)
+              w.removeEventListener('pointercancel', up)
               // Let go somewhere else entirely: the column then goes on the
               // same grace period a plain hover gets. `inside` is the wrapper's
               // own enter/leave, which is cheaper and more honest than asking
               // the document what is hovered.
-              if (!inside.current) leave()
+              // A finger is never inside, and its column stays.
+              if (!finger && !inside.current) leave()
             }
             w.addEventListener('pointerup', up)
+            w.addEventListener('pointercancel', up)
           }}
           // The standard vertical range: bottom is quiet, top is loud. A
           // quarter taller than it was (owner pick, 2026-08-28): 200% on a
@@ -348,23 +378,18 @@ function VolHover({ c, bare }: { c: MediaControls; bare?: boolean }): JSX.Elemen
 
 function Time({ c, big }: { c: MediaControls; big?: boolean }): JSX.Element {
   return (
-    <span data-time className={`tabular-nums ${big ? 'text-[15px] font-semibold' : 'text-[13px]'} text-[#d7dae1]`}>
-      {formatTime(c.cur)} <span className="text-[var(--p-text)]/40">/ {formatTime(c.dur)}</span>
+    <span data-time className={`tabular-nums ${big ? 'text-[15px] font-semibold' : 'text-[13px]'} text-[var(--bar-ink)]`}>
+      {formatTime(c.cur)} <span className="text-[var(--bar-ink)]/40">/ {formatTime(c.dur)}</span>
     </span>
   )
 }
 
 /* ---------- the transport, composed per style ---------- */
 
-export function Transport({
-  c,
-  style,
-  peaks,
-  bar,
-  bare,
-  settings,
-  extra
-}: {
+/** Three shapes bring a dark shade of their own, on every theme. */
+const ON_DARK: ReadonlySet<TransportStyle> = new Set(['edge', 'outline', 'island'])
+
+interface TransportProps {
   c: MediaControls
   style: TransportStyle
   peaks: number[]
@@ -372,13 +397,36 @@ export function Transport({
   /** No band behind the controls (the background slider is at 0), so the
    *  volume column must not bring one of its own. */
   bare?: boolean
+  /** The band is too faint to be a ground: the controls sit on the film. */
+  onFilm?: boolean
   /** The player-settings cog (speed, loop, autoplay, subtitles). */
   settings?: ReactNode
   extra?: ReactNode
-}): JSX.Element {
+}
+
+/**
+ * The bar in the ink of what is under it: the theme's own on its band, the
+ * light one on a dark shade or on the film. Two names of the transport's own
+ * (`--bar-ink`, `--bar-line`) and never `--p-text` itself, which the cog's
+ * menu and the volume column would inherit onto their own panels.
+ */
+export function Transport(props: TransportProps): JSX.Element {
+  const dark = props.onFilm || ON_DARK.has(props.style)
+  const ink = {
+    '--bar-ink': dark ? 'var(--p-on-dark)' : 'var(--p-text)',
+    '--bar-line': dark ? 'var(--p-on-dark-line)' : 'var(--p-divider)'
+  } as CSSProperties
+  return (
+    <div className="contents" style={ink}>
+      <TransportShape {...props} />
+    </div>
+  )
+}
+
+function TransportShape({ c, style, peaks, bar, bare, settings, extra }: TransportProps): JSX.Element {
   // The standard control row shared by most styles.
   const stdRow = (
-    <div data-transport-row className="flex items-center gap-3 text-[var(--p-text)]">
+    <div data-transport-row className="flex items-center gap-3 text-[var(--bar-ink)]">
       <PlayBtn c={c} />
       <VolHover c={c} bare={bare} />
       <Time c={c} />
@@ -388,7 +436,7 @@ export function Transport({
     </div>
   )
   const boldRow = (
-    <div data-transport-row className="flex items-center gap-4 text-[var(--p-text)]">
+    <div data-transport-row className="flex items-center gap-4 text-[var(--bar-ink)]">
       <PlayBtn c={c} square />
       <Time c={c} big />
       <div className="flex-1" />
@@ -419,12 +467,12 @@ export function Transport({
       return (
         <div
           data-transport-row
-          className="pointer-events-auto flex w-full items-center gap-3 px-4 py-2.5 text-[var(--p-text)]"
+          className="pointer-events-auto flex w-full items-center gap-3 px-4 py-2.5 text-[var(--bar-ink)]"
         >
           <PlayBtn c={c} />
-          <span data-time className="tabular-nums text-[12.5px] text-[#d7dae1]">{formatTime(c.cur)}</span>
+          <span data-time className="tabular-nums text-[12.5px] text-[var(--bar-ink)]">{formatTime(c.cur)}</span>
           <Scrubber c={c} look={{ kind: 'line', h: 4 }} peaks={peaks} bar={bar} className="h-3.5 flex-1" />
-          <span data-time className="tabular-nums text-[12.5px] text-[var(--p-text)]/50">{formatTime(c.dur)}</span>
+          <span data-time className="tabular-nums text-[12.5px] text-[var(--bar-ink)]/50">{formatTime(c.dur)}</span>
           <VolHover c={c} bare={bare} />
           {settings}
           {extra}
@@ -436,7 +484,7 @@ export function Transport({
         <div className="pointer-events-none flex w-full justify-center pb-4">
           <div
             data-transport-row
-            className="pointer-events-auto flex items-center gap-3.5 rounded-full border border-[color:var(--p-divider)] bg-[#14161e]/75 px-4 py-2.5 text-[var(--p-text)] shadow-[0_12px_34px_rgba(0,0,0,.5)] backdrop-blur-md"
+            className="pointer-events-auto flex items-center gap-3.5 rounded-full border border-[color:var(--bar-line)] bg-[#14161e]/75 px-4 py-2.5 text-[var(--bar-ink)] shadow-[0_12px_34px_rgba(0,0,0,.5)] backdrop-blur-md"
           >
             <PlayBtn c={c} />
             <Scrubber c={c} look={{ kind: 'line', h: 4 }} peaks={peaks} bar={bar} className="h-3 w-40" />
@@ -498,7 +546,7 @@ export function Transport({
           <Scrubber c={c} look={{ kind: 'line', h: 3, top: true }} peaks={peaks} bar={bar} className="h-2.5" />
           <div
             data-transport-row
-            className="flex items-center gap-3 px-4 pb-2.5 pt-1.5 text-[var(--p-text)]"
+            className="flex items-center gap-3 px-4 pb-2.5 pt-1.5 text-[var(--bar-ink)]"
           >
             <PlayBtn c={c} />
             <VolHover c={c} bare={bare} />

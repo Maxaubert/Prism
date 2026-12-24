@@ -7,6 +7,8 @@
 // while forcing Chromium to hold hundreds of MB of bitmaps, and the resulting GC
 // pauses stalled the renderer. Cache the expensive part (the read) only.
 
+import { exifSideways } from './exifTurn'
+
 const TTL_MS = 60_000 // drop images not visited in a minute
 const CEILING_BYTES = 400 * 1024 * 1024 // cap on retained (compressed) bytes
 
@@ -54,8 +56,10 @@ function sweep(): void {
 
 setInterval(sweep, 20_000)
 
-/** Read pixel dimensions straight from the file header, without decoding. Returns
- *  [0, 0] for formats we don't parse. Used to route very large images down the
+/** Read pixel dimensions straight from the file header, without decoding, as the
+ *  picture is SHOWN: a JPEG or PNG its EXIF stands on its side has them swapped,
+ *  because Chromium turns it before drawing it. Returns [0, 0] for formats we
+ *  don't parse. Used to route very large images down the
  *  off-main-thread decode path. */
 async function probeDimensions(blob: Blob): Promise<[number, number]> {
   try {
@@ -66,7 +70,14 @@ async function probeDimensions(blob: Blob): Promise<[number, number]> {
 
     // PNG: 8-byte signature, then IHDR carrying width/height at 16/20.
     if (h.length > 24 && h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47) {
-      return [be32(16), be32(20)]
+      // The eXIf chunk, when there is one, comes before the pixels.
+      let turned = false
+      for (let i = 8; i + 8 < h.length; i += 12 + be32(i)) {
+        const type = String.fromCharCode(h[i + 4], h[i + 5], h[i + 6], h[i + 7])
+        if (type === 'IDAT') break
+        if (type === 'eXIf') turned = exifSideways(h, i + 8)
+      }
+      return turned ? [be32(20), be32(16)] : [be32(16), be32(20)]
     }
     // GIF: logical screen size at offset 6, little-endian.
     if (h.length > 10 && h[0] === 0x47 && h[1] === 0x49 && h[2] === 0x46) {
@@ -75,6 +86,7 @@ async function probeDimensions(blob: Blob): Promise<[number, number]> {
     // JPEG: walk the segments to the start-of-frame marker, which carries the size.
     if (h.length > 4 && h[0] === 0xff && h[1] === 0xd8) {
       let i = 2
+      let turned = false
       while (i + 9 < h.length) {
         if (h[i] !== 0xff) {
           i += 1
@@ -87,8 +99,10 @@ async function probeDimensions(blob: Blob): Promise<[number, number]> {
         }
         // SOF0..SOF15, excluding the huffman/arithmetic/restart tables (C4/C8/CC).
         if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-          return [be16(i + 7), be16(i + 5)]
+          return turned ? [be16(i + 5), be16(i + 7)] : [be16(i + 7), be16(i + 5)]
         }
+        // APP1 "Exif\0\0", then the TIFF header. An APP1 can also be XMP.
+        if (marker === 0xe1 && be32(i + 4) === 0x45786966 && be16(i + 8) === 0) turned ||= exifSideways(h, i + 10)
         i += 2 + be16(i + 2)
       }
       return [0, 0]

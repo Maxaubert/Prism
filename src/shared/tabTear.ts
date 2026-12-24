@@ -354,8 +354,9 @@ export interface TabCarry {
   }
   buffers: Array<{ path: string; text: string }>
   level?: { vol: number; muted: boolean; rate: number }
-  /** Per media key (the file's media URL): where it had got to, paused or not. */
-  marks?: Array<{ key: string; t: number; paused: boolean }>
+  /** Per media key (the file's media URL): where it had got to, paused or not,
+   *  and whether that pause was the user's (`held`). */
+  marks?: Array<{ key: string; t: number; paused: boolean; held: boolean }>
   /** Per document path: the place in it. */
   docPos?: Array<{ key: string; value: number }>
   passwords?: Array<{ path: string; password: string }>

@@ -140,7 +140,7 @@ export function ViewerStage(p: ViewerStageProps): JSX.Element {
         onUndoable={noteUndo}
         onRenameSelf={(name) => void runRename(e.file.path, name, 'ask')}
         refreshKey={refreshKey}
-        onToggleFullscreen={inWindow(e.tabId) ? noop : toggleFullscreen}
+        onToggleFullscreen={inWindow(e.tabId) ? undefined : toggleFullscreen}
         fullscreen={fullscreen}
         transportStyle={transportStyle}
         transportBg={transportBg}
@@ -268,7 +268,6 @@ export function ViewerStage(p: ViewerStageProps): JSX.Element {
             onUndoable={noteUndo}
             onRenameSelf={(name) => void runRename(frontWarm.file.path, name, 'ask')}
             refreshKey={refreshKey}
-            onToggleFullscreen={noop}
             fullscreen={false}
             transportStyle={transportStyle}
             transportBg={transportBg}

@@ -4,6 +4,10 @@ import type { MenuItem } from '../../components/ContextMenu'
 import { videoMenu, type VideoMenuContext } from './video'
 import { aliasWindow, capabilityHost, clearHost, fakeClipboard } from '../../testing/host'
 
+const { frame, said } = vi.hoisted(() => ({ frame: vi.fn(), said: vi.fn() }))
+vi.mock('../../lib/copyImage', () => ({ pngFromVideo: frame }))
+vi.mock('../../lib/say', () => ({ say: said }))
+
 aliasWindow()
 
 /** The desktop (every capability) or the phone page (#106: none of them). */
@@ -121,5 +125,28 @@ describe('the film menu', () => {
       'Subtitles',
       'Copy path'
     ])
+  })
+})
+
+describe('Copy frame', () => {
+  const pick = async (png: () => Promise<ArrayBuffer | null>, put: () => Promise<boolean>): Promise<number> => {
+    said.mockClear()
+    frame.mockImplementation(png)
+    capabilityHost(true, { copyImageToClipboard: vi.fn(put) })
+    row(videoMenu(ctx()), 'Copy frame').onPick?.()
+    await new Promise((done) => setTimeout(done, 0))
+    return said.mock.calls.length
+  }
+  const png = async (): Promise<ArrayBuffer> => new ArrayBuffer(1)
+
+  it('says nothing when the frame is on the clipboard', async () => {
+    expect(await pick(png, async () => true)).toBe(0)
+  })
+
+  it('says so when it is not: no picture, a refusal, or an error', async () => {
+    expect(await pick(async () => null, async () => true)).toBe(1)
+    expect(await pick(png, async () => false)).toBe(1)
+    expect(await pick(() => Promise.reject(new Error('no')), async () => true)).toBe(1)
+    expect(said).toHaveBeenCalledWith('Could not copy that frame', { op: 'copy-frame', level: 'warn' })
   })
 })

@@ -13,54 +13,46 @@ afterEach(() => {
   vi.resetModules()
 })
 
-function changed(key: string): void {
+function changed(key: string | null): void {
   events.dispatchEvent(Object.assign(new Event('storage'), { key, storageArea: localStorage }))
 }
 
-describe('visualizer lists received from another Prism window', () => {
-  it("preserves another window's saved preset when saving locally without echoing the received list", async () => {
+describe('visualizer settings changed in another Prism window', () => {
+  it('every setting is taken over, and none is written back', async () => {
     const viz = await import('./vizStore')
     const remote = { ...viz.vizState().presets[0], id: 'remote', name: 'Remote' }
-    localStorage.setItem('prism.viz.presets', JSON.stringify([remote]))
-    const writes = vi.spyOn(localStorage, 'setItem')
-    changed('prism.viz.presets')
-    expect(writes).not.toHaveBeenCalled()
-    viz.savePreset('Local')
-    const saved = JSON.parse(localStorage.getItem('prism.viz.presets')!) as (typeof remote)[]
-    expect(saved).toHaveLength(2)
-    expect(saved[0]).toEqual(remote)
-    expect(saved[1].name).toBe('Local')
+    const want = {
+      style: 'needles', theme: 'neon', height: 44, pos: 61, width: 'wide', logo: true, drop: 3,
+      glow: true, cycle: true, move: true,
+      barTheme: 'gold', barGlow: true, barCycle: true, barMove: true,
+      presets: [remote]
+    }
+    // Every field there is, so a new one cannot be left out here.
+    expect(Object.keys(want).sort()).toEqual(Object.keys(viz.vizState()).sort())
+    for (const [name, value] of Object.entries(want)) {
+      const key = `prism.viz.${name}`
+      const stored = typeof value === 'boolean' ? '1' : typeof value === 'object' ? JSON.stringify(value) : String(value)
+      localStorage.setItem(key, stored)
+      const writes = vi.spyOn(localStorage, 'setItem')
+      changed(key)
+      expect(writes).not.toHaveBeenCalled()
+      writes.mockRestore()
+      expect(viz.vizState()[name as keyof typeof want], name).toEqual(value)
+    }
   })
 
-  it('does not resurrect a deleted preset when saving or deleting another locally', async () => {
+  it('a cleared store is the defaults again', async () => {
     const viz = await import('./vizStore')
-    const kept = viz.vizState().presets[0]
-    const gone = viz.vizState().presets[1]
-    localStorage.setItem('prism.viz.presets', JSON.stringify([kept]))
-    changed('prism.viz.presets')
-    viz.savePreset('Local')
-    viz.deletePreset(kept.id)
-    const saved = JSON.parse(localStorage.getItem('prism.viz.presets')!) as (typeof kept)[]
-    expect(saved).toHaveLength(1)
-    expect(saved[0].name).toBe('Local')
-    expect(saved.some((entry) => entry.id === gone.id)).toBe(false)
+    viz.setGlow(true)
+    localStorage.clear()
+    changed(null)
+    expect(viz.vizState().glow).toBe(false)
   })
 
-  it('retains remote hidden-theme choices during a local hide and honors remote restoration', async () => {
+  it('a key of somebody else is not listened to', async () => {
     const viz = await import('./vizStore')
-    const [first, second] = viz.visibleThemes()
-    localStorage.setItem('prism.viz.removedThemes', JSON.stringify([first.id]))
-    const writes = vi.spyOn(localStorage, 'setItem')
-    changed('prism.viz.removedThemes')
-    expect(writes).not.toHaveBeenCalled()
-    viz.removeTheme(second.id)
-    expect(JSON.parse(localStorage.getItem('prism.viz.removedThemes')!)).toEqual([
-      first.id,
-      second.id
-    ])
-    localStorage.removeItem('prism.viz.removedThemes')
-    changed('prism.viz.removedThemes')
-    viz.removeTheme(second.id)
-    expect(JSON.parse(localStorage.getItem('prism.viz.removedThemes')!)).toEqual([second.id])
+    const before = viz.vizState()
+    changed('prism.style')
+    expect(viz.vizState()).toBe(before)
   })
 })

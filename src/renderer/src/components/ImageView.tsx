@@ -6,12 +6,15 @@ import {
   useState,
   type JSX,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type WheelEvent
 } from 'react'
 import { IconFull } from './icons/transport'
 import { loadImage, type LoadedImage } from '../lib/imageLoader'
 import { clampPan, panBounds } from '../lib/imagePan'
+import { turnRight, upright } from '../lib/imageTurn'
+import { followPan } from '../lib/panDrag'
 import { chromeClass, useAutoHideChrome, type ChromeActivityClock } from '../lib/autoHideChrome'
 import { ContextMenu, type MenuItem } from './ContextMenu'
 import { LoadingState } from './LoadingState'
@@ -68,7 +71,9 @@ export function ImageView({
    *  or onto a folder inside it. Absent for an archive member. */
   dragPath?: string
   name: string
-  onToggleFullscreen: () => void
+  /** Absent where there is no fullscreen to go to (the preview window, a
+   *  member's preview): the bar then has no button for it. */
+  onToggleFullscreen?: () => void
   /** The slideshow's step: the same route the arrows take, so it moves through
    *  the folder in whatever order the sort menu decided. */
   onStep?: (dir: StepDir) => void
@@ -284,9 +289,15 @@ export function ImageView({
         setZoom(1)
         setTx(0)
         setTy(0)
-        setRot(0)
+        setRot(upright)
       })
-      .catch(() => alive && setFailed(true))
+      .catch(() => {
+        if (!alive) return
+        // The failure takes the picture off the stage, and a huge one's bitmap
+        // went with its canvas: coming back to it decodes it again.
+        onScreen.current = null
+        setFailed(true)
+      })
     return () => {
       alive = false
       stop.abort()
@@ -389,33 +400,31 @@ export function ImageView({
     zoomAt(e, zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18))
   }
 
-  const onImgDown = (e: MouseEvent): void => {
+  /** `pointerId`: a finger or a pen, which sends no mouse moves while it drags. */
+  const startPan = (e: MouseEvent, pointerId?: number): void => {
     if (zoom <= 1) return
     e.preventDefault()
-    const orig = { x: e.clientX, y: e.clientY, tx, ty }
     setPanning(true)
     // Read once: the zoom cannot change mid-drag, and the picture may only
     // travel until its edge reaches the middle of the stage.
     const b = src && fitScale ? panBounds(src, stage, shownScale, rot) : null
     // The picture's own window: in the preview window a drag never reaches
     // this page's.
-    const w = ownWindow(e.currentTarget)
-    const move = (ev: globalThis.MouseEvent): void => {
-      const nx = orig.tx + (ev.clientX - orig.x)
-      const ny = orig.ty + (ev.clientY - orig.y)
-      const [cx2, cy2] = b ? clampPan(nx, ny, b) : [nx, ny]
-      setTx(cx2)
-      setTy(cy2)
-    }
-    const up = (): void => {
-      setPanning(false)
-      w.removeEventListener('mousemove', move)
-      w.removeEventListener('mouseup', up)
-    }
-    w.addEventListener('mousemove', move)
-    w.addEventListener('mouseup', up)
+    followPan(
+      ownWindow(e.currentTarget),
+      { clientX: e.clientX, clientY: e.clientY, pointerId },
+      (dx, dy) => {
+        const [x, y] = b ? clampPan(tx + dx, ty + dy, b) : [tx + dx, ty + dy]
+        setTx(x)
+        setTy(y)
+      },
+      () => setPanning(false)
+    )
   }
-
+  const onImgDown = (e: MouseEvent): void => startPan(e)
+  const onImgPointerDown = (e: ReactPointerEvent): void => {
+    if (e.pointerType !== 'mouse' && e.isPrimary) startPan(e, e.pointerId)
+  }
 
   /** The picture on the clipboard, and a word when it could not go. A canvas
    *  has a backing-store limit, so a big enough panorama gives back no bytes
@@ -455,25 +464,33 @@ export function ImageView({
   const saveCopy = useCallback(
     async (format: CopyFormat): Promise<void> => {
       // WebP, AVIF and JPEG XL are made in main from a lossless PNG (#474).
-      const bytes = await encodeCopy(img?.blob ?? null, format === 'jpeg' ? 'jpeg' : 'png')
-      if (!bytes) {
-        say('That image is too large to save a copy of', { op: 'save-copy', level: 'warn' })
-        return
+      try {
+        const bytes = await encodeCopy(img?.blob ?? null, format === 'jpeg' ? 'jpeg' : 'png')
+        if (!bytes) {
+          say('That image is too large to save a copy of', { op: 'save-copy', level: 'warn' })
+          return
+        }
+        // #78 (owner, 2026-11-01): the dialog opens in the photo's folder, the
+        // note names what was saved, and a failure says so. A cancel is silent.
+        const r = await window.prism.saveImageCopy(bytes, name, format, path)
+        const note = saveCopyNote(r)
+        if (note) say(note, { op: 'save-copy', level: 'saved' in r ? 'info' : 'warn' })
+      } catch {
+        say('Could not save the copy', { op: 'save-copy', level: 'warn' })
       }
-      // #78 (owner, 2026-11-01): the dialog opens in the photo's folder, the
-      // note names what was saved, and a failure says so. A cancel is silent.
-      const r = await window.prism.saveImageCopy(bytes, name, format, path)
-      const note = saveCopyNote(r)
-      if (note) say(note, { op: 'save-copy', level: 'saved' in r ? 'info' : 'warn' })
     },
     [img, name, path]
   )
 
   const copyImage = useCallback(async (): Promise<void> => {
-    const png = await pngFromBlob(img?.blob ?? null)
-    const ok = !!png && (await window.prism.copyImageToClipboard(png))
-    if (ok) say('Image copied', { op: 'copy-image', level: 'info' })
-    else say('That image is too large to copy', { op: 'copy-image', level: 'warn' })
+    try {
+      const png = await pngFromBlob(img?.blob ?? null)
+      const ok = !!png && (await window.prism.copyImageToClipboard(png))
+      if (ok) say('Image copied', { op: 'copy-image', level: 'info' })
+      else say('That image is too large to copy', { op: 'copy-image', level: 'warn' })
+    } catch {
+      say('Could not copy that image', { op: 'copy-image', level: 'warn' })
+    }
   }, [img])
 
   // Image-specific keys (arrows stay with the app for folder nav).
@@ -498,10 +515,10 @@ export function ImageView({
         case '0': reset(); break
         case '1': oneToOne(); break
         case 'r':
-        case 'R': setRot((d) => (d + 90) % 360); break
+        case 'R': setRot(turnRight); break
         // The BARE F only: Ctrl+F is find (owner, 2026-11-04, `fullscreenKey.ts`).
         case 'f':
-        case 'F': if (isFullscreenKey(e)) onToggleFullscreen(); break
+        case 'F': if (isFullscreenKey(e)) onToggleFullscreen?.(); break
         // The photo info card (#78): only the front viewer, never a chord,
         // a repeat or over a menu or dialog (`photoInfoKey.ts`). With the
         // Explorer list focused it arrives only when the list's type-to-jump
@@ -544,7 +561,7 @@ export function ImageView({
       slideSecs,
       photoInfo: infoOn,
       togglePhotoInfo: infoPath ? togglePhotoInfo : undefined,
-      rotate: () => setRot((d) => (d + 90) % 360),
+      rotate: () => setRot(turnRight),
       copyImage,
       saveCopy,
       setSlideshow,
@@ -617,6 +634,7 @@ export function ImageView({
               // The e2e finds the picture's own layer by this (imageHugeSwap).
               data-image-layer
               onMouseDown={onImgDown}
+              onPointerDown={onImgPointerDown}
               // AT FIT A PRESS DRAGS THE PICTURE (#103, D6; owner, 2026-10-31);
               // zoomed in, it pans as it always did (onImgDown stops the drag).
               {...fileDragProps(zoom <= 1 ? dragPath : undefined)}
@@ -633,6 +651,8 @@ export function ImageView({
                 height: src && fitScale ? src.height * fitScale : stage.h,
                 transform: `translate(-50%, -50%) translate(${tx}px, ${ty}px) scale(${zoom * rotFit}) rotate(${rot}deg)`,
                 cursor,
+                // Zoomed, one finger pans the picture, not the page; two still pinch.
+                touchAction: zoom > 1 ? 'pinch-zoom' : undefined,
                 // The stand-in dims only once the wait is long enough to see.
                 opacity: loaded ? (switching ? 0.35 : 1) : 0,
                 transition: panning
@@ -709,15 +729,17 @@ export function ImageView({
             </>
           )}
           <div className="mx-1 h-5 w-px bg-white/15" />
-          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" onClick={() => setRot((d) => (d + 90) % 360)} title="Rotate (R)">
+          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" onClick={() => setRot(turnRight)} title="Rotate (R)">
             <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M21 12a9 9 0 1 1-3-6.7" />
               <path d="M21 3v5h-5" />
             </svg>
           </button>
-          <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" onClick={onToggleFullscreen} title="Fullscreen (F)">
-            {IconFull}
-          </button>
+          {onToggleFullscreen && (
+            <button className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" onClick={onToggleFullscreen} title="Fullscreen (F)">
+              {IconFull}
+            </button>
+          )}
         </div>
       )}
     </div>

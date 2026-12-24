@@ -4,7 +4,7 @@ import type { Point, Rect, Size, TabLook, TearEnd } from '@shared/tabTear'
 import { closeTab, newTab, type Tab, type TabState } from '../lib/tabs/tabs'
 import { adoptCarriedBuffers, applyCarry, buffersLeaving, carryOf, ownedBufferKeys } from '../lib/tabs/tabCarry'
 import { forgetTabVolume, setTabRate, setTabVolume, tabRate, tabVolume } from '../lib/tabs/tabVolume'
-import { markOf, rememberPaused, rememberTime } from '../lib/playState'
+import { markOf, restoreMark } from '../lib/playState'
 import { rememberDocPos, sessionDocPos } from '../lib/docPosition'
 import { archivePasswordsUnder, rememberArchivePassword } from '../lib/archivePass'
 import { visitedDirectories } from '../lib/visitedDirectories'
@@ -153,8 +153,7 @@ export function useTabTear({ tabStateNow, setTabState, buffers, bufferOwners, sy
         const payload = applyCarry(carry, {
           setLevel: setTabVolume,
           setRate: setTabRate,
-          rememberTime,
-          rememberPaused,
+          restoreMark,
           rememberDocPos,
           rememberPassword: rememberArchivePassword
         })
@@ -186,8 +185,7 @@ export function useTabTear({ tabStateNow, setTabState, buffers, bufferOwners, sy
         const payload = applyCarry(carry, {
           setLevel: setTabVolume,
           setRate: setTabRate,
-          rememberTime,
-          rememberPaused,
+          restoreMark,
           rememberDocPos,
           rememberPassword: rememberArchivePassword
         })
