@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { columnsFor, rowOf, staggerDelay, visibleIndices, wallTarget } from './wall'
+import { readFileSync } from 'fs'
+import { columnsFor, GAP_X, rowOf, staggerDelay, visibleIndices, WALL_PAD, wallTarget } from './wall'
 
 describe('the wall', () => {
   it('is six across, three when six 124px cards do not fit', () => {
-    // 6 x 124 + 5 x 16 + 2 x 10 = 844
-    expect(columnsFor(844)).toBe(6)
-    expect(columnsFor(843)).toBe(3)
+    // 6 x 124 + 5 x 8 + 2 x 6 = 796
+    expect(columnsFor(796)).toBe(6)
+    expect(columnsFor(795)).toBe(3)
     expect(columnsFor(1200)).toBe(6)
+  })
+
+  it('counts the gap and the padding the wall is drawn with', () => {
+    const wall = readFileSync(new URL('../../components/settings/ThemeWall.tsx', import.meta.url), 'utf8')
+    const drawn = /className="grid gap-x-([\d.]+) gap-y-[\d.]+ p-([\d.]+)"/.exec(wall)
+    // Tailwind's step is 4px.
+    expect([Number(drawn?.[1]) * 4, Number(drawn?.[2]) * 4]).toEqual([GAP_X, WALL_PAD])
   })
 
   it('three across keeps the halves on their own rows (six across mixes the middle row, as the mockup does)', () => {
