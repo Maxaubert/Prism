@@ -320,7 +320,8 @@ Filesmith's conventions.
     stamp and flat unzip, and the e2e's `.e2e/cache`), `tools/lib/csc.mjs` (the C# helpers),
     `tools/lib/msvc.mjs` (vswhere, vcvars64, dumpbin), `tools/lib/repo.mjs` (`ROOT`,
     `windowsOnly`). The pins stay in each `tools/fetch-*.mjs`, where the CI cache key reads them.
-  - e2e harness, inside `tools/e2e/run.mjs`: `until` (the one poll), `startApp` (every launch),
+  - e2e harness, `tools/e2e/harness.mjs` (scenarios are in `tools/e2e/scenarios/<area>.mjs`, their order in
+    `tools/e2e/run.mjs`): `until` (the one poll), `startApp` (every launch),
     `launchWith(env, file)` (env for one launch), `explorerTab`/`writeTabs` (tab seeds),
     `seedPreferences`, `powershell`/`processCount`, `setPref`/`styleKeeper` (theme and pref
     save-restore).

@@ -25,10 +25,11 @@ library manager, not an editor.
 - `npm run e2e` drives the built app through Playwright. `npm run e2e -- <name>` runs only the
   scenarios whose name contains `<name>`; each scenario has its own try/catch, and the run ends
   with a pass/fail/duration table.
-- **THE E2E STAYS HEADLESS** (owner, 2026-10-03): it runs OFFSCREEN (`tools/e2e/run.mjs` `park()`:
+- **THE E2E STAYS HEADLESS** (owner, 2026-10-03): it runs OFFSCREEN (`tools/e2e/harness.mjs` `park()`:
   opacity 0, at -4000,-4000, off the taskbar) and never takes the foreground (`--e2e` makes the
-  window `focusable: false` and `showInactive()`). Anything added to the e2e goes in
-  `tools/e2e/run.mjs` and keeps that nature. **It runs on its OWN WINDOWS DESKTOP** (owner,
+  window `focusable: false` and `showInactive()`). A new scenario goes in
+  `tools/e2e/scenarios/<area>.mjs` plus its line in the run list of `run.mjs`, a helper that two areas use
+  in `harness.mjs`, and it keeps that nature. **It runs on its OWN WINDOWS DESKTOP** (owner,
   2026-10-28: "constantly stealing focus"): `npm run e2e*` go through `tools/e2e/hidden.mjs`, which
   starts the run on a second desktop (`HiddenDesktop.cs`) so nothing it opens can reach the owner's
   foreground; never call `node tools/e2e/run.mjs` directly on this PC. CI runs it direct. Every scenario REAPS the processes it leaves (matched

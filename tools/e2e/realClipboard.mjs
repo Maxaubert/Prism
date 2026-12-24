@@ -1,7 +1,7 @@
 // Runs INSIDE Electron, on a window station with a clipboard of its own
 // (PrivateStation.cs): Prism's clipboard code against the real clipboard, which
 // the rest of the suite never touches. Bundled and read by the `realClipboard`
-// scenario in run.mjs; what it saw goes to PRISM_CLIP_OUT as JSON.
+// scenario in scenarios/fileOps.mjs; what it saw goes to PRISM_CLIP_OUT as JSON.
 import { app, clipboard, nativeImage } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { clipWriter, copyPicture, ownClip } from '../../src/main/clipCopy'
