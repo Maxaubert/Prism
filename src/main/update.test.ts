@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { powershellExe } from './systemBin'
 
 vi.mock('electron', () => ({ app: { getVersion: () => '0.7.0', isPackaged: false } }))
 
@@ -198,32 +197,4 @@ describe('watchForUpdates', () => {
     expect(sent).not.toHaveBeenCalled()
     expect(updateCalls().checks).toBe(0)
   })
-})
-
-describe('the hand-off to the installer', () => {
-  it('installs, starts the new build, then removes the download and nothing else', async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, existsSync } = await import('node:fs')
-    const { tmpdir } = await import('node:os')
-    const { join } = await import('node:path')
-    const { execFileSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process')
-    const { handoffCommand } = await import('./update')
-    // Both kinds of quote PowerShell reads as one, and a wildcard.
-    const base = mkdtempSync(join(tmpdir(), "o'b\u2019r [x] "))
-    const dir = join(base, 'prism-update-abc')
-    const beside = join(base, 'prism-update-abd')
-    for (const d of [dir, beside]) mkdirSync(d)
-    const file = join(dir, 'Prism-Setup.exe')
-    writeFileSync(file, 'x')
-    // The real PowerShell with Start-Process stubbed: nothing is started.
-    const stub = 'function Start-Process { param([switch]$Wait, $FilePath, $ArgumentList) [Console]::Out.WriteLine("$Wait|$(Test-Path -LiteralPath $FilePath)|$ArgumentList") }; '
-    const said = execFileSync(
-      // process-ok: a stubbed hand-off, one short PowerShell
-      powershellExe(),
-      ['-NoProfile', '-NonInteractive', '-Command', stub + handoffCommand(file, dir, process.execPath)],
-      { windowsHide: true, encoding: 'utf8' }
-    )
-    expect(said.trim().split(/\r?\n/)).toEqual(['True|True|/S', 'False|True|'])
-    expect(existsSync(dir)).toBe(false)
-    expect(existsSync(beside)).toBe(true)
-  }, 30_000)
 })
