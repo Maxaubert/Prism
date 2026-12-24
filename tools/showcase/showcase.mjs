@@ -120,6 +120,7 @@ async function main() {
 
   // --- pass one: write the settings the recording assumes, then quit ---------
   const seeder = await electron.launch({ args: [MAIN, `--user-data-dir=${PROFILE}`] })
+  take.app = seeder
   const seedWin = await seeder.firstWindow()
   await seedWin.evaluate((kv) => {
     for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v)
