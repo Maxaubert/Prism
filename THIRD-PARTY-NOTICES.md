@@ -79,8 +79,8 @@ uninstall logic and `resources/elevate.exe`. https://nsis.sourceforge.io,
 https://www.electron.build
 
 ### JavaScript libraries
-Compiled into the app or carried in `resources/app.asar`, where each package's own licence file
-sits at `node_modules/<package>/LICENSE`.
+Compiled into the app's scripts, or carried whole in `resources/app.asar`. A package carried whole
+keeps its own licence file there, at `node_modules/<package>`.
 
 - **MIT**: React and React DOM, CodeMirror 6 and its language packages, Lezer, react-markdown, remark-gfm and the unified / rehype / remark family, adm-zip, exifr,
   qrcode, jszip (dual MIT or GPL-3.0, used under MIT), the stylesheet Tailwind CSS generates,
