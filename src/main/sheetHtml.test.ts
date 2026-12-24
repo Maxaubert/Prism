@@ -77,6 +77,55 @@ describe('sheetHtml (#437: a spreadsheet is a grid, not a page)', () => {
     expect(html).not.toContain('<th>B</th>')
   })
 
+  describe('a merge with hidden rows or columns in it', () => {
+    /** The drawn body rows, row number cell left out. */
+    const body = (ws: XLSX.WorkSheet): string[] =>
+      sheetToHtml(ws)
+        .split('<tbody>')[1]
+        .split('<tr>')
+        .slice(1)
+        .map((row) => row.replace(/^<th>\d+<\/th>/, '').replace(/<\/tr>.*$/, ''))
+    const merge = (a: [number, number], b: [number, number]): XLSX.Range => ({ s: { r: a[0], c: a[1] }, e: { r: b[0], c: b[1] } })
+
+    it('draws the title from its first column on screen', () => {
+      const ws = sheet([['Title', null, null, 'd1'], ['a', 'b', 'c', 'd']])
+      ws.A1.s = { patternType: 'solid', fgColor: { rgb: '8497B0' } }
+      ws['!merges'] = [merge([0, 0], [0, 2])]
+      ws['!cols'] = [{ hidden: true }]
+      expect(body(ws)[0]).toBe('<td class="xl-ink" bgcolor="#8497b0" colspan="2">Title</td><td>d1</td>')
+    })
+
+    it('draws the title from its first row on screen', () => {
+      const ws = sheet([['Side', 'b1'], [null, 'b2'], [null, 'b3']])
+      ws['!merges'] = [merge([0, 0], [2, 0])]
+      ws['!rows'] = [{ hidden: true }]
+      expect(body(ws)).toEqual(['<td rowspan="2">Side</td><td>b2</td>', '<td>b3</td>'])
+    })
+
+    it('spans only the rows on screen', () => {
+      const ws = sheet([['Side', 'b1'], [null, 'b2'], [null, 'b3'], ['a4', 'b4']])
+      ws['!merges'] = [merge([0, 0], [2, 0])]
+      ws['!rows'] = [{}, { hidden: true }]
+      expect(body(ws)).toEqual(['<td rowspan="2">Side</td><td>b1</td>', '<td>b3</td>', '<td>a4</td><td>b4</td>'])
+    })
+
+    it('does not run other text over a title that moved', () => {
+      const ws = sheet([['A long line of text that needs room', 'x', 'Title', null]])
+      ws['!merges'] = [merge([0, 1], [0, 3])]
+      ws.B1.v = ws.B1.w = 'Title'
+      ws['!cols'] = [{}, { hidden: true }]
+      delete ws.C1
+      expect(body(ws)[0]).toBe('<td>A long line of text that needs room</td><td colspan="2">Title</td>')
+    })
+
+    it('leaves out a merge that is hidden whole', () => {
+      const ws = sheet([['gone', null, 'c1']])
+      ws['!merges'] = [merge([0, 0], [0, 1])]
+      ws['!cols'] = [{ hidden: true }, { hidden: true }]
+      expect(body(ws)).toEqual(['<td>c1</td>'])
+    })
+  })
+
   it('caps a huge sheet and says so', () => {
     const ws = sheet(Array.from({ length: MAX_ROWS + 10 }, (_, i) => [i]))
     const html = sheetToHtml(ws)

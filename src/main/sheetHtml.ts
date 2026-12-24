@@ -89,6 +89,18 @@ function darkFill(hex: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b < 150
 }
 
+/** How many of a sorted list are under `n`: where a block starts in it. */
+function countBelow(sorted: number[], n: number): number {
+  let lo = 0
+  let hi = sorted.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (sorted[mid] < n) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
 /** The sheet as one `<table class="xl">`, row numbers and column letters included. */
 export function sheetToHtml(ws: WorkSheet): string {
   const range = parseRef(ws['!ref'] ?? '')
@@ -101,25 +113,37 @@ export function sheetToHtml(ws: WorkSheet): string {
 
   const cols: number[] = []
   for (let c = range.s.c; c <= lastCol; c++) if (!colsInfo[c]?.hidden) cols.push(c)
+  const rows: number[] = []
+  for (let r = range.s.r; r <= lastRow; r++) if (!rowsInfo[r]?.hidden) rows.push(r)
   const width = new Map(cols.map((c) => [c, colPx(colsInfo[c])]))
 
-  // Merged blocks: the top-left cell spans, the rest are not drawn.
-  const span = new Map<string, { rows: number; cols: number }>()
+  // Merged blocks: the top-left cell spans, the rest are not drawn. Counted in
+  // the rows and columns ON SCREEN: a hidden one takes no part in a span, and
+  // a block that starts in one is drawn from its first visible cell.
+  const span = new Map<string, { rows: number; cols: number; from: { r: number; c: number } }>()
   const covered = new Set<string>()
   // Clipped to the drawn area, and the walk is bounded: a merge is the file's
   // claim, and A1:XFD1048576 would be seventeen billion cells.
-  let budget = (lastRow - range.s.r + 1) * cols.length * 2
+  let budget = rows.length * cols.length * 2
   for (const m of (ws['!merges'] ?? []) as Range[]) {
     if (m.s.r < range.s.r || m.s.r > lastRow || m.s.c < range.s.c || m.s.c > lastCol) continue
-    const r1 = Math.min(m.e.r, lastRow)
-    const c1 = Math.min(m.e.c, lastCol)
-    span.set(`${m.s.r},${m.s.c}`, { rows: r1 - m.s.r + 1, cols: cols.filter((c) => c >= m.s.c && c <= c1).length })
-    for (let r = m.s.r; r <= r1 && budget > 0; r++)
-      for (let c = m.s.c; c <= c1; c++, budget--) if (r !== m.s.r || c !== m.s.c) covered.add(`${r},${c}`)
+    const inRows = rows.slice(countBelow(rows, m.s.r), countBelow(rows, m.e.r + 1))
+    const inCols = cols.slice(countBelow(cols, m.s.c), countBelow(cols, m.e.c + 1))
+    if (!inRows.length || !inCols.length) continue
+    span.set(`${inRows[0]},${inCols[0]}`, { rows: inRows.length, cols: inCols.length, from: m.s })
+    for (const r of inRows) {
+      if (budget <= 0) break
+      for (const c of inCols) if (r !== inRows[0] || c !== inCols[0]) covered.add(`${r},${c}`)
+      budget -= inCols.length
+    }
     if (budget <= 0) break
   }
 
-  const at = (r: number, c: number): CellObject | undefined => ws[`${colName(c)}${r + 1}`] as CellObject | undefined
+  /** The cell drawn at a place: a merged block shows its own top-left one. */
+  const at = (r: number, c: number): CellObject | undefined => {
+    const from = span.get(`${r},${c}`)?.from ?? { r, c }
+    return ws[`${colName(from.c)}${from.r + 1}`] as CellObject | undefined
+  }
   const blank = (r: number, c: number): boolean =>
     !covered.has(`${r},${c}`) && shown(at(r, c)) === '' && !fill(at(r, c))
 
@@ -129,8 +153,7 @@ export function sheetToHtml(ws: WorkSheet): string {
   for (const c of cols) out.push(`<th>${colName(c)}</th>`)
   out.push('</tr></thead><tbody>')
 
-  for (let r = range.s.r; r <= lastRow; r++) {
-    if (rowsInfo[r]?.hidden) continue
+  for (const r of rows) {
     out.push(`<tr><th>${r + 1}</th>`)
     // Cells a run of text has crossed into: they lose their right gridline so
     // the words read as one line, the way Excel hides it.
@@ -177,11 +200,11 @@ export function sheetToHtml(ws: WorkSheet): string {
   }
   out.push('</tbody></table>')
 
-  const rows = range.e.r - range.s.r + 1
+  const nrows = range.e.r - range.s.r + 1
   const ncols = range.e.c - range.s.c + 1
-  if (rows > MAX_ROWS || ncols > MAX_COLS)
+  if (nrows > MAX_ROWS || ncols > MAX_COLS)
     out.push(
-      `<p class="xl-more">Showing the first ${Math.min(rows, MAX_ROWS)} rows and ${Math.min(ncols, MAX_COLS)} columns of ${rows} x ${ncols}.</p>`
+      `<p class="xl-more">Showing the first ${Math.min(nrows, MAX_ROWS)} rows and ${Math.min(ncols, MAX_COLS)} columns of ${nrows} x ${ncols}.</p>`
     )
   return out.join('')
 }
