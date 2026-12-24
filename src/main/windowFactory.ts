@@ -195,7 +195,7 @@ export function createWindowFactory(
           `--prism-window=${key}`,
           // For the order of names (shared/path.ts), only where the page lost its
           // language for want of a Chromium pack.
-          `--prism-locale=${pageSortLocale(app.getLocale(), app.getSystemLocale())}`,
+          `--prism-locale=${pageSortLocale(app.getLocale(), app.getSystemLocale(), () => app.getPreferredSystemLanguages())}`,
           // The page's clipboard is main's in-memory one under --e2e (#356);
           // the preload learns it here, since the renderer's argv is its own.
           ...(E2E ? ['--prism-e2e'] : [])

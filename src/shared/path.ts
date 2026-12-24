@@ -131,13 +131,13 @@ const collator = nameCollator()
  * (2026-12-24, `electronLanguages`): its default is then English, and main says
  * which locale to sort in instead (`window.prism.sortLocale`, main/sortLocale.ts).
  */
-function nameCollator(): Intl.Collator {
+export function nameCollator(sensitivity?: 'base'): Intl.Collator {
   const { prism } = globalThis as { prism?: { sortLocale?: string } }
   try {
-    return new Intl.Collator(prism?.sortLocale || undefined, { numeric: true })
+    return new Intl.Collator(prism?.sortLocale || undefined, { numeric: true, sensitivity })
   } catch {
     // Windows has names Intl refuses, such as `es-ES_tradnl`.
-    return new Intl.Collator(undefined, { numeric: true })
+    return new Intl.Collator(undefined, { numeric: true, sensitivity })
   }
 }
 

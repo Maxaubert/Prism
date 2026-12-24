@@ -218,6 +218,14 @@ describe('the language names are sorted in', () => {
     expect(await sortedIn('sv-SE')).toEqual(['apple', 'zebra', 'ål'])
     expect(await sortedIn('en-GB')).toEqual(['ål', 'apple', 'zebra'])
   })
+  it('also orders the places files were deleted from', async () => {
+    vi.resetModules()
+    vi.stubGlobal('prism', { sortLocale: 'sv-SE' })
+    const { nameCollator } = await import('./path')
+    const places = ['D:\\ål', 'd:\\zebra', 'D:\\apple']
+    expect(places.sort(nameCollator('base').compare)).toEqual(['D:\\apple', 'd:\\zebra', 'D:\\ål'])
+    expect(nameCollator('base').compare('D:\\A', 'd:\\a')).toBe(0)
+  })
   it('falls back to the default for a name Intl refuses', async () => {
     expect(await sortedIn('es-ES_tradnl')).toHaveLength(3)
   })
