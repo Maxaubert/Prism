@@ -287,10 +287,7 @@ export type FileMemoryPatch = {
   fit?: string | null
 }
 
-/** What main knows about a media file, and whether Prism must decode its
- *  audio itself. Chromium ships no AC-3/E-AC-3/DTS/TrueHD decoder and no
- *  demuxer for ASF or raw AC-3, so those play as silence unless the sidecar
- *  takes over (src/main/audioSidecar.ts). */
+/** One audio track of a media file, for the picker. */
 export interface AudioTrackOffer {
   /** Absolute stream index; also the picker's identity for the track. */
   index: number
@@ -303,6 +300,10 @@ export interface AudioTrackOffer {
   url: string
 }
 
+/** What main knows about a media file, and whether Prism must decode its
+ *  audio itself. Chromium ships no AC-3/E-AC-3/DTS/TrueHD decoder and no
+ *  demuxer for ASF or raw AC-3, so those play as silence unless the sidecar
+ *  takes over (src/main/audioSidecar.ts). */
 export interface MediaProbe {
   /** Is there an ffmpeg to decode with at all. */
   ffmpeg: boolean
