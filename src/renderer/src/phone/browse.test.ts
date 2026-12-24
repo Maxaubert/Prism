@@ -93,7 +93,7 @@ describe('a folder with nothing to draw (audit #69, #192)', () => {
 
 describe('a link in a markdown opened from a search (audit #330)', () => {
   const y = { ...f('y.md'), path: 'C:\\a\\sub\\y.md' }
-  const list = (answer: object) => vi.fn((_dir: string) => Promise.resolve(answer))
+  const list = (answer: object) => vi.fn<(dir: string) => Promise<object>>(() => Promise.resolve(answer))
   it('is looked up in the folder that holds the markdown', async () => {
     const asked = list({ listing: { folders: [], files: [y] } })
     await expect(linkedFile('c:\\A\\sub\\Y.md', 'C:\\a\\sub\\x.md', 'C:\\a', asked)).resolves.toBe(y)
