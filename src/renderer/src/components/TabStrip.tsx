@@ -26,7 +26,7 @@ import { createHoverSwitch, stillInside, type HoverSwitch } from '../lib/drag/ho
 import { ContextMenu } from './ContextMenu'
 import { plusButtonMenu, tabContextMenu } from '../menus/tabStrip'
 import { TabKindIcon } from './icons/TabKindIcon'
-import { revealTab, wheelStep } from '../lib/tabs/tabScroll'
+import { revealTab, tabNeedsReveal, wheelStep } from '../lib/tabs/tabScroll'
 import { tabWidthClass, useTabWidth } from '../lib/tabs/tabWidthPrefs'
 import { Icon } from './icons/Icon'
 import { PATHS } from './icons/paths'
@@ -606,7 +606,16 @@ export function TabStrip({
     const last = tab.nextElementSibling === plus.current
     el.scrollLeft = revealTab({ tab: tab.getBoundingClientRect(), view: el.getBoundingClientRect(), scrollLeft: el.scrollLeft, max, last })
   }, [])
-  useEffect(reveal, [reveal, activeId, tabs.length, width, stripBusy])
+  const shownFor = useRef({ activeId, count: 0, width, owed: false })
+  useEffect(() => {
+    const was = shownFor.current
+    // Not when a tab behind it closed, or a file dragged past: the strip stays
+    // where the wheel put it, under the X of the next tab to close.
+    const owed = was.owed || tabNeedsReveal(was, { activeId, count: tabs.length, width })
+    // A carry that brought the change is waited out.
+    shownFor.current = { activeId, count: tabs.length, width, owed: owed && stripBusy }
+    if (owed && !stripBusy) reveal()
+  }, [reveal, activeId, tabs.length, width, stripBusy])
   const resizes = useRef<ResizeObserver | null>(null)
   useEffect(() => {
     const on = (): void => {

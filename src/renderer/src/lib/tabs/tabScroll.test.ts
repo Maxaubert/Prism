@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { revealTab, wheelStep } from './tabScroll'
+import { revealTab, tabNeedsReveal, wheelStep } from './tabScroll'
 
 const view = { left: 0, right: 500 }
 describe('the tab you are on is on screen', () => {
@@ -26,4 +26,12 @@ describe('a plain wheel turns the strip sideways', () => {
     expect(wheelStep({ deltaX: 80, deltaY: 3, deltaMode: 0, ctrlKey: false })).toBe(0)
     expect(wheelStep({ deltaX: 0, deltaY: 100, deltaMode: 0, ctrlKey: true })).toBe(0)
   })
+})
+it('the strip moves for a tab picked, added or resized, and stays put when another one closes', () => {
+  const was = { activeId: 'a', count: 20, width: 'normal' }
+  expect(tabNeedsReveal(was, { ...was, activeId: 'b' })).toBe(true)
+  expect(tabNeedsReveal(was, { ...was, count: 21 })).toBe(true)
+  expect(tabNeedsReveal(was, { ...was, width: 'wide' })).toBe(true)
+  expect(tabNeedsReveal(was, { ...was, count: 19 })).toBe(false)
+  expect(tabNeedsReveal(was, was)).toBe(false)
 })

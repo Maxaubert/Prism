@@ -23,3 +23,14 @@ export function wheelStep(e: { deltaX: number; deltaY: number; deltaMode: number
   if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return 0
   return e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
 }
+
+interface Shown {
+  activeId: string | null
+  count: number
+  width: string
+}
+
+/** Whether a change of the strip has to bring the active tab into view: another
+ *  tab picked, one added, the tabs resized. A closed tab does not. */
+export const tabNeedsReveal = (was: Shown, now: Shown): boolean =>
+  was.activeId !== now.activeId || now.count > was.count || was.width !== now.width
