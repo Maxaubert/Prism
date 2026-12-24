@@ -78,3 +78,36 @@ export function missingFromAsar(packages, asarFiles, unpacked = () => false) {
   )
   return packages.filter((dir) => !packed.has(packageName(dir)) && !unpacked(dir))
 }
+
+/** The only entries the archive may hold at its top (2026-12-24): anything else
+ *  is a file the app never opens. A whole second copy of vendor/ (168 MB) once
+ *  shipped this way. */
+const ASAR_TOP = ['out', 'node_modules', 'package.json']
+
+/** The top-level entries of the asar's file list that have no business there. */
+export function strayInAsar(asarFiles) {
+  const top = new Set(asarFiles.map((p) => p.replace(/\\/g, '/').replace(/^\//, '').split('/')[0]))
+  return [...top].filter((name) => name && !ASAR_TOP.includes(name)).sort()
+}
+
+/** The licence files `resources/bin` ships, each with words only that one has:
+ *  ffmpeg's and 7-Zip's were once one file name on Windows, so one replaced the
+ *  other and nothing noticed. */
+const BIN_LICENCES = {
+  'LICENSE-ffmpeg.txt': 'GNU LESSER GENERAL PUBLIC LICENSE',
+  'LICENSE-7zip.txt': 'unRAR',
+  'LICENSE-fluidsynth.txt': 'GNU LESSER GENERAL PUBLIC LICENSE',
+  'LICENSE-soundfont.md': 'Frank Wen',
+  'LICENSES-ffmpeg-libraries.txt': 'dav1d',
+  'LICENSES-sndfile.txt': 'libsndfile'
+}
+
+/** What is wrong with the shipped licences: `read(name)` gives a file's text, or
+ *  null when `resources/bin` has none. */
+export function licenceProblems(read) {
+  return Object.entries(BIN_LICENCES).flatMap(([name, words]) => {
+    const text = read(name)
+    if (text === null) return [`${name} is not there`]
+    return text.includes(words) ? [] : [`${name} is not the text it is named for (no "${words}")`]
+  })
+}

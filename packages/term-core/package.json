@@ -2,7 +2,7 @@
   "name": "prism-term-core",
   "version": "0.44.6",
   "description": "What Prism keeps in its shared core: the settings frame and controls, the update chip with its window, the diagnostics log, colour maths and Tooltips. (The terminal and dictation left it on 2026-10-26.) TypeScript source, compiled by the host.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN ../../LICENSE",
   "private": true,
   "sideEffects": [
     "**/*.css"

@@ -63,7 +63,12 @@ step. It prints both numbers so you can check.
 
 ## What it costs
 
-Roughly 10 MB of frames at 800x600, plus about 3 MB of overlays. The footage
+Roughly 10 MB of frames at 800x600, plus about 3 MB of overlays (both sizes). The footage
 ships at one size for every display because it is defocused ink and an upscale
 is invisible on it; the type is a separate overlay and renders at the display's
 own resolution.
+
+Each screen has one whole overlay per size, and a control that lights up adds only
+a tile of its own size (`<screen>-hot-<control>.png`), which `PrismOverlay` puts in
+place of the pixels under it. They used to be whole overlays, 13.6 MB in all.
+`src/shared/installerArt.test.ts` holds the files and their sizes.

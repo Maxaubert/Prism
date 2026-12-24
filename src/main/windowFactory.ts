@@ -15,6 +15,7 @@ import { stopTailsOf } from './fileTail'
 import type { MainState } from './mainState'
 import { createOpenQueue } from './openQueue'
 import { createPreviewWindows } from './previewWindow'
+import { pageSortLocale } from './sortLocale'
 import { createSpareIdle } from './spareIdle'
 import { parseTabs, type SavedTabs } from './tabs'
 import { createTabsSession } from './tabsSession'
@@ -192,6 +193,9 @@ export function createWindowFactory(
           // The window's key: the prefix of every tab id its page mints, so
           // ids are unique across windows (2026-10-29, sessionIds.ts).
           `--prism-window=${key}`,
+          // For the order of names (shared/path.ts), only where the page lost its
+          // language for want of a Chromium pack.
+          `--prism-locale=${pageSortLocale(app.getLocale(), app.getSystemLocale(), () => app.getPreferredSystemLanguages())}`,
           // The page's clipboard is main's in-memory one under --e2e (#356);
           // the preload learns it here, since the renderer's argv is its own.
           ...(E2E ? ['--prism-e2e'] : [])

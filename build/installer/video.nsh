@@ -35,6 +35,8 @@ Var Screen      ; 0 welcome, 1 where, 2 copying, 3 done, 4 licence
 Var OverName    ; which overlay is loaded, so we only reload on a change
 Var OverImg
 Var Hot         ; control under the pointer
+Var HotX        ; ...and where it sits, in 640x480 units
+Var HotY
 Var WasDown
 Var Leaving     ; an action is posted; this page is finished
 Var WantMenu    ; the finish screen's three options
@@ -70,6 +72,8 @@ Var CanvasH
   ${AndIf} $7 >= $R1
   ${AndIf} $7 < $9
     StrCpy ${OUT} 1
+    StrCpy $HotX ${O_${NAME}_X}
+    StrCpy $HotY ${O_${NAME}_Y}
   ${EndIf}
 !macroend
 
@@ -244,14 +248,14 @@ Function PrismDraw
 
 FunctionEnd
 
-; Load the overlay named by $1 (for example "welcome" or "where-hot-next"), but
-; only when it is not the one already loaded.
+; Load the overlay for the screen named by $1 (for example "welcome") with $Hot
+; drawn hot, but only when it is not the one already loaded.
 Function PrismOverlay
   Pop $1
-  ${If} $1 == $OverName
+  ${If} "$1-hot-$Hot" == $OverName
     Return
   ${EndIf}
-  StrCpy $OverName $1
+  StrCpy $OverName "$1-hot-$Hot"
   ${If} $OverImg <> 0
     System::Call 'gdiplus::GdipDisposeImage(p $OverImg)'
     StrCpy $OverImg 0
@@ -259,7 +263,44 @@ Function PrismOverlay
   System::Call 'gdiplus::GdipCreateBitmapFromFile(w "$ArtDir\o\$1.png", *p .r2) i .r3'
   ${If} $3 = 0
     StrCpy $OverImg $2
+  ${Else}
+    Return
   ${EndIf}
+
+  ; A hot control is a tile the size of the control, not a second whole screen.
+  ; It REPLACES the pixels under it (both have alpha, so drawing it over them
+  ; would blend the glass and the type twice), in the overlay's own pixels, so
+  ; the result is the picture a whole overlay would be at every DPI.
+  ${If} $Hot == ""
+    Return
+  ${EndIf}
+  System::Call 'gdiplus::GdipCreateBitmapFromFile(w "$ArtDir\o\$1-hot-$Hot.png", *p .r2) i .r3'
+  ${If} $3 <> 0
+    Return
+  ${EndIf}
+  ; the tile's corner: make-over.cjs cuts it 2 units outside the control and on a
+  ; 4 unit grid, which is a whole pixel in both sizes of art
+  IntOp $8 $HotX - 2
+  IntOp $8 $8 / 4
+  IntOp $8 $8 * 4
+  IntOp $8 $8 * $MediaSize
+  IntOp $8 $8 / ${ART_W}
+  IntOp $9 $HotY - 2
+  IntOp $9 $9 / 4
+  IntOp $9 $9 * 4
+  IntOp $9 $9 * $MediaSize
+  IntOp $9 $9 / ${ART_W}
+  System::Call 'gdiplus::GdipGetImageWidth(p $2, *i .r4) i'
+  System::Call 'gdiplus::GdipGetImageHeight(p $2, *i .r5) i'
+  System::Call 'gdiplus::GdipGetImageGraphicsContext(p $OverImg, *p .r3) i .r0'
+  ${If} $0 = 0
+    System::Call 'gdiplus::GdipSetCompositingMode(p $3, i 1) i'     ; source copy
+    System::Call 'gdiplus::GdipSetInterpolationMode(p $3, i 5) i'   ; nearest: one to one
+    System::Call 'gdiplus::GdipSetPixelOffsetMode(p $3, i 4) i'     ; half: whole pixels
+    System::Call 'gdiplus::GdipDrawImageRectI(p $3, p $2, i $8, i $9, i $4, i $5) i'
+    System::Call 'gdiplus::GdipDeleteGraphics(p $3)'
+  ${EndIf}
+  System::Call 'gdiplus::GdipDisposeImage(p $2)'
 FunctionEnd
 
 ; ---- input -------------------------------------------------------------------
@@ -453,9 +494,6 @@ Function PrismPickOverlay
     ; box, which is stamped at runtime, so there is no done-off set (there never
     ; was, and unticking the box used to make the overlay vanish)
     StrCpy $1 "done"
-  ${EndIf}
-  ${If} $Hot != ""
-    StrCpy $1 "$1-hot-$Hot"
   ${EndIf}
   Push $1
   Call PrismOverlay
