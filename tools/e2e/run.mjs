@@ -21043,7 +21043,7 @@ const settingsLookOf = (win) =>
     const row = document.querySelector('[data-setting-row]')
     const label = row?.querySelector('label')
     const sub = row?.querySelector('label + [data-subtext], label + [title]')
-    const tile = row?.firstElementChild?.firstElementChild
+    const tile = row?.firstElementChild
     const warnEl = document.querySelector('[data-setting-row] :is([data-subtext], [title]) svg')?.closest('[data-subtext], [title]')
     const ink = (el) => over(parse(getComputedStyle(el).color), panelGround)
     const chosen = document.querySelector('[data-settings-tab][aria-current="page"]')
