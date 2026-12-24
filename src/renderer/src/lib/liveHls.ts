@@ -1,11 +1,14 @@
 import { filmLine } from './filmDiag'
+import { loadAgain } from './hlsRetry'
 
 /**
  * hls.js on a desktop <video>, for the live transcode (2026-11-08,
  * liveRoute.ts). Chromium claims native HLS and cannot be trusted with it
  * (phone/canPlay.ts, measured), so the stream goes through MSE, as on an
  * Android. The library is fetched on first use (it is already the phone's,
- * so nothing new ships) and torn down with the element. A network failure is
+ * so nothing new ships) and torn down with the element. Both take the LIGHT
+ * build: Prism's playlists are one muxed stream, with no second audio,
+ * subtitles or DRM in them, which is all the full build adds. A network failure is
  * retried a few times (a job main restarts after a pause answers within a
  * second or two), a media failure gets hls.js's own recovery, and anything
  * past that reaches the player as the element's own error, which is the
@@ -15,7 +18,7 @@ export function attachLive(playlist: string, path = ''): (el: HTMLMediaElement) 
   return (el) => {
     let hls: { destroy(): void } | null = null
     let dead = false
-    void import('hls.js').then(({ default: Hls }) => {
+    void import('hls.js/light').then(({ default: Hls }) => {
       if (dead) return
       if (!Hls.isSupported()) {
         el.src = playlist
@@ -47,7 +50,7 @@ export function attachLive(playlist: string, path = ''): (el: HTMLMediaElement) 
         if (!data.fatal) return
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 4) {
           networkRetries += 1
-          window.setTimeout(() => !dead && h.startLoad(), 500 * networkRetries)
+          window.setTimeout(() => !dead && loadAgain(h, playlist), 500 * networkRetries)
           return
         }
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 2) {
