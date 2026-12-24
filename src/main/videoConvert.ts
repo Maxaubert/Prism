@@ -186,7 +186,8 @@ export async function convertVideo(
   dir: string,
   plan: ConvertPlan,
   durationSec: number,
-  onProgress: (pct: number) => void
+  onProgress: (pct: number) => void,
+  maxBytes = CACHE_MAX
 ): Promise<ConvertHandle> {
   await mkdir(dir, { recursive: true })
   const st = await stat(file)
@@ -243,7 +244,7 @@ export async function convertVideo(
             return
           }
           finished()
-          void evictCache(dir, CACHE_MAX, out)
+          void evictCache(dir, maxBytes, out)
           resolve(out)
         } else {
           // A failure is swallowed: an EBUSY here used to throw out of the

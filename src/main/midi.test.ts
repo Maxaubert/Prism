@@ -48,6 +48,16 @@ describe('renderMidi', () => {
     expect(readFileSync(await renderMidi(fluid, song, dir))).toHaveLength(100)
   })
 
+  it('the render just made stays, even when it is over the ceiling by itself', async () => {
+    const old = join(dir, 'old.wav')
+    writeFileSync(old, 'x')
+    renders(100)
+    const made = await renderMidi(fluid, song, dir, 50)
+    await vi.waitFor(() => expect(existsSync(old)).toBe(false))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(existsSync(made)).toBe(true)
+  })
+
   it('old renders go once the folder is over its ceiling, a played one counts as new', async () => {
     const old = join(dir, 'old.wav')
     const film = join(dir, 'film.mp4')
