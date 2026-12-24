@@ -2279,6 +2279,12 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   brace folding) and `codeLint.jsoncErrors` (comments and trailing commas blanked to spaces,
   offsets kept, then `JSON.parse`), so a missing comma is still underlined. `.json5` colours the
   same with no linter (bare keys and single quotes). Plain `.json` stays strict. `jsonc` e2e.
+  **A SAVE LOSES NOTHING** (2026-12-24): a file with no BOM that is not valid UTF-8 is read and saved as
+  Windows-1252; a typed character that encoding lacks takes the file to UTF-8, and stray bytes in a UTF-8 file go
+  back as they were (`src/main/textFile.ts`). Undo never crosses from one file into the next
+  (`lib/code/fileHistory.ts`). A change on disk that fullscreen held back is asked about on the way out, and typing
+  during a silent reload asks too (`lib/diskCheck.ts`). Closing a tab with Save writes that tab's files only
+  (`useTextBuffers.test.ts`). `.svgz` is gzip data and is not opened as text.
   **A FILE THAT GROWS** (2026-08-31): "Follow the file" appends new bytes as they are
   written - a build log, an agent's transcript - and a file PAST THE 64MB CEILING now shows
   its TAIL (2MB) instead of an apology. Both are READ-ONLY, and structurally so: a followed

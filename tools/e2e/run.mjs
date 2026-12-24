@@ -993,6 +993,26 @@ async function editScenario(fixtures) {
     ok(readFileSync(notes, 'utf-8').includes('gamma'), 'Ctrl+S writes the file in place')
     ok((await win.locator('[aria-label="Unsaved changes"]').count()) === 0, 'saving clears the dot')
 
+    // Undo stays in its own file (2026-12-24): the editor is one for them all,
+    // and Ctrl+Z in the next file used to bring this one's text along.
+    writeFileSync(join(fixtures, 'undo-next.txt'), 'only this file\n')
+    await sleep(1500)
+    await viewFile(win, 'undo-next.txt')
+    await win.waitForFunction(
+      () => (document.querySelector('.cm-content')?.textContent ?? '').includes('only this file'),
+      null,
+      { timeout: 10000 }
+    )
+    await win.locator('.cm-line').first().click()
+    await win.keyboard.press('Control+z')
+    await sleep(300)
+    ok(
+      (await win.textContent('.cm-content')).includes('only this file'),
+      'Ctrl+Z in the next file leaves its text alone'
+    )
+    ok((await win.locator('[aria-label="Unsaved changes"]').count()) === 0, 'and nothing there is unsaved')
+    rmSync(join(fixtures, 'undo-next.txt'), { force: true })
+
     // Markdown is the one kind that keeps the pencil: it has a rendered form.
     await viewFile(win, 'README.md')
     await win.waitForSelector('.p-md h1', { timeout: 10000 })
@@ -1125,6 +1145,18 @@ async function reloadScenario(fixtures) {
       (await win.textContent('.cm-content')).includes('-after-reload'),
       'typing after a Reload survives fullscreen and back'
     )
+
+    // A change on disk while fullscreen holds edits is asked about on the way
+    // out (2026-12-24): nothing else would raise it until the folder changed again.
+    await win.keyboard.press('F11')
+    await sleep(900)
+    writeFileSync(notes, 'written while in fullscreen\n')
+    await sleep(2500)
+    ok((await win.locator('[role="dialog"]').count()) === 0, 'fullscreen holds the question back')
+    await win.keyboard.press('F11')
+    const asked = await win.waitForSelector('[role="dialog"]', { timeout: 10000 }).then(() => true, () => false)
+    ok(asked, 'and leaving fullscreen asks it')
+    if (asked) await win.click('[role="dialog"] button:has-text("Keep mine")')
   } finally {
     await app.close()
   }
