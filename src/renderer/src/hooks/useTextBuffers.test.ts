@@ -9,7 +9,7 @@ import { useTextBuffers } from './useTextBuffers'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const writes = vi.fn(async (_path: string, _text: string) => ({ ok: true }))
+const writes = vi.fn<(path: string, text: string) => Promise<{ ok: boolean }>>(async () => ({ ok: true }))
 
 function held(): { buffers: ReturnType<typeof useTextBuffers>; dialogs: AppDialogs } {
   writes.mockClear()

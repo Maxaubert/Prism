@@ -47,7 +47,7 @@ const decode1252 = (buf: Buffer): string =>
 /** The text as Windows-1252, or null when it holds a character that has none. */
 function encode1252(text: string): Buffer | null {
   let fits = true
-  const bytes = text.replace(/[^\x00-\x7f\xa0-\xff]/g, (c) => {
+  const bytes = text.replace(/[\x80-\x9f\u0100-\uffff]/g, (c) => {
     const at = HIGH_1252.indexOf(c)
     if (at < 0) fits = false
     return String.fromCharCode(0x80 + at)
