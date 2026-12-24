@@ -59,26 +59,20 @@ export interface IpcTimingOptions {
   slowMs?: number
   /** A sync `on` body slower than this is `ipc-slow`. */
   syncSlowMs?: number
-  /** A channel whose arguments are logged by size only. */
+  /** A channel whose arguments are logged by kind and size only, even when
+   *  the call that carried them was slow. */
   opaque?: (ch: string) => boolean
-  /** The host's own channels that wait on the user or a download, added to
-   *  `LONG_WAIT` (PT: the folder picker, the update install). */
+  /**
+   * The host's calls that are SUPPOSED to take long (review of #140): a folder
+   * picker answers when the user has picked, a download when 643 MB have come.
+   * They are never `ipc-slow`, which `npm run diag` reads as a stall suspect,
+   * and never in `inflight`, where one running for minutes sat at the top of
+   * every `main-lag` and pushed the real suspect out of the eight slots. They
+   * are still `ipc-error` when they fail, and `ipc` in Detailed logging.
+   */
   longWait?: Iterable<string>
 }
 
-/**
- * Calls that are SUPPOSED to take long (review of #140): a folder picker
- * answers when the user has picked, a download when 643 MB have come. They
- * are never `ipc-slow`, which `npm run diag` reads as a stall suspect, and
- * never in `inflight`, where one running for minutes sat at the top of every
- * `main-lag` and pushed the real suspect out of the eight slots. They are
- * still `ipc-error` when they fail, and `ipc` in Detailed logging.
- */
-export const LONG_WAIT: ReadonlySet<string> = new Set<string>()
-
-/** Channels whose arguments are never written down, even when the call that
- *  carried them was slow. None of Prism's carry typed text or audio. */
-const OPAQUE = new Set<string>()
 const isOwn = (ch: string): boolean => ch.startsWith('diag:')
 const RECENT_MAX = 32
 
@@ -86,8 +80,8 @@ export function timeIpcMain(ipcMain: IpcMainPatchable, log: DiagLog, opts: IpcTi
   const now = opts.now ?? ((): number => performance.now())
   const slowMs = opts.slowMs ?? 500
   const syncSlowMs = opts.syncSlowMs ?? 100
-  const opaque = opts.opaque ?? ((ch: string): boolean => OPAQUE.has(ch))
-  const longWait = new Set<string>([...LONG_WAIT, ...(opts.longWait ?? [])])
+  const opaque = opts.opaque ?? ((): boolean => false)
+  const longWait = new Set<string>(opts.longWait)
 
   let nextId = 0
   const running = new Map<number, { ch: string; start: number }>()

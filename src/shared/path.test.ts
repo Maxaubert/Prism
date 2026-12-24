@@ -6,6 +6,7 @@ import {
   extOf,
   isInside,
   naturalCompare,
+  folderOf,
   parentDir,
   pathKey,
   samePath,
@@ -51,6 +52,16 @@ describe('baseName', () => {
     expect(baseName('a.jpg')).toBe('a.jpg')
     expect(baseName('')).toBe('')
     expect(baseName('\\')).toBe('\\')
+  })
+})
+
+describe('folderOf', () => {
+  it('is the parent folder, with a drive root kept whole', () => {
+    expect(folderOf('D:\\a.jpg')).toBe('D:\\')
+    expect(folderOf('d:/a.jpg')).toBe('d:\\')
+    expect(folderOf('C:\\a\\b.jpg')).toBe('C:\\a')
+    expect(folderOf('\\\\server\\share\\a.jpg')).toBe('\\\\server\\share')
+    expect(folderOf('a.jpg')).toBe('')
   })
 })
 

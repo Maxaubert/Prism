@@ -1,6 +1,6 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { FileKind } from '@shared/types'
-import { baseName, parentDir } from '@shared/path'
+import { baseName, folderOf } from '@shared/path'
 import { copyFilePaths } from '../../lib/fileClipboard'
 import { archivePassword } from '../../lib/archivePass'
 import { emptySelection, type Selection } from '../../lib/selection'
@@ -90,7 +90,7 @@ export function useArchiveVerbs({
     [extractMember, setOpening, setMember]
   )
   /** The archive's own folder: where "Extract here" lands a member. */
-  const besideArchive = parentDir(path)
+  const besideArchive = folderOf(path)
   /** Members OUT to a real folder (2026-09-03, owner: "Extract here" and
    *  "Extract to..." on a member row, file or folder alike). `here` lands
    *  beside the archive, inside the root; otherwise main's dialog picks,

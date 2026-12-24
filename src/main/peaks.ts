@@ -225,10 +225,3 @@ function decode(
     proc.on('close', done)
   })
 }
-
-/** The answer if it is already known, without spawning or probing anything
- *  (one stat, for the key). A Promise: a caller must await it, since the
- *  Promise itself is always truthy. */
-export async function cachedPeaks(file: string): Promise<number[] | null> {
-  return cache.peek(await key(file)) ?? null
-}

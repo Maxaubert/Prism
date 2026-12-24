@@ -1,5 +1,5 @@
 import type { MediaProps, TextProps } from '@shared/props'
-import { parentDir } from '@shared/path'
+import { folderOf } from '@shared/path'
 import { count } from './emptyText'
 import { formatWhen } from './format'
 
@@ -151,11 +151,9 @@ export function shortHash(hex: string): string {
   return hex.length > 29 ? `${hex.slice(0, 16)}…${hex.slice(-12)}` : hex
 }
 
-/** The folder a path sits in: the header's dim line. A drive root keeps its
- *  separator ("C:\"), which `parentDir` leaves off. */
+/** The folder a path sits in: the header's dim line. */
 export function headerParent(path: string): string {
-  const parent = parentDir(path)
-  return /^[a-z]:$/i.test(parent) ? `${parent}\\` : parent
+  return folderOf(path)
 }
 
 /** Created, Modified and Opened, each only when the file system said. */

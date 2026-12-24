@@ -4,7 +4,7 @@
 // `UndoOps`, so a test can drive it with fakes.
 
 import { placeOf } from '@shared/archivePlace'
-import { baseName, parentDir } from '@shared/path'
+import { baseName, folderOf } from '@shared/path'
 import type { UndoEntry } from './undo'
 import { binOriginals, originalsStayed, type ReleaseFiles } from './binAway'
 import type { RestoreOutcome } from '@shared/ipcTypes'
@@ -130,7 +130,7 @@ export async function undoEntry(entry: UndoEntry, ops: UndoOps): Promise<UndoEnt
       let done = 0
       for (const [i, it] of entry.items.entries()) {
         if (ops.signal?.aborted) break
-        const [back] = await ops.move([it.to], parentDir(it.from))
+        const [back] = await ops.move([it.to], folderOf(it.from))
         // Cancel caught this one in flight: it never moved, and stays to undo.
         if (!back && ops.signal?.aborted) break
         items.push(back ? { from: back.to, to: it.to } : it)
@@ -281,7 +281,7 @@ export async function redoEntry(entry: UndoEntry, ops: UndoOps): Promise<UndoEnt
       let done = 0
       for (const [i, it] of entry.items.entries()) {
         if (ops.signal?.aborted) break
-        const [again] = await ops.move([it.from], parentDir(it.to))
+        const [again] = await ops.move([it.from], folderOf(it.to))
         if (!again && ops.signal?.aborted) break
         items.push(again ? { from: it.from, to: again.to } : it)
         if (again) landed.push(again.to)
@@ -382,7 +382,7 @@ export async function redoEntry(entry: UndoEntry, ops: UndoOps): Promise<UndoEnt
     }
     case 'mkdir': {
       // The same name in the same place, or "(2)" when it was taken since.
-      const made = await prism.newFolder(parentDir(entry.path), baseName(entry.path))
+      const made = await prism.newFolder(folderOf(entry.path), baseName(entry.path))
       ops.refresh()
       if (!made) {
         ops.fail('That folder could not be made again.')

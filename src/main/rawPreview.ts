@@ -26,8 +26,6 @@ export function isRaw(path: string): boolean {
   return RAW_EXTS.has(extname(path).toLowerCase())
 }
 
-export const rawExtensions = (): string[] => [...RAW_EXTS]
-
 /** How much of a file to scan for previews. Even a 100MB raw puts its JPEGs
  *  near the front; reading the whole thing to find them would cost more than
  *  it saves. */

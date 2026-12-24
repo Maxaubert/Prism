@@ -62,6 +62,18 @@ describe('undoEntry', () => {
     })
   })
 
+  it('names a drive root with its separator: a bare "D:" is another folder to Windows', async () => {
+    const ops = fakeOps()
+    await undoEntry({ kind: 'move', items: [{ from: 'D:\\x.txt', to: 'C:\\b\\x.txt' }] }, ops)
+    await redoEntry({ kind: 'move', items: [{ from: 'C:\\b\\x.txt', to: 'D:\\x.txt' }] }, ops)
+    await redoEntry({ kind: 'mkdir', path: 'D:\\New folder' }, ops)
+    expect(ops.calls.filter((c) => /^(move|newFolder)/.test(c))).toEqual([
+      'move [["C:\\\\b\\\\x.txt"],"D:\\\\"]',
+      'move [["C:\\\\b\\\\x.txt"],"D:\\\\"]',
+      'newFolder ["D:\\\\","New folder"]'
+    ])
+  })
+
   it('renames back and keeps the name it got', async () => {
     const ops = fakeOps()
     const back = await undoEntry({ kind: 'rename', from: 'C:\\d\\a.txt', to: 'C:\\d\\b.txt' }, ops)

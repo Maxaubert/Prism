@@ -37,7 +37,7 @@ import { userPaths } from './paths'
 import { haveInstanceLock } from './instanceLock'
 import { startDiagnostics, type Diagnostics } from 'prism-term-core/main/diagnostics'
 import { withStackPolicy } from 'prism-term-core/main/diagIpc'
-import { LONG_WAIT_CHANNELS } from './diagChannels'
+import { LONG_WAIT_CHANNELS, OPAQUE_CHANNELS } from './diagChannels'
 import { mainCrumb } from './diagCrumb'
 import { binListing } from './binList'
 import { binDirs } from './binRoots'
@@ -100,10 +100,10 @@ import { installE2eWindowHooks } from './startup/e2eHooks'
 import { wireTearOff } from './startup/tearWiring'
 import { createSweepWiring } from './startup/sweepWiring'
 import { createStandbyParts } from './startup/standbyParts'
-// Prism main process. Phase 0 scaffold: a frameless window, the fsmedia:// media
-// protocol (Range-aware so <video>/<audio> can seek), and open-file routing
-// (launch argv, single-instance forward, drag-drop, dialog). The viewer itself is
-// a placeholder in the renderer until prism-core lands (Phase 1).
+
+// Prism's main process: the switches Chromium needs before it starts, the state
+// and services the windows share, and the wiring of the modules that do the
+// work (ipc/, startup/, windowFactory, launchRouter).
 
 // On HDR displays Chromium plays video through a DirectComposition hardware
 // overlay whose tone mapping differs from the composited fallback it switches
@@ -464,7 +464,13 @@ const openQueue = createOpenQueue({ windows, exists })
  *  consent the root wall exists to ask for. */
 const pickedSubs = new Set<string>()
 
-/** The phone switch, its port and the paired phones (#104). */
+/** The drag out of Prism (#103, ipc/drag.ts), once the handlers exist. */
+let dragOut: DragOut | null = null
+const e2eOpenedLinks: string[] = []
+/** Folders Settings > Diagnostics asked Explorer to show, recorded the same
+ *  way under --e2e (#322): a test run never opens an Explorer window. */
+const e2eOpenedPaths: string[] = []
+if (E2E) Object.assign(globalThis, { __e2eOpenedLinks: e2eOpenedLinks, __e2eOpenedPaths: e2eOpenedPaths })
 
 /**
  * A WEB LINK LEAVES THE APP HERE, AND NEVER UNDER --e2e (#222; owner,
@@ -474,13 +480,6 @@ const pickedSubs = new Set<string>()
  * RECORDED on `globalThis.__e2eOpenedLinks` for the e2e to read, and nothing
  * outside the app is started.
  */
-/** The drag out of Prism (#103, ipc/drag.ts), once the handlers exist. */
-let dragOut: DragOut | null = null
-const e2eOpenedLinks: string[] = []
-/** Folders Settings > Diagnostics asked Explorer to show, recorded the same
- *  way under --e2e (#322): a test run never opens an Explorer window. */
-const e2eOpenedPaths: string[] = []
-if (E2E) Object.assign(globalThis, { __e2eOpenedLinks: e2eOpenedLinks, __e2eOpenedPaths: e2eOpenedPaths })
 function openLink(url: string): void {
   if (E2E) {
     e2eOpenedLinks.push(url)
@@ -489,23 +488,6 @@ function openLink(url: string): void {
   void shell.openExternal(url)
 }
 
-/**
- * Two things Windows needs told before the first window exists (2026-08-30).
- *
- * The AppUserModelID is how Windows decides that a running process and a
- * pinned shortcut are the SAME application. Told nothing, Electron invents one
- * from the executable path, the installed shortcut carries the one
- * electron-builder wrote from `appId`, and launching from the pin gave two
- * taskbar buttons for one Prism. It has to match the shortcut's, and it has to
- * be set before any window is created.
- *
- * The stock application menu is Electron's, not Prism's: an invisible menu bar
- * whose accelerators (Ctrl+R reload, Ctrl+Shift+I devtools, Ctrl+0 and
- * Ctrl+plus/minus zoom) were live over a frameless window that draws no menu
- * and hands those keys to the image viewer. Removing it costs nothing Prism
- * uses; the e2e keeps it, since the suite has no menu bar to be confused by
- * and devtools is worth having when a scenario fails.
- */
 /**
  * A watched folder changed (2026-08-30): the Explorer follows the folder, not
  * just Prism's own writes. browseWatch.ts (one non-recursive watch per tab,
@@ -547,6 +529,23 @@ async function written(...paths: Array<string | null | undefined>): Promise<void
     .catch(() => {})
 }
 
+/**
+ * Two things Windows needs told before the first window exists (2026-08-30).
+ *
+ * The AppUserModelID is how Windows decides that a running process and a
+ * pinned shortcut are the SAME application. Told nothing, Electron invents one
+ * from the executable path, the installed shortcut carries the one
+ * electron-builder wrote from `appId`, and launching from the pin gave two
+ * taskbar buttons for one Prism. It has to match the shortcut's, and it has to
+ * be set before any window is created.
+ *
+ * The stock application menu is Electron's, not Prism's: an invisible menu bar
+ * whose accelerators (Ctrl+R reload, Ctrl+Shift+I devtools, Ctrl+0 and
+ * Ctrl+plus/minus zoom) were live over a frameless window that draws no menu
+ * and hands those keys to the image viewer. Removing it costs nothing Prism
+ * uses; the e2e keeps it, since the suite has no menu bar to be confused by
+ * and devtools is worth having when a scenario fails.
+ */
 app.setAppUserModelId('com.prism.viewer')
 if (!E2E) Menu.setApplicationMenu(null)
 // The AES-zip path used to look for 7-Zip in Program Files and tell the user
@@ -864,7 +863,8 @@ if (!haveInstanceLock()) {
       if (E2E) e2eOpenedPaths.push(dir)
       else void shell.openPath(dir)
     },
-    longWaitChannels: [...LONG_WAIT_CHANNELS],
+    longWaitChannels: LONG_WAIT_CHANNELS,
+    opaqueChannels: OPAQUE_CHANNELS,
     powerMonitor: () => powerMonitor,
     // The `memory` crumb every five minutes and `mem-high` (perf review,
     // 2026-10-28): the core had them since 2026-10-16, but Prism never passed

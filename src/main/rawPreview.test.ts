@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
-import { findJpeg, isRaw, rawExtensions, rawPreview } from './rawPreview'
+import { findJpeg, isRaw, rawPreview } from './rawPreview'
 import { findFluid, fluidDirs, isMidi, midiArgs, renderName, resetFluid } from './midi'
 
 /** One header segment: marker, length, body. */
@@ -30,7 +30,6 @@ describe('camera raw', () => {
     for (const e of ['.cr2', '.cr3', '.nef', '.arw', '.raf', '.orf', '.rw2', '.dng']) {
       expect(isRaw('photo' + e), e).toBe(true)
     }
-    expect(rawExtensions().length).toBeGreaterThan(15)
   })
 
   it('leaves ordinary pictures alone', () => {

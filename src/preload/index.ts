@@ -195,8 +195,6 @@ const api = {
   pickFolder: (): Promise<string | null> => invoke(CALL.dialogPickFolder),
   /** Choose real files: the archive panel's "Add files". Empty when cancelled. */
   pickFiles: (): Promise<string[]> => invoke(CALL.dialogPickFiles),
-  /** Folder icons from a file (2026-10-31): the picked picture's bytes (never
-   *  its path), null when cancelled, or why it cannot be one. */
   /** The desktop's tile pictures (thumbs.ts, Stage 2 of the zoom grid): `want` the tiles on
    *  screen (cache hits come back at once, the rest by `onReady`), `cancel` a tab's asks, and
    *  say whether a film plays here (the desktop then makes one thumbnail at a time). */
@@ -207,6 +205,8 @@ const api = {
     film: (playing: boolean): void => send(CALL.thumbsFilm, playing),
     onReady: subscribe<ThumbsReady>(PUSH.thumbsReady)
   },
+  /** Folder icons from a file (2026-10-31): the picked picture's bytes (never
+   *  its path), null when cancelled, or why it cannot be one. */
   pickFolderIcon: (): Promise<IconPick> => ipcRenderer.invoke(CALL.folderIconPick),
   /** Keep the 64 px PNG the page drew; its id and data URL. */
   saveFolderIcon: (png: Uint8Array): Promise<IconSave> => ipcRenderer.invoke(CALL.folderIconSave, png),

@@ -308,6 +308,32 @@ describe('private bundled indexer', () => {
     await runtime.dispose()
   })
 
+  it('keeps the drives it knew when the drive query fails, and gives that query time', async () => {
+    const { options, deps } = await setup()
+    await mkdir(options.storageDirectory)
+    const saved = ['C:\\', 'D:\\']
+    await writeFile(join(options.storageDirectory, 'roots.json'), JSON.stringify(saved))
+    const original = deps.run.getMockImplementation()!
+    deps.run.mockImplementation(async (exe, args) => {
+      if (exe === powershellExe()) throw Object.assign(new Error('timed out'), { killed: true })
+      return original(exe, args)
+    })
+    const runtime = createIndexerRuntime(
+      { ...options, allowService: true, serviceInstance: 'Prism-install123' },
+      { ...deps, serviceAvailable: vi.fn(async () => true) }
+    )
+    expect(await runtime.ensureReady('C:\\Fixture')).toEqual(runtime.endpoint)
+    expect(await runtime.queryEndpoint('D:\\')).toEqual(runtime.endpoint)
+    expect(deps.start).toHaveBeenCalledTimes(1)
+    const read = (name: string): Promise<string> => readFile(join(options.storageDirectory, name), 'utf8')
+    expect(JSON.parse(await read('roots.json'))).toEqual(saved)
+    expect(await read('Everything.ini')).toContain('folders=\r\n')
+    // The query takes 0.5 to 4 s on a busy start: more than an ES answer gets.
+    const query = deps.run.mock.calls.find(([exe]) => exe === powershellExe()) as unknown[]
+    expect(query[2]).toBeGreaterThan(4000)
+    await runtime.dispose()
+  })
+
   it('never folder-crawls a whole drive when the service is down (2026-10-15)', async () => {
     const { options, deps } = await setup()
     // What the machine had: drive roots saved while the service was up.

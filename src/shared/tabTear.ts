@@ -15,7 +15,8 @@ import type { DirListing, ViewerFile } from './types'
  *
  * - The strip (renderer) asks `shouldTear` and draws the carried tab with
  *   `ghostRect` (the 0.4x pull) while it is still attached.
- * - Main asks `stripUnder` and `dwellStep` for the snap back, and places the
+ * - Main walks the windows front to back for the strip under the cursor
+ *   (`tearOff.ts`), asks `dwellStep` for the snap back, and places the
  *   floating window with `floatSize` and `floatBounds`.
  * - Step 4 (attach into ANY window, owner 2026-10-29): every window reports
  *   its strip (`StripReport`); main asks `attachRects` where another window's
@@ -187,23 +188,6 @@ export function ghostRect(pointer: Point, grab: Point, size: Size, strip: Rect, 
   const left = band(pointer.x - grab.x, strip.left, strip.right - size.width)
   const top = laneTop + pull(pointer.y, strip.top, strip.bottom)
   return { left, top, right: left + size.width, bottom: top + size.height }
-}
-
-/** A window's strip on screen, for the snap back. `key` names the window. */
-export interface StripTarget<K = number> {
-  key: K
-  rect: Rect
-}
-
-/**
- * The strip the cursor is over, with the snap margin (spec 1.4): the first in
- * the list wins, so the caller lists them front-most first. Main (step 4)
- * walks the windows front to back itself, since a window's body also hides the
- * strips behind it; this stays the one-list question.
- */
-export function stripUnder<K>(p: Point, targets: ReadonlyArray<StripTarget<K>>, margin: number = TEAR.snapMargin): StripTarget<K> | null {
-  for (const t of targets) if (inside(p, grow(t.rect, margin))) return t
-  return null
 }
 
 /** How long the cursor has been over one strip. */

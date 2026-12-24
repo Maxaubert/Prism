@@ -58,7 +58,8 @@ function run(exe: string, args: string[]): Promise<EsRow[]> {
   return new Promise((resolve, reject) => {
     execFile(
       exe,
-      args,
+      // UTF-8 out, not the console's OEM code page (everythingBrowse.ts).
+      ['-cp', '65001', ...args],
       { windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 8000 },
       (err, out) => {
         if (err) return reject(err)

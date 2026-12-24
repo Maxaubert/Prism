@@ -18,7 +18,6 @@ import {
   shouldTear,
   slotAt,
   snapTarget,
-  stripUnder,
   tearZone,
   validCarry,
   validColour,
@@ -38,6 +37,8 @@ const zone = tearZone(strip, plusRight, tab.width)
 /** A press in the middle of the second tab. */
 const grab = { x: 57, y: 16 }
 const at = (x: number, y: number): { x: number; y: number } => ({ x, y })
+/** Over a strip for the snap back, as main asks it (`tearOff.ts`). */
+const snaps = (p: { x: number; y: number }, target: typeof strip): boolean => inside(p, grow(target, TEAR.snapMargin))
 
 describe('the numbers', () => {
   it('are the ones the owner approved', () => {
@@ -103,12 +104,12 @@ describe('the tear (fully outside the strip)', () => {
     // snap zone, but not inside the target's.
     expect(shouldTear(at(557, 56), grab, tab, zone)).toBe(true)
     expect(inside(at(557, 56), grow(strip, TEAR.snapMargin))).toBe(true)
-    expect(stripUnder(at(557, 56), [{ key: 0, rect: target }])).toBeNull()
+    expect(snaps(at(557, 56), target)).toBe(false)
     // And so for every point and every grab: a tear can never snap straight back.
     for (const g of [grab, { x: 2, y: 2 }, { x: 112, y: 30 }, { x: 57, y: 31 }])
       for (let x = -200; x <= 1000; x += 4)
         for (let y = -40; y <= 160; y += 3)
-          if (shouldTear(at(x, y), g, tab, zone)) expect(stripUnder(at(x, y), [{ key: 0, rect: target }])).toBeNull()
+          if (shouldTear(at(x, y), g, tab, zone)) expect(snaps(at(x, y), target)).toBe(false)
   })
   it('the snap target never reaches past a strip narrower than the zone', () => {
     expect(snapTarget({ ...strip, right: 300 }, zone).right).toBe(300)
@@ -152,24 +153,19 @@ describe('the pull (0.4x resistance)', () => {
 })
 
 describe('the snap back', () => {
-  const targets = [{ key: 7, rect: strip }]
   it('is the strip plus 8 DIP', () => {
-    expect(stripUnder(at(400, 80), targets)?.key).toBe(7)
-    expect(stripUnder(at(400, 81), targets)).toBeNull()
-    expect(stripUnder(at(400, 32), targets)?.key).toBe(7)
-    expect(stripUnder(at(-8, 50), targets)?.key).toBe(7)
-    expect(stripUnder(at(-9, 50), targets)).toBeNull()
+    expect(snaps(at(400, 80), strip)).toBe(true)
+    expect(snaps(at(400, 81), strip)).toBe(false)
+    expect(snaps(at(400, 32), strip)).toBe(true)
+    expect(snaps(at(-8, 50), strip)).toBe(true)
+    expect(snaps(at(-9, 50), strip)).toBe(false)
   })
   it('is tighter than the tear: a point that snaps never tears', () => {
     for (let y = 30; y <= 82; y += 1)
       for (const gy of [0, 2, 16, 30, 32]) {
         const p = at(171, y)
-        if (stripUnder(p, [{ key: 1, rect: zone }])) expect(shouldTear(p, { x: 57, y: gy }, tab, zone)).toBe(false)
+        if (snaps(p, zone)) expect(shouldTear(p, { x: 57, y: gy }, tab, zone)).toBe(false)
       }
-  })
-  it('lets the first listed (front-most) strip win', () => {
-    const two = [{ key: 1, rect: strip }, { key: 2, rect: strip }]
-    expect(stripUnder(at(10, 50), two)?.key).toBe(1)
   })
   it('waits 120 ms over the same strip before it fires', () => {
     let s = dwellStep<number>(null, 7, 1000)

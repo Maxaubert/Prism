@@ -8,10 +8,10 @@ import { E2E, appState, windows } from './appState'
 /** The offer and its progress are every window's (2026-10-29): each title
  *  bar carries the update chip. */
 const sendToPage = (channel: string, ...args: unknown[]): void => void windows.sendToAll(channel, ...args)
-/** The close question pre-answered (or taken back) for every window at once:
- *  the install's quit closes them all. */
-const confirmAllCloses = (on: boolean): void => {
-  for (const r of windows.all()) r.closeConfirmed = on
+/** The close question pre-answered for every window at once: the install's
+ *  quit closes them all. */
+const confirmAllCloses = (): void => {
+  for (const r of windows.all()) r.closeConfirmed = true
 }
 
 // THE UPDATE FLOW (stage 9c of the structure cleanup, 2026-10-12, out of
@@ -101,8 +101,8 @@ export function startUpdates(): void {
     // Unsaved text VETOES the quit this ends in (win.on('close') below), so
     // installing over it would run NSIS against a live exe while a dialog
     // waited (2026-08-28). The renderer settles the question first and this
-    // refuses until it has; then the quit is pre-answered, like any other
-    // route the user has already agreed to.
+    // refuses until it has; the quit is pre-answered once the installer
+    // runs, like any other route the user has already agreed to.
     // ANY window's unsaved text (2026-10-29): the quit closes every one.
     if (windows.anyDirty()) return false
     // Asked again just before the installer runs (`installUpdate`): text
@@ -113,7 +113,6 @@ export function startUpdates(): void {
     const canInstall = async (): Promise<boolean> => !windows.anyDirty()
     if (appState.installingUpdate || !(await canInstall())) return false
     appState.installingUpdate = true
-    confirmAllCloses(true)
     const run = new AbortController()
     updateRun = run
     const ok = await installUpdate(
@@ -124,13 +123,11 @@ export function startUpdates(): void {
     ).finally(() => {
       updateRun = null
     })
-    // A download that FAILED must not leave the close question pre-answered
-    // for the rest of the session: the next Alt+F4 over unsaved text would
-    // close over the top of it without asking.
-    if (!ok) {
-      confirmAllCloses(false)
-      appState.installingUpdate = false
-    }
+    // Pre-answered HERE, a beat before the quit, never while the download
+    // runs: text typed meanwhile in a window that is then closed must still
+    // ask. A download that failed has answered nothing.
+    if (ok) confirmAllCloses()
+    else appState.installingUpdate = false
     return ok
   })
   // The update window's Cancel (#178). It names nothing: there is one

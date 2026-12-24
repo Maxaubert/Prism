@@ -97,28 +97,18 @@ export async function warmCanonical(paths: Iterable<string>, limit = 4): Promise
   await Promise.all(Array.from({ length: Math.min(limit, todo.length) }, lane))
 }
 
-/**
- * True when `p` is the root or sits beneath it. Compares real paths, so a
- * symlink or junction pointing out of the root is refused, and requires a
- * separator boundary so `C:\photos-old` is not "inside" `C:\photos`.
- */
-export function isInsideRoot(root: string, p: string): boolean {
-  if (!root || !p) return false
-  return withinCanonical(canonical(root), canonical(p))
-}
-
-/** The comparable form `isInsideRoot` and `isRoot` compare, for a caller that
- *  checks one path against many folders and resolves each side once (#351). */
+/** The comparable form of a path (its real path), for a caller that checks one
+ *  path against many folders and resolves each side once (#351). */
 export const canonicalPath = canonical
 
-/** `isInsideRoot` over two `canonicalPath` answers: no disk touched. */
+/**
+ * True when `p` is the root or sits beneath it, over two `canonicalPath`
+ * answers: no disk touched. Real paths, so a symlink or junction pointing out
+ * of the root is refused, and a separator boundary, so `C:\photos-old` is not
+ * "inside" `C:\photos`.
+ */
 export function withinCanonical(root: string, p: string): boolean {
   return p === root || p.startsWith(root.endsWith(sep) ? root : root + sep)
-}
-
-/** True when `p` is the root itself, which nothing is allowed to rename or bin. */
-export function isRoot(root: string, p: string): boolean {
-  return !!root && !!p && canonical(root) === canonical(p)
 }
 
 /** One file as the renderer sees it. Size is 0 when it can't be stat'ed. */

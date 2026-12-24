@@ -8,7 +8,7 @@
  * copy disagreed, the comment on the function says what it now answers.
  *
  * This is NOT the root wall. Main's canonical, symlink-aware checks
- * (`dirList.isInsideRoot`, `withinCanonical`) stay where they are: a string
+ * (`dirList.canonicalPath`, `withinCanonical`) stay where they are: a string
  * cannot know where a link points.
  */
 
@@ -47,13 +47,23 @@ export function baseName(p: string): string {
 
 /**
  * Everything before the last separator: "C:\a\b.jpg" -> "C:\a". A file at a
- * drive root answers "C:" (no separator: callers that need the root add it),
+ * drive root answers "C:" (no separator: `folderOf` keeps it),
  * and a bare name, or a separator only at the start, answers ''. A trailing
  * separator counts as the last one, so "C:\a\" -> "C:\a".
  */
 export function parentDir(p: string): string {
   const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'))
   return i <= 0 ? '' : p.slice(0, i)
+}
+
+/**
+ * The folder `p` sits in, as a place to write to or show: `parentDir`, with a
+ * drive root's separator kept ("D:\a.jpg" -> "D:\"). A bare "D:" means the
+ * folder the process last used on that drive, so a destination is never one.
+ */
+export function folderOf(p: string): string {
+  const parent = parentDir(p)
+  return /^[a-z]:$/i.test(parent) ? `${parent}\\` : parent
 }
 
 /**

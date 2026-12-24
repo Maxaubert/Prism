@@ -2,7 +2,7 @@ import { CALL } from '@shared/channels'
 
 /**
  * PRISM'S CALLS THAT ARE SUPPOSED TO TAKE LONG (#322), for the diagnostics
- * log's IPC timing (`longWaitChannels`, added to the core's own `LONG_WAIT`).
+ * log's IPC timing (`longWaitChannels`).
  * A channel here is never `ipc-slow` and never in a `main-lag`'s `inflight`:
  * `npm run diag` reads both as stall suspects, and a folder picker left open
  * for a minute, or a 4 GB extraction, would sit at the top of every report and
@@ -87,4 +87,24 @@ export const LONG_WAIT_CHANNELS: readonly string[] = [
   // the file is.
   CALL.mediaPeaks,
   CALL.audioSynth
+]
+
+/**
+ * CALLS WHOSE ARGUMENTS THE DIAGNOSTICS LOG WRITES BY KIND AND SIZE ONLY
+ * (`opaqueChannels`): the archive and comic calls, and the editor's save. A
+ * slow one still says its channel and its time. The long waits are listed too,
+ * so a channel that leaves that list keeps its place here. A unit test reads
+ * the preload and holds the list to it.
+ */
+export const OPAQUE_CHANNELS: readonly string[] = [
+  CALL.archiveList,
+  CALL.archiveExtract,
+  CALL.archiveMember,
+  CALL.archiveRename,
+  CALL.archiveRememberPassword,
+  CALL.archiveExtractTo,
+  CALL.archiveExtractMembersPicked,
+  CALL.archiveStageMembers,
+  CALL.comicOpen,
+  CALL.fileWrite
 ]

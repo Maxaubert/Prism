@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
-import { join, sep } from 'path'
+import { join } from 'path'
 import { tmpdir } from 'os'
-import { isInsideRoot, isRoot, listDir, searchFiles } from './dirList'
+import { canonicalPath, listDir, searchFiles, withinCanonical } from './dirList'
 
 // These fixtures exercise the filesystem fallback. Real private indexing has
 // its own integration test and must not depend on this machine's PATH or index.
@@ -24,34 +24,33 @@ function fixture(): string {
   return root
 }
 
-describe('isInsideRoot', () => {
+/** The wall's question, as `desktopAccess` asks it. */
+const insideRoot = (root: string, p: string): boolean => withinCanonical(canonicalPath(root), canonicalPath(p))
+
+describe('withinCanonical', () => {
   const root = fixture()
 
   it('accepts the root itself and its children', async () => {
-    expect(isInsideRoot(root, root)).toBe(true)
-    expect(isInsideRoot(root, join(root, 'b.jpg'))).toBe(true)
-    expect(isInsideRoot(root, join(root, 'sub'))).toBe(true)
-    expect(isInsideRoot(root, join(root, 'sub', 'deep.mp4'))).toBe(true)
+    expect(insideRoot(root, root)).toBe(true)
+    expect(insideRoot(root, join(root, 'b.jpg'))).toBe(true)
+    expect(insideRoot(root, join(root, 'sub'))).toBe(true)
+    expect(insideRoot(root, join(root, 'sub', 'deep.mp4'))).toBe(true)
   })
 
   it('rejects an escape through ..', async () => {
-    expect(isInsideRoot(root, join(root, '..'))).toBe(false)
-    expect(isInsideRoot(root, join(root, 'sub', '..', '..', 'elsewhere'))).toBe(false)
+    expect(insideRoot(root, join(root, '..'))).toBe(false)
+    expect(insideRoot(root, join(root, 'sub', '..', '..', 'elsewhere'))).toBe(false)
   })
 
   it('rejects a sibling that merely shares the name prefix', async () => {
-    expect(isInsideRoot(root, `${root}-other`)).toBe(false)
-    expect(isInsideRoot(root, `${root}-other/x.jpg`)).toBe(false)
+    expect(insideRoot(root, `${root}-other`)).toBe(false)
+    expect(insideRoot(root, `${root}-other/x.jpg`)).toBe(false)
   })
 
   it('ignores case and trailing separators on Windows', async () => {
     if (process.platform !== 'win32') return
-    expect(isInsideRoot(root, join(root.toUpperCase(), 'b.jpg'))).toBe(true)
-    expect(isInsideRoot(`${root}\\`, join(root, 'sub'))).toBe(true)
-  })
-
-  it('rejects anything when the root is missing', async () => {
-    expect(isInsideRoot('', join(root, 'b.jpg'))).toBe(false)
+    expect(insideRoot(root, join(root.toUpperCase(), 'b.jpg'))).toBe(true)
+    expect(insideRoot(`${root}\\`, join(root, 'sub'))).toBe(true)
   })
 })
 
@@ -82,21 +81,6 @@ describe('listDir', () => {
 
   it('does not flag a readable folder', async () => {
     expect((await listDir(root)).unreadable).toBeUndefined()
-  })
-})
-
-describe('isRoot', () => {
-  const root = fixture()
-
-  it('is true for the root, however it is spelled', async () => {
-    expect(isRoot(root, root)).toBe(true)
-    expect(isRoot(root, root + sep)).toBe(true)
-    if (process.platform === 'win32') expect(isRoot(root, root.toUpperCase())).toBe(true)
-  })
-
-  it('is false for anything inside it', async () => {
-    expect(isRoot(root, join(root, 'sub'))).toBe(false)
-    expect(isRoot(root, join(root, 'b.jpg'))).toBe(false)
   })
 })
 

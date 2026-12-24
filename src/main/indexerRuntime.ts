@@ -24,7 +24,7 @@ export interface IndexerEndpoint {
 }
 
 interface RuntimeDependencies {
-  run(exe: string, args: string[]): Promise<string>
+  run(exe: string, args: string[], timeout?: number): Promise<string>
   start(exe: string, args: string[]): Promise<number | void>
   alive(pid: number): boolean
   pid: number
@@ -44,10 +44,15 @@ function serviceAvailable(pipe: string): Promise<boolean> {
   })
 }
 
+/** The drive query is a PowerShell and a CIM call, 0.5 to 4 s on a busy start
+ *  (driveUsage.ts), so it gets longer than an ES answer does. Under the 8 s
+ *  another process waits for the lifecycle lock this runs in. */
+const VOLUMES_TIMEOUT_MS = 6000
+
 const defaults: RuntimeDependencies = {
-  run: (exe, args) =>
+  run: (exe, args, timeout = 2000) =>
     new Promise((done, fail) => {
-      execFile(exe, args, { windowsHide: true, timeout: 2000 }, (error, out) =>
+      execFile(exe, args, { windowsHide: true, timeout }, (error, out) =>
         error ? fail(error) : done(out)
       )
     }),
@@ -254,17 +259,26 @@ export function createIndexerRuntime(
           if (await (deps.serviceAvailable ?? serviceAvailable)(candidate)) {
             pipe = candidate
             const output = await deps
-              .run(powershellExe(), [
-                '-NoProfile',
-                '-NonInteractive',
-                '-Command',
-                'Get-CimInstance Win32_LogicalDisk | Where-Object { $_.FileSystem -in @("NTFS", "ReFS") } | ForEach-Object { $_.DeviceID + "\\" }'
-              ])
-              .catch(() => '')
-            volumes = output
-              .split(/\r?\n/)
-              .map((s) => s.trim())
-              .filter((s) => /^[a-z]:\\$/i.test(s))
+              .run(
+                powershellExe(),
+                [
+                  '-NoProfile',
+                  '-NonInteractive',
+                  '-Command',
+                  'Get-CimInstance Win32_LogicalDisk | Where-Object { $_.FileSystem -in @("NTFS", "ReFS") } | ForEach-Object { $_.DeviceID + "\\" }'
+                ],
+                VOLUMES_TIMEOUT_MS
+              )
+              .catch(() => null)
+            // A query that failed says nothing about the drives: the ones the
+            // service covered last time stand. An answer replaces them.
+            volumes =
+              output === null
+                ? previous.filter(isDriveRoot)
+                : output
+                    .split(/\r?\n/)
+                    .map((s) => s.trim())
+                    .filter((s) => /^[a-z]:\\$/i.test(s))
           }
         }
         // NEVER A FOLDER CRAWL OF A WHOLE DRIVE (2026-10-15, owner: "never crawl

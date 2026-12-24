@@ -127,6 +127,22 @@ export function watchForUpdates(send: (info: UpdateInfo) => void): void {
 }
 
 /**
+ * What the detached PowerShell runs: the silent install, then the new build,
+ * then the download's own temp folder goes (281 MB an update, and nothing
+ * else ever removed it). Last, so a folder that will not go never holds up
+ * the start. Single-quoted with quotes doubled, PowerShell's own escaping; it
+ * reads the curly quotes as quotes too, and a user name may hold one.
+ */
+export function handoffCommand(installer: string, dir: string, app: string): string {
+  const q = (s: string): string => `'${s.replace(/['\u2018-\u201b]/g, '$&$&')}'`
+  return (
+    `Start-Process -Wait -FilePath ${q(installer)} -ArgumentList '/S'; ` +
+    `Start-Process -FilePath ${q(app)}; ` +
+    `Remove-Item -LiteralPath ${q(dir)} -Recurse -Force -ErrorAction SilentlyContinue`
+  )
+}
+
+/**
  * Download the installer to temp and hand off: a detached PowerShell waits
  * out the silent install, then starts the new build from the same path this
  * one runs at (per-user NSIS reinstalls in place). The app quits under it.
@@ -177,9 +193,6 @@ export async function installUpdate(
     // spawned yet, and the user asked for nothing to be.
     if (signal?.aborted || !(await canInstall())) throw new Error('not installing')
     onPct(100)
-    // Single-quoted with quotes doubled, PowerShell's own escaping; both
-    // paths are ours (temp dir, execPath) but interpolation stays safe anyway.
-    const q = (s: string): string => `'${s.replace(/'/g, "''")}'`
     spawn(
       powershellExe(),
       [
@@ -187,7 +200,7 @@ export async function installUpdate(
         '-WindowStyle',
         'Hidden',
         '-Command',
-        `Start-Process -Wait -FilePath ${q(file)} -ArgumentList '/S'; Start-Process -FilePath ${q(process.execPath)}`
+        handoffCommand(file, dir, process.execPath)
       ],
       { detached: true, stdio: 'ignore' }
     ).unref()

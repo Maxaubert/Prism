@@ -20,7 +20,9 @@ export const PROCESS_TESTS = [
   'src/main/winERequests.test.ts',
   'src/main/moveOps.test.ts',
   'src/main/driveUsage.test.ts',
-  'src/main/driveModel.test.ts'
+  'src/main/driveModel.test.ts',
+  'src/main/updateHandoff.test.ts',
+  'src/main/indexerService.test.ts'
 ]
 
 // Unit tests only (pure logic under src/). The aliases mirror

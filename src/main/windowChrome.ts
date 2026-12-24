@@ -62,7 +62,7 @@ export function watchWindowState(
   report: (bounds: SavedBounds) => void,
   flush: () => void
 ): void {
-  watchBounds(win, report)
+  watchBounds(win, report, () => chromeOf(win).preFsPlace)
   win.on('close', flush)
   // Every route out of the window ends here: the title bar's X, Alt+F4, the
   // taskbar, Ctrl+W on the last tab (never Escape, #14). Unsaved text stops
@@ -122,12 +122,14 @@ interface WindowChrome {
   fsTransition: boolean
   preFsBounds: Electron.Rectangle | null
   preFsMaximized: boolean
+  /** Its size and place from before fullscreen, as the session file keeps them. */
+  preFsPlace: SavedBounds | null
   borderStrip: NodeJS.Timeout | null
 }
 const chrome = new WeakMap<BrowserWindow, WindowChrome>()
 function chromeOf(win: BrowserWindow): WindowChrome {
   let c = chrome.get(win)
-  if (!c) chrome.set(win, (c = { fsTransition: false, preFsBounds: null, preFsMaximized: false, borderStrip: null }))
+  if (!c) chrome.set(win, (c = { fsTransition: false, preFsBounds: null, preFsMaximized: false, preFsPlace: null, borderStrip: null }))
   return c
 }
 /**
@@ -465,6 +467,8 @@ export function registerWindowIpc(): void {
       if (on) {
         c.preFsBounds = win.getBounds()
         c.preFsMaximized = win.isMaximized()
+        // Read before the unmaximize below: a maximised window's own size.
+        c.preFsPlace = { ...win.getNormalBounds(), maximised: c.preFsMaximized }
         const disp = screen.getDisplayMatching(c.preFsBounds)
         if (c.preFsMaximized) win.unmaximize()
         win.setResizable(false)
@@ -483,12 +487,14 @@ export function registerWindowIpc(): void {
           win.setBounds(back)
         }
         c.preFsMaximized = false
+        c.preFsPlace = null
         // The edge comes back WITH the window, not on the material
         // debounce behind it (owner: it used to arrive seconds late).
         applyDwmBorder(win)
       }
     } catch {
       c.preFsBounds = on ? c.preFsBounds : null
+      if (!on) c.preFsPlace = null
     }
     applyMaterial(win, isFs(win))
     win.webContents.send(PUSH.windowFullscreen, isFs(win))
