@@ -1322,9 +1322,10 @@ place".
   pictures (phones store a gain map so) now opens as `jpeg_mpf` and gives its main picture. KNOWN LIMIT: when
   the index of those pictures is damaged, ffmpeg now refuses the file, or cuts the picture when the index
   gives a size that is too small, so its thumbnail or copy fails or is cut; the viewer is Chromium's and still
-  shows it. HDR film for the phone looks a little different on the GPU route, since libplacebo's tone mapping
-  changed. Held by `ffmpegInput.test.ts` and `imageEncode.ffmpeg.test.ts` (no copy carries the camera's EXIF),
-  both with the bundled ffmpeg.
+  shows it. HDR film for the phone comes out DARKER on the GPU route (libplacebo), measured on grey steps, 0
+  to 255: up to 8 levels when the scene peaks at 1000 nits, 20 at 4000 and 32 at 10000; the CPU route (zscale)
+  is unchanged. Held by `ffmpegInput.test.ts` and `imageEncode.ffmpeg.test.ts` (no copy carries the camera's
+  EXIF), both with the bundled ffmpeg.
 - **Audit fixes in the player, camera raw and the converted copies** (2026-12-24). A converted film is never
   evicted right after it was made, whatever its size. Rendered MIDI has a ceiling of its own (1 GB, oldest
   first), is written as `.part` and renamed when whole, and a write error on stderr is a failure. A camera raw
