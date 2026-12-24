@@ -535,6 +535,28 @@ async function mdScenario(fixtures) {
       'clicking the page focuses the document'
     )
     ok(((await mdRow()) ?? '').includes('README.md'), 'and the folder stays put')
+    // The find bar follows the file: a re-read under it used to leave the old
+    // count and the old highlights.
+    const readme = join(fixtures, 'README.md')
+    const before = readFileSync(readme, 'utf8')
+    try {
+      const counter = (t) =>
+        win
+          .waitForFunction((want) => document.querySelector('[data-find-bar]')?.textContent.includes(want), t, { timeout: 10000 })
+          .then(() => true, () => false)
+      writeFileSync(readme, before + '\n\nquokka\n')
+      await win.waitForFunction(() => document.querySelector('.p-md').textContent.includes('quokka'), undefined, { timeout: 10000 })
+      await win.keyboard.press('Control+f')
+      await win.fill('[data-find-bar] input', 'quokka')
+      ok(await counter('1 of 1'), 'find counts the match')
+      writeFileSync(readme, before + '\n\nquokka quokka\n')
+      ok(await counter('1 of 2'), 'and counts again when the file is rewritten under the bar')
+      await win.keyboard.press('Escape')
+      await win.waitForSelector('[data-find-bar]', { state: 'detached', timeout: 5000 })
+    } finally {
+      writeFileSync(readme, before)
+    }
+    await win.click('.p-md h1')
     await win.keyboard.press('Escape')
     await sleep(300)
     ok(!win.isClosed(), 'Escape releases the document without closing the window')
@@ -658,6 +680,15 @@ async function pdfScenario(fixtures) {
       () => document.querySelector('[data-page="1"]').getBoundingClientRect().width
     )
     ok(Math.abs(letterW - 612 * 1.9) < 2, `a letter page is unchanged at 100% (${letterW.toFixed(0)}px)`)
+
+    // Escape gives up a typed page number; leaving the field commits one.
+    const pageWas = await win.inputValue('input[aria-label="Page number"]')
+    const pageOther = pageWas === '3' ? '1' : '3'
+    await win.click('input[aria-label="Page number"]', { clickCount: 3 })
+    await win.keyboard.type(pageOther)
+    await win.keyboard.press('Escape')
+    await sleep(700)
+    ok((await win.inputValue('input[aria-label="Page number"]')) === pageWas, 'Escape in the page box stays on the page')
 
     // Links. Page 1 carries three annotations in the fixture and Prism must
     // render exactly two: the /Launch at calc.exe is refused, and that
