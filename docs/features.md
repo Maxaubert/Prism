@@ -241,6 +241,7 @@ by their full path under `%SystemRoot%\System32`, never by bare name, because a 
 the folder Prism was started from first. One helper, `src/main/systemBin.ts` (`systemExe`, `powershellExe`),
 builds every such path; the update relaunch uses it too. Held by `src/main/systemBin.test.ts`, which fails
 when a bare system program name reaches a process call, or appears outside `systemExe()`, anywhere in `src/main`.
+
 ## Phone page fixes (audit, 2026-12-24)
 
 - **A list draws where it was left**: after a file, and after a walk back up. A folder entered from above starts at its
@@ -258,7 +259,7 @@ when a bare system program name reaches a process call, or appears outside `syst
 - **The page and its assets carry a content policy and nosniff** (`PAGE_HEADERS`, `server.ts`), like the app window's.
   The dev proxy sends none (vite needs inline scripts).
 - **Every streamed answer closes its file when the phone hangs up** (`send`, `server.ts`). Held by `server.test.ts`.
-- **The pairing QR code is drawn from `uqr`** (no dependencies) instead of qrcode, which brought yargs and pngjs along.
+- **The pairing QR code is drawn from `uqr`** (no dependencies) instead of qrcode, which brought yargs and a second pngjs along.
   `qr.test.ts` pins a drawing a QR decoder read back; scan again before changing it.
 
 ## The phone's token is a cookie, and it expires (audit #17, owner, 2026-11-20)
