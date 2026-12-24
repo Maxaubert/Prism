@@ -260,10 +260,10 @@ export function Browser({
   const listed = listKey(dir, query)
   const drawn = !open && (query ? rows !== null : listing !== null)
   useLayoutEffect(() => {
-    if (drawn) window.scrollTo(0, scrolls.back(listed))
+    if (drawn) document.body.scrollTop = scrolls.back(listed)
   }, [drawn, listed, scrolls])
   const leaveList = (): void => {
-    if (drawn) scrolls.leave(listed, window.scrollY)
+    if (drawn) scrolls.leave(listed, document.body.scrollTop)
   }
   const search = (q: string): void => {
     leaveList()

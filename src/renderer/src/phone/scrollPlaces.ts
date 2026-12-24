@@ -1,8 +1,9 @@
 import { trimSep } from '@shared/path'
 
 /**
- * WHERE EACH LIST WAS SCROLLED TO (audit #41). The page itself is the
- * scroller, so a list that leaves the screen (a file opened over it, a walk to
+ * WHERE EACH LIST WAS SCROLLED TO (audit #41). The page's BODY is the scroller
+ * (index.css gives it the screen's height, phone.css lets it scroll; the window
+ * itself never moves), so a list that leaves the screen (a file opened over it, a walk to
  * another folder) takes its place with it. The place is noted on the way out
  * and put back when the same list draws again. A folder entered from above
  * starts at its top, as it does in the Explorer.

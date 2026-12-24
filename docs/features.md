@@ -241,6 +241,26 @@ by their full path under `%SystemRoot%\System32`, never by bare name, because a 
 the folder Prism was started from first. One helper, `src/main/systemBin.ts` (`systemExe`, `powershellExe`),
 builds every such path; the update relaunch uses it too. Held by `src/main/systemBin.test.ts`, which fails
 when a bare system program name reaches a process call, or appears outside `systemExe()`, anywhere in `src/main`.
+## Phone page fixes (audit, 2026-12-24)
+
+- **A list draws where it was left**: after a file, and after a walk back up. A folder entered from above starts at its
+  top, and a search keeps its own place. The page's `body` is the scroller, not the window. `phone/scrollPlaces.ts`.
+- **A PC that did not answer says so, with Retry** (`phone/Failed.tsx`): a folder, a search, the places and the first
+  connection. "This folder is not there any more" is only for a folder the PC refuses (`listFolder`). A file the URL
+  names waits for the Retry.
+- **Empty and unreadable folders say so in the grid as in the list** (`emptyNote`).
+- **A markdown opened from a search follows links in its own folder**, not the one the search was made in.
+- **A closed archive password question can be asked again**; it used to read as a broken archive.
+- **The phone page mounts `Toast` and `SayNotice`**, so what `say()` tells the user shows there too.
+- **The player's controls stay above the home indicator** (`phone.css`). Held by `safeArea.test.ts`.
+- **A playlist that never arrived is asked for again** (`lib/hlsRetry.ts`), on the phone and on the desktop's live
+  route: hls.js's `startLoad` does nothing without one, and the film stayed black. Both import `hls.js/light`.
+- **The page and its assets carry a content policy and nosniff** (`PAGE_HEADERS`, `server.ts`), like the app window's.
+  The dev proxy sends none (vite needs inline scripts).
+- **Every streamed answer closes its file when the phone hangs up** (`send`, `server.ts`). Held by `server.test.ts`.
+- **The pairing QR code is drawn from `uqr`** (no dependencies) instead of qrcode, which brought yargs and pngjs along.
+  `qr.test.ts` pins a drawing a QR decoder read back; scan again before changing it.
+
 ## The phone's token is a cookie, and it expires (audit #17, owner, 2026-11-20)
 
 The phone server serves plain HTTP on the user's own network. The audit (#17) found the pairing token
@@ -256,6 +276,8 @@ and playlist URLs, and it never expired. The owner chose **"Expire + cookie"**.
   request and whenever the PC lists its phones) and sees the pairing screen again.
 - **Rotation**: a phone in use gets a fresh token, set as a new cookie on that answer, at most once a
   day (`resolve`). The old token works 5 more minutes (requests already in flight), then stops.
+  Every answer to a request still on the old token carries the new cookie again (2026-12-24), so one lost answer
+  does not unpair the phone.
 - A phone has a stable **`id`**, never sent to it. Grants, HLS jobs, the "watching" list and the PC
   dialog's Forget key on the id, so rotation costs a phone none of its access. Phones saved before
   this get an id from a hash of their token. The PC dialog is given the id, not the token.
