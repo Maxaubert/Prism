@@ -250,7 +250,8 @@ when a bare system program name reaches a process call, or appears outside `syst
   connection. "This folder is not there any more" is only for a folder the PC refuses (`listFolder`). A file the URL
   names waits for the Retry.
 - **Empty and unreadable folders say so in the grid as in the list** (`emptyNote`).
-- **A markdown opened from a search follows links in its own folder**, not the one the search was made in.
+- **A markdown opened from a search follows links in its own folder**, as well as in the one the search was made in
+  (`linkedFile`, `browse.test.ts`).
 - **A closed archive password question can be asked again**; it used to read as a broken archive.
 - **The phone page mounts `Toast` and `SayNotice`**, so what `say()` tells the user shows there too.
 - **The player's controls stay above the home indicator** (`phone.css`). Held by `safeArea.test.ts`.

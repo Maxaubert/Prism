@@ -79,6 +79,21 @@ export function emptyNote(l: DirListing): string | null {
   return l.folders.length || l.files.length ? null : 'Nothing Prism can show here.'
 }
 
+/** The file a link in `from` names, out of the folder that holds `from`. That
+ *  folder is asked for, unless it is `listed`: the folder on screen, whose
+ *  files the caller has looked through already. */
+export async function linkedFile(
+  link: string,
+  from: string,
+  listed: string | null,
+  list: (dir: string) => Promise<{ listing: DirListing } | object>
+): Promise<ViewerFile | null> {
+  const holder = parentOf(from)
+  if (!holder || (listed !== null && samePath(holder, listed))) return null
+  const a = await list(holder)
+  return 'listing' in a ? (a.listing.files.find((f) => samePath(f.path, link)) ?? null) : null
+}
+
 /** The file after (or before) `current` in the folder's own order; null at
  *  either end, and null when `current` is not in the list at all. */
 export function stepFile(files: ViewerFile[], current: string, dir: 1 | -1): ViewerFile | null {

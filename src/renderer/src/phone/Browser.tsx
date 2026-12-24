@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type R
 import type { SearchHit, ViewerFile } from '@shared/types'
 import type { StepDir } from '../lib/slideshow'
 import { extOf } from '@shared/path'
-import { THIS_PC, answerFor, crumbs, emptyNote, fileFromHit, parentOf, samePath, scrollCrumbsToEnd, stepFile } from './browse'
+import { THIS_PC, answerFor, crumbs, emptyNote, fileFromHit, linkedFile, parentOf, samePath, scrollCrumbsToEnd, stepFile } from './browse'
 import { NO_MATCHES } from '../lib/emptyText'
 import { formatBytes } from '../lib/format'
 import { narrowHits } from './narrow'
@@ -286,18 +286,16 @@ export function Browser({
     if (next) pick(next)
   }
 
-  // A markdown's link to a local file opens it if the folder HOLDING the
-  // markdown lists it, and is otherwise ignored (#106): the phone browses one
-  // level at a time and has no tree to walk to a file elsewhere. That folder
-  // is the one on screen, except for a search hit from a subfolder, whose own
-  // folder is asked for then (audit #330).
+  // A markdown's link to a local file opens it if the folder on screen or the
+  // one HOLDING the markdown lists it, and is otherwise ignored (#106): the
+  // phone browses one level at a time and has no tree to walk to a file
+  // elsewhere. The two differ for a search hit from a subfolder (audit #330).
   const openLocal = (p: string): void => {
     const from = open
-    const holder = from && parentOf(from.path)
-    if (!holder) return
-    const answer = listing && samePath(holder, dir) ? Promise.resolve({ listing }) : listFolder(holder)
-    void answer.then((a) => {
-      const hit = 'listing' in a ? a.listing.files.find((f) => samePath(f.path, p)) : undefined
+    if (!from) return
+    const here = listing?.files.find((f) => samePath(f.path, p))
+    if (here) return pick(here)
+    void linkedFile(p, from.path, listing ? dir : null, listFolder).then((hit) => {
       if (!hit) return
       setPicked(hit.path)
       // Only over the file the link was tapped in: it may be closed by now.
