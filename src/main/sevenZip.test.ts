@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   countFiles,
+  extractAllArgs,
   extractArgs,
   isSevenArchive,
   listArgs,
@@ -129,6 +130,19 @@ describe('the 7-Zip command', () => {
     expect(a).toContain('-oC:\\tmp\\x')
     expect(a[a.length - 1]).toBe('sub/deep.txt')
     expect(a[a.length - 2]).toBe('C:\\a.7z')
+  })
+
+  it('asks for UTF-8 names, and the archive\'s download record on what comes out', () => {
+    for (const a of [listArgs('a.7z', ''), extractAllArgs('a.7z', 'C:\\x', ''), extractArgs('a.7z', 'b', 'C:\\x', '')])
+      expect(a.indexOf('-sccUTF-8')).toBeGreaterThan(0)
+    expect(extractAllArgs('a.7z', 'C:\\x', '')).toContain('-snz')
+    expect(extractArgs('a.7z', 'b', 'C:\\x', '')).toContain('-snz')
+  })
+
+  it('names only the wanted members after the archive, and no empty password', () => {
+    const a = extractAllArgs('a.7z', 'C:\\x', '', ['sub', 'sub/*'])
+    expect(a.slice(a.indexOf('--'))).toEqual(['--', 'a.7z', 'sub', 'sub/*'])
+    expect(a.some((x) => x.startsWith('-p'))).toBe(false)
   })
 
   it('passes a password through even when empty, so it never prompts', () => {
