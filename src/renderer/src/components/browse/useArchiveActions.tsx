@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type JSX } from 'react'
 import { TOAST_MS } from '../../lib/sayCore'
 import type { ArchiveMeta, ViewerFile } from '@shared/types'
 import { memberOf } from '@shared/archivePlace'
-import { baseName, parentDir } from '@shared/path'
+import { baseName, folderOf } from '@shared/path'
 import { archiveMenuRows, type ArchiveRow, type ArchiveRowId } from '../../menus/archiveMenus'
 import { archiveCardMenuRows } from '../../menus/archiveCardMenu'
 import { archivePassword } from '../../lib/archivePass'
@@ -154,7 +154,7 @@ export function useArchiveActions(deps: ArchiveActionDeps): {
         })
         return
       }
-      if (here) extractMembers(meta.container, list, name, parentDir(meta.outer), flashDone)
+      if (here) extractMembers(meta.container, list, name, folderOf(meta.outer), flashDone)
       else extractMembers(meta.container, list, name, null)
     },
     [extractMembers]
