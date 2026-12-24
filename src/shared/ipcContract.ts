@@ -10,17 +10,18 @@
  * its row, switching its two ends to the typed wrappers (the preload's
  * `invoke`/`send`, main's `ipc/typed.ts`) and taking it off the list in
  * `ipcContract.test.ts`. That list only gets shorter, so a NEW channel starts
- * here. Done so far: the app version and
- * pickers (`open.ts`), the link opener (`links.ts`), the tile pictures
- * (`thumbs.ts`), the folder icons (`folderIcons.ts`),
- * the tabs and their tear-off (`tabs:*`, in `tabs.ts` and `window.ts`).
+ * here. Done so far: the app version and pickers (`open.ts`), the link opener
+ * (`links.ts`), the tile pictures (`thumbs.ts`), the folder icons
+ * (`folderIcons.ts`), the tabs and their tear-off (`tabs:*`, in `tabs.ts` and
+ * `window.ts`), dragging out of Prism (`drag.ts`).
  *
  * `args` are what the PAGE sends. A main handler may declare its parameters
  * wider (`unknown`), which is how it stays a validator of what it was handed.
  */
 import { CALL } from './channels'
-import type { IconList, IconPick, IconSave } from './folderIconFiles'
 import type { SavedTabs } from './browse'
+import type { DragOutRequest, DragOutResult, DragPrepareResult } from './dragOut'
+import type { IconList, IconPick, IconSave } from './folderIconFiles'
 import type { Point, StripReport, TabCarry, TearEnd, TearRequest } from './tabTear'
 import type { ThumbWant, ThumbsWantReply } from './thumbTypes'
 
@@ -43,6 +44,8 @@ export interface InvokeContract {
   [CALL.folderIconPrune]: Shape<[keep: string[]], number>
   [CALL.tabTear]: Shape<[req: TearRequest], boolean>
   [CALL.tabTearEnd]: Shape<[how: TearEnd, carry?: TabCarry], { committed: boolean }>
+  [CALL.dragPrepare]: Shape<[req: DragOutRequest], DragPrepareResult>
+  [CALL.dragOut]: Shape<[req: DragOutRequest], DragOutResult>
 }
 
 /** `ipcRenderer.send` / `ipcMain.on`: fire and forget. */
@@ -55,6 +58,7 @@ export interface SendContract {
   [CALL.tabAdopted]: Shape<[id: string, tab: Point | null], void>
   [CALL.tabStrip]: Shape<[report: StripReport | null], void>
   [CALL.tabHoverSlot]: Shape<[id: string, slot: number], void>
+  [CALL.dragOutCancel]: Shape<[], void>
 }
 
 export type InvokeChannel = keyof InvokeContract
