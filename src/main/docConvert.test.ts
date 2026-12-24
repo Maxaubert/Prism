@@ -108,6 +108,11 @@ describe('RTF as Word writes it', () => {
     expect(r(box + 'After')).toBe('<p>Boxed</p>\n<p>After</p>')
   })
 
+  it('keeps a footnote, in either form', () => {
+    expect(r('Word{\\*\\footnote  A note.} on')).toBe('<p>Word A note. on</p>')
+    expect(r('Word{\\footnote  A note.} on')).toBe('<p>Word A note. on</p>')
+  })
+
   it('steps over binary data, whatever its bytes are', () => {
     expect(r('a{\\pict\\bin4 }}{{}b')).toBe('<p>ab</p>')
   })

@@ -72,9 +72,9 @@ const RTF_SKIP =
  *  does not know it. Bookmark names and field codes are such groups. */
 const RTF_OPTIONAL = /^[\r\n ]*\\\*[\r\n ]*\\([a-z]+)/
 
-/** The marked groups with something to read inside: a text box, and the end of
- *  a row in a table inside a table. */
-const RTF_KEEP = new Set(['shpinst', 'nesttableprops'])
+/** The marked groups with something to read inside: a text box, a
+ *  footnote, and the end of a row in a table inside a table. */
+const RTF_KEEP = new Set(['shpinst', 'footnote', 'nesttableprops'])
 
 /** The control words that stand for text or for a break. */
 const RTF_TEXT = new Map([
