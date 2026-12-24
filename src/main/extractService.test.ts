@@ -66,6 +66,7 @@ let jobs: ExtractJobs
 let exe: string | null
 let granted: string[]
 let mayRead: boolean
+let passwords: Map<string, string>
 let service: ExtractService
 
 /** Press Cancel at the first progress, and remember what it answered. */
@@ -110,6 +111,7 @@ beforeEach(() => {
   exe = null
   granted = []
   mayRead = true
+  passwords = new Map()
   jobs = new ExtractJobs((e) => {
     events.push(e)
     if (e.type === 'end') atEnd = tree(home)
@@ -122,7 +124,7 @@ beforeEach(() => {
       return { ok: false, reason: 'failed' }
     },
     seven: async () => exe,
-    archivePasswords: new Map(),
+    archivePasswords: passwords,
     memberTemp: temp,
     mayRead: () => mayRead,
     grantExtracted: (p) => granted.push(p)
@@ -289,6 +291,21 @@ describe('a folder of an archive, beside it', () => {
     cancelAtFirstProgress()
     expect(await service.extractDir(null, zip, 'docs', true)).toEqual({ ok: false, reason: 'cancelled' })
     expect(atEnd).toEqual(before)
+  })
+})
+
+describe('a remembered password', () => {
+  it('reaches 7-Zip on both routes, and one typed after the service was made counts', async () => {
+    writeFileSync(zip, 'not read by the stand-in')
+    exe = '7z.exe'
+    passwords.set(zip, 'secret')
+    vi.mocked(extractAllSeven).mockResolvedValue({ ok: false, reason: 'failed', message: '' })
+    vi.mocked(extractSevenSubtree).mockResolvedValue({ ok: false, reason: 'failed', message: '' })
+    await service.extractAll(zip, home, null)
+    await service.extractDir(null, zip, 'docs', true)
+    expect(vi.mocked(listSeven).mock.calls.map((c) => c[2])).toEqual(['secret', 'secret'])
+    expect(vi.mocked(extractAllSeven).mock.calls[0][3]).toBe('secret')
+    expect(vi.mocked(extractSevenSubtree).mock.calls[0][4]).toBe('secret')
   })
 })
 
