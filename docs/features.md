@@ -1340,7 +1340,11 @@ place".
   and HLG, upright and turned, and 4K keeps its speed. KNOWN LIMIT: strong, bright COLOURS still differ, because
   libplacebo now maps each colour channel instead of the brightness alone and has no switch back: on 16 test
   patches (PQ) by 8 to 11 levels on average, 61 at most, against 13 to 19 without the option. `film_strength` (0 to
-  2), four other gamut modes and `mastering_clip=0` came no closer on average. The CPU route (zscale) is unchanged.
+  2), four other gamut modes and `mastering_clip=0` came no closer on average. A scene lit by strong
+  blue ALONE, with nothing white in it, turns towards azure in its brightest parts (a 1000 nit blue was 92/64/255
+  and is 0/109/196): the option also skips the step that widens the curve to the brightest channel, so that
+  channel is cut off. Kept, since on 7 hues at 300 to 4000 nits it was still the closest on average. The CPU route
+  (zscale) is unchanged.
   Held by `phone/hls.ffmpeg.test.ts`, with the bundled ffmpeg and a Vulkan device.
 - **Audit fixes in the player, camera raw and the converted copies** (2026-12-24). A converted film is never
   evicted right after it was made, whatever its size. Rendered MIDI has a ceiling of its own (1 GB, oldest
