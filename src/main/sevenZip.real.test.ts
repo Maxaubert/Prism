@@ -5,6 +5,8 @@ import { join } from 'path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { extractAllSeven, extractSeven, extractSevenSubtree, extractSevenTo, listSeven, sevenDirs } from './sevenZip'
 import { readWebMark, writeWebMark } from './webMark'
+import { unpackMember } from './archive'
+import { setSevenExe } from './zipShared'
 
 // With the real 7-Zip, where there is one (vendor/7zip after `npm run
 // fetch:7zip`, or an installed copy); sevenZip.test.ts holds the pure half.
@@ -61,5 +63,14 @@ describe.skipIf(!exe)('7-Zip itself', () => {
     await extractSevenTo(exe, archive, ['mappe ø'], out)
     const files = [one.ok ? one.path : '', ...['all', 'sub', 'out'].map((d) => join(dir, d, 'mappe ø', 'plain.txt'))]
     for (const f of files) expect((await readWebMark(f))?.toString(), f).toBe(MARK)
+  })
+
+  it('and so does a member of an AES zip, opened with its password', async () => {
+    const zip = join(dir, 'a.zip')
+    execFileSync(exe, ['a', '-tzip', '-mcu=on', '-mem=AES256', '-psecret', zip, './in/*'], { cwd: dir, windowsHide: true, stdio: 'ignore' })
+    await writeWebMark(zip, Buffer.from(MARK))
+    setSevenExe(exe)
+    const r = await unpackMember(zip, 'mappe ø/plain.txt', out, 'secret')
+    expect(r.ok && (await readWebMark(r.path))?.toString()).toBe(MARK)
   })
 })

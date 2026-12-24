@@ -79,6 +79,17 @@ describe('replaceFile (2026-10-16)', () => {
     expect(readdirSync(dir)).toEqual(['a.zip'])
   }, 15000)
 
+  it('keeps the download record when it writes in place', async () => {
+    const f = join(dir, 'locked.txt')
+    writeFileSync(f, 'old')
+    writeFileSync(f + ':Zone.Identifier', 'mark')
+    fault.code = 'EACCES'
+    fault.when = (p) => p.endsWith('.tmp')
+    await replaceFile(f, Buffer.from('new'))
+    expect(readFileSync(f, 'utf8')).toBe('new')
+    expect(readFileSync(f + ':Zone.Identifier', 'utf8')).toBe('mark')
+  })
+
   it('writes in place where a file may not be made beside it', async () => {
     const f = join(dir, 'locked.txt')
     writeFileSync(f, 'old')
