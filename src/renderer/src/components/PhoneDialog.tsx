@@ -86,7 +86,7 @@ export function PhoneDialog({
       {state.error && <p className={DANGER_INK}>{state.error}</p>}
       {state.on && state.code && (
         <div className="flex gap-4">
-          {/* The SVG is main's own: `qrcode` rendering a link main built from
+          {/* The SVG is main's own (`qr.ts`), drawing a link main built from
               the address, the port and the code. Nothing a phone sent. */}
           <div
             className="h-40 w-40 shrink-0 rounded bg-white p-1 [&_svg]:h-full [&_svg]:w-full"

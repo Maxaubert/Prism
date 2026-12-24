@@ -295,7 +295,7 @@ Same PR (#534 #20, #21): `SECURITY.md` and private vulnerability reporting, `.gi
   app.asar, while Vite already bundles the renderer's. CodeMirror, `@lezer/highlight`, hls.js, pdf.js
   (its side data is copied into `out/renderer/pdf` at build), React, react-markdown, rehype-raw and
   remark-gfm moved to `devDependencies`, so no second copy ships. What main imports stays:
-  adm-zip, exifr, heic-convert, mammoth, qrcode, rehype-parse/sanitize/stringify, xlsx.
+  adm-zip, exifr, heic-convert, mammoth, uqr, rehype-parse/sanitize/stringify, xlsx.
   `tools/check-packed.mjs` still proves every one is in the asar on every package.
 - **SheetJS 0.20.3 from cdn.sheetjs.com**, pinned by URL with its integrity in the lockfile. The npm
   `xlsx` (0.18.5) is abandoned and SheetJS ships its fixes only from its own CDN; it parses
