@@ -71,9 +71,25 @@ function Assert-Owner {
     throw 'Prism indexing executable checksum does not match the pinned release.'
   }
 }
+# UNINSTALL ASKS LESS (2026-12-24). A setup that stopped half way, or an engine
+# a virus scanner removed, leaves a folder that can never pass Assert-Owner, and
+# every uninstall of Prism then stopped here until somebody deleted it by hand.
+# The folder is this installation's by its name (a hash of the install path) and
+# only administrators can write to it, so removing needs no record. A readable
+# record that names another installation is still refused. Nothing in the folder
+# is run on this path.
+function Assert-NotAnothers {
+  if (!(Test-Path -LiteralPath $marker)) { return }
+  try { $owner = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json } catch { return }
+  if ($owner.installDirectory -and $owner.installDirectory -ne $install) {
+    throw 'Prism service ownership does not match this installation.'
+  }
+}
 Assert-NoReparse $directory
 if ($Action -eq 'Uninstall' -and !(Test-Path -LiteralPath $directory)) { exit 0 }
-if (Test-Path -LiteralPath $directory) { Assert-Owner }
+if (Test-Path -LiteralPath $directory) {
+  if ($Action -eq 'Uninstall') { Assert-NotAnothers } else { Assert-Owner }
+}
 $existing = Get-OwnedService
 if (!$existing) {
   $collision = @(Get-CimInstance Win32_Service | Where-Object {
@@ -151,6 +167,6 @@ if ($Action -eq 'Install') {
   }
   # Only the validated fixed directory, never a registry-controlled arbitrary path.
   Assert-NoReparse $directory
-  Assert-Owner
+  Assert-NotAnothers
   Remove-Item -LiteralPath $directory -Recurse -Force
 }

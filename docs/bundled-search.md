@@ -26,7 +26,9 @@ initial scan, new removable locations and network shares can take time.
 Each Prism profile has a private database. Additional Explorer windows share the
 owner profile's index and size cache; test and preview profiles are isolated.
 The final window closes its named engine. Uninstall removes only the service
-whose protected ownership record matches that installation. Personal Everything
+folder named after that installation, also when its ownership record is missing
+or damaged (`src/main/indexerService.test.ts`), and never one whose record names
+another installation. Personal Everything
 instances, services and settings are never configured by Prism.
 
 Folder sizes use indexed totals in small batches, with filesystem traversal as a
