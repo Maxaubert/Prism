@@ -7,6 +7,7 @@
 // carries what an inverse needs, so undo never has to guess.
 
 import { baseName, parentDir } from '@shared/path'
+import type { MovedIn } from './binAway'
 
 export type UndoEntry =
   /** Files and folders that landed somewhere new: undo moves each back. */
@@ -19,8 +20,9 @@ export type UndoEntry =
    *  wrong the moment a name was taken). */
   | { kind: 'duplicate'; source: string; path: string }
   /** Files MOVED into an archive: the members went in and the originals went
-   *  to the bin, so undo takes both halves back. */
-  | { kind: 'archive-in'; zip: string; dest: string; entries: string[]; originals: string[] }
+   *  to the bin, so undo takes both halves back, each member WITH its original:
+   *  a member leaves the zip only when its original is on disk. */
+  | { kind: 'archive-in'; zip: string; dest: string; items: MovedIn[] }
   /** Members MOVED to another folder of the same zip (#70 D8; owner approved
    *  the spec "as recommended", 2026-11-01): each dragged member's old and
    *  new name inside the zip. Undo moves each back under its old name; redo
@@ -33,8 +35,10 @@ export type UndoEntry =
   | { kind: 'mkdir'; path: string }
   /** RESTORED FROM THE RECYCLE BIN VIEW (Recycle Bin, D18): `paths` are the
    *  places the items were put back TO (after any "name (2)"). The exact
-   *  mirror of `trash`: undo sends them back to the bin, redo restores them. */
-  | { kind: 'unbin'; paths: string[] }
+   *  mirror of `trash`: undo sends them back to the bin, redo restores them.
+   *  `replaced` are those of them that took the place of a file (Replace): undo
+   *  and redo swap the two (`swapFromBin`). */
+  | { kind: 'unbin'; paths: string[]; replaced?: string[] }
 
 export interface UndoState {
   past: readonly UndoEntry[]
@@ -120,12 +124,11 @@ export function entrySize(entry: UndoEntry): number {
   switch (entry.kind) {
     case 'move':
     case 'archive-move':
+    case 'archive-in':
       return entry.items.length
     case 'trash':
     case 'unbin':
       return entry.paths.length
-    case 'archive-in':
-      return entry.entries.length + entry.originals.length
     default:
       return 1
   }
@@ -151,7 +154,7 @@ export function entryPlaces(entry: UndoEntry): { dirs: string[]; under: string[]
     case 'archive-move':
       return { dirs: [], under: [entry.zip] }
     case 'archive-in':
-      return { dirs: [...new Set(entry.originals.map(parentDir))], under: [entry.zip] }
+      return { dirs: [...new Set(entry.items.map((i) => parentDir(i.src)))], under: [entry.zip] }
   }
 }
 
@@ -204,8 +207,8 @@ export function describe(entry: UndoEntry): string {
         ? `moving ${entry.items.length} items inside ${baseName(entry.zip)}`
         : `moving ${baseName(entry.items[0]?.to ?? '')} inside ${baseName(entry.zip)}`
     case 'archive-in':
-      return entry.entries.length > 1
-        ? `moving ${entry.entries.length} items into ${baseName(entry.zip)}`
-        : `moving ${baseName(entry.entries[0] ?? '')} into ${baseName(entry.zip)}`
+      return entry.items.length > 1
+        ? `moving ${entry.items.length} items into ${baseName(entry.zip)}`
+        : `moving ${baseName(entry.items[0]?.entry ?? '')} into ${baseName(entry.zip)}`
   }
 }

@@ -666,7 +666,9 @@ deleted first by default, and the phone is blocked from `<drive>\$Recycle.Bin` a
   is a bin folder, so the renderer can never use these channels on an arbitrary file. Held by `binOps.test.ts`,
   `binActions.test.ts`, the `binRestore`, `binClash`, `binDelete`, `binEmpty` and `binBig` e2e.
 - **Undo** (D18): a restore pushes `{ kind: 'unbin', paths }`, the exact mirror of `trash` (undo trashes the
-  restored paths again, redo restores). Delete permanently and Empty are never on the stack; an older `trash`
+  restored paths again, redo restores). A Restore that REPLACED a file carries `replaced`, and undo and redo swap the
+  two files (`swapFromBin`): both were binned from one path, so asking the bin for that path gives back the wrong
+  one. Delete permanently and Empty are never on the stack; an older `trash`
   entry whose item was deleted for good fails with the existing "Windows would not give those back" text. Held by
   `undo.test.ts`, `undoApply.test.ts`, the `binUndo` e2e.
 - **E2E seam and safety** (D22): `PRISM_E2E_BIN_DIRS` (`|`-separated fake bin folders, read only under `--e2e`;

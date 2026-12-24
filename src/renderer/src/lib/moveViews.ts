@@ -44,7 +44,10 @@ export function restoreMoveViews(
 ): Tab[] {
   return tabs.map((tab) => {
     const entry = held.find((item) => item.tab.id === tab.id)
-    const heldIndex = entry ? tab.files.indexOf(entry.tab.files[entry.tab.index]) : -1
+    const was = entry?.tab.files[entry.tab.index]
+    // A listing read again meanwhile holds the same file as another object.
+    const same = was ? tab.files.indexOf(was) : -1
+    const heldIndex = was && same < 0 ? tab.files.findIndex((f) => f.path === was.path) : same
     const restoreLive = entry?.live && tab.index === -1 && heldIndex >= 0
     const remap = (path: string): string => movedPath(path, moves)
     const files = mapChanged(tab.files, (file) => {

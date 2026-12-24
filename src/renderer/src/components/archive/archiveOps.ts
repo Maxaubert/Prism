@@ -11,6 +11,7 @@
 import type { ExtractFail } from '@shared/extraction'
 import type { UndoEntry } from '../../lib/undo'
 import type { FileJob } from '../../lib/fileJob'
+import { binOriginals, type ReleaseFiles } from '../../lib/binAway'
 
 export type ArchiveFail = ExtractFail
 
@@ -96,39 +97,41 @@ export type AddOutcome =
   | { kind: 'clash'; names: string[] }
   /** `entries`: each member's name inside the zip as written, for the
    *  landing marks (#70, #101). */
-  | { kind: 'added'; entries: string[]; undo: UndoEntry | null }
+  | {
+      kind: 'added'
+      entries: string[]
+      undo: UndoEntry | null
+      /** Originals of a move the bin would not take: they are still on disk. */
+      stayed: number
+    }
 
 /**
  * Real files into a zip. A taken name stops it before anything is written
  * (the caller asks, then calls again with `keepBoth`). A MOVE of Prism's own
  * rows (owner, 2026-08-22; the plain drag on one drive since #70) bins the
  * originals once the members are safely in, and the undo entry takes both
- * halves back. A COPY (Ctrl, another drive, files from Windows, a zip's
+ * halves back. An original that is in use is let go of, asked for again, and
+ * counted when it stays. A COPY (Ctrl, another drive, files from Windows, a zip's
  * members from another zip) leaves them, and like a paste it is not on the
  * undo stack (#70 D4).
  */
 export async function addMembers(
   ipc: ArchiveIpc,
-  add: { container: string; paths: string[]; dest: string; keepBoth: boolean; move: boolean }
+  add: { container: string; paths: string[]; dest: string; keepBoth: boolean; move: boolean },
+  release?: ReleaseFiles
 ): Promise<AddOutcome> {
   const r = await ipc.archiveAdd(add.container, add.paths, add.dest, add.keepBoth)
   if (r === 'encrypted') return { kind: 'said', message: ARCHIVE_COPY.addEncrypted }
   if (r === 'failed') return { kind: 'said', message: ARCHIVE_COPY.addFailed }
   if (r.clashes.length) return { kind: 'clash', names: r.clashes }
   const entries = r.added.map((a) => a.entry)
-  if (!add.move || !r.added.length) return { kind: 'added', entries, undo: null }
-  const originals: string[] = []
-  for (const a of r.added) if (await ipc.trashFile(a.src)) originals.push(a.src)
+  if (!add.move || !r.added.length) return { kind: 'added', entries, undo: null, stayed: 0 }
+  const items = await binOriginals(ipc.trashFile, r.added, release)
   return {
     kind: 'added',
     entries,
-    undo: {
-      kind: 'archive-in',
-      zip: add.container,
-      dest: add.dest,
-      entries: r.added.map((a) => a.entry),
-      originals
-    }
+    undo: { kind: 'archive-in', zip: add.container, dest: add.dest, items },
+    stayed: items.filter((i) => !i.binned).length
   }
 }
 

@@ -195,3 +195,65 @@ describe('a delete of a playing film waits for the player to let go (audit #76)'
     await other
   })
 })
+
+// A delete steps every tab off the file first. One that then stays on disk was
+// gone from every tab that had shown it.
+describe('a delete that does not go through shows the file again', () => {
+  const other: ViewerFile = { ...film, path: 'C:\\films\\other.mp4', name: 'other.mp4' }
+  type Tabs = { tabs: Array<{ index: number }> }
+  function world(trashFile: (p: string) => Promise<boolean>): {
+    o: ReturnType<typeof useFileOps>
+    indexes: () => number[]
+    open: ReturnType<typeof vi.fn>
+  } {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { prism: { trashFile, cancelFileJob: async () => true, mediaUrl: (p: string) => p } })
+    const tab = (index: number): ReturnType<typeof newTab> =>
+      newTab(
+        { root: 'C:\\films', files: [film, other], index, browse: newBrowse('C:\\films', 'viewer'), role: 'explorer' },
+        `t${index}`
+      )
+    const tabs = [tab(0), tab(1)]
+    let state = { tabs } as unknown as Tabs
+    const setTabState = (next: Tabs | ((s: Tabs) => Tabs)): void => {
+      state = typeof next === 'function' ? next(state) : next
+    }
+    const open = vi.fn(async () => true)
+    const o = ops(open as never, {
+      tabs,
+      active: tabs[0],
+      view: { files: [film, other], index: 0 },
+      setTabState
+    } as unknown as Partial<FileOpsDeps>)
+    return { o, indexes: () => state.tabs.map((t) => t.index), open }
+  }
+  afterEach(() => vi.useRealTimers())
+
+  it('one file, refused by the bin', async () => {
+    const w = world(async () => false)
+    const done = w.o.runDelete(film.path)
+    expect(w.indexes()).toEqual([-1, 1])
+    await vi.advanceTimersByTimeAsync(5000)
+    await done
+    expect(w.indexes()).toEqual([0, 1])
+  })
+
+  it('several: only the ones that stayed come back, and the viewer does not step off its file', async () => {
+    const w = world(async (p) => p === other.path)
+    const done = w.o.runDeleteMany([film.path, other.path])
+    expect(w.indexes()).toEqual([-1, -1])
+    await vi.advanceTimersByTimeAsync(5000)
+    await done
+    expect(w.indexes()).toEqual([0, -1])
+    expect(w.open).toHaveBeenCalledWith(film.path, true, false)
+  })
+})
+
+describe('a Duplicate that fails', () => {
+  it('says so', async () => {
+    vi.stubGlobal('window', { prism: { duplicateFile: async () => null } })
+    const setAsk = vi.fn()
+    await ops(vi.fn(async () => true), { setAsk }).runDuplicate(film.path)
+    expect(setAsk).toHaveBeenCalledWith({ kind: 'failed', message: 'That could not be duplicated.', op: 'duplicate' })
+  })
+})

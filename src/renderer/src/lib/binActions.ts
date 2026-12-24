@@ -49,8 +49,13 @@ export function bytesOfBinPaths(
 }
 
 /** A Restore that left items in the bin (locked, denied, the drive gone). */
-export const binRestoreFailure = (failed: number, total: number): string =>
-  total === 1 ? 'That could not be put back.' : `${failed} of ${total} could not be put back.`
+export const binRestoreFailure = (failed: number, total: number, replaced = 0): string =>
+  (total === 1 ? 'That could not be put back.' : `${failed} of ${total} could not be put back.`) +
+  (replaced === 0
+    ? ''
+    : replaced === 1
+      ? ' The file it was to replace is in the Recycle Bin. Undo puts it back.'
+      : ` The ${replaced} files they were to replace are in the Recycle Bin. Undo puts them back.`)
 
 /** A Delete permanently or an Empty that could not remove everything. */
 export const binDeleteFailure = (failed: number, total: number): string =>

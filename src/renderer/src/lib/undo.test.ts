@@ -67,7 +67,7 @@ describe('the undo stack', () => {
 
   it('names an archive move for the message too', () => {
     expect(
-      label({ kind: 'archive-in', zip: 'C:\\a\\box.zip', dest: '', entries: ['one.txt'], originals: [] })
+      label({ kind: 'archive-in', zip: 'C:\\a\\box.zip', dest: '', items: [{ src: 'C:\\a\\one.txt', entry: 'one.txt', binned: true }] })
     ).toBe('moving one.txt into box.zip')
   })
 
