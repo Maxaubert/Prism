@@ -31,3 +31,11 @@ export function stepRow(count: number, at: number, key: 'ArrowDown' | 'ArrowUp')
   if (at < 0) return key === 'ArrowDown' ? 0 : count - 1
   return (at + (key === 'ArrowDown' ? 1 : -1) + count) % count
 }
+
+/** The row an arrow key moves the focus to. The focus is read in the rows' OWN
+ *  document: in the preview window that is not this page's, which has none of
+ *  the menu's rows focused. */
+export function nextRow<T extends Element>(rows: readonly T[], key: 'ArrowDown' | 'ArrowUp'): T | undefined {
+  const focused = rows[0]?.ownerDocument.activeElement
+  return rows[stepRow(rows.length, rows.findIndex((r) => r === focused), key)]
+}
