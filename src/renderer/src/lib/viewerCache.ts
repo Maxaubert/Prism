@@ -88,8 +88,9 @@ export function warmOf(
     ...order.filter((id) => id !== activeId && live.has(id)),
     ...tabs.map((t) => t.id).filter((id) => id !== activeId && live.has(id) && !order.includes(id))
   ]
-  // Not keeping: only whatever is on screen, so the rest is released now.
-  const kept = keep ? ranked.slice(0, Math.max(1, max)) : ranked.slice(0, 1)
+  // Not keeping: only whatever is on screen, so the rest is released now. With
+  // a film, a track or Settings in front that is nothing at all.
+  const kept = keep ? ranked.slice(0, Math.max(1, max)) : ranked.filter((id) => id === activeId)
   return {
     entries: kept.map((id) => ({ tabId: id, file: live.get(id) as ViewerFile })),
     order: ranked
