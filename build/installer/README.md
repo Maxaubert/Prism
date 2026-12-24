@@ -48,6 +48,10 @@ Do not stage them anywhere else: an intermediate folder is a thing to forget.
 
 ## Changing the clip
 
+The current clip was made by the project owner (recorded 2026-12-24), so it needs no third-party
+licence. A clip from someone else needs its source and licence written here and in
+`THIRD-PARTY-NOTICES.md`.
+
 ```
 node build/installer/make-loop.cjs "C:\path\to\clip.mp4"
 ```
