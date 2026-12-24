@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { browseDirectory, browseLocations } from './browse'
+import { browseDirectory, browseLocations, lookOnce } from './browse'
 import {
   grantDesktopDirectory,
   insideDesktop,
@@ -194,6 +194,23 @@ describe('browseLocations', () => {
     expect(Date.now() - t).toBeLessThan(1000)
     expect(places.some((p) => p.path === 'Z:\\' || p.known === 'desktop')).toBe(false)
     expect(places.find((p) => p.known === 'downloads')?.path).toBe('C:\\Users\\me\\downloads')
+  })
+
+  it('a place still being looked at is not asked again, and is once it answered', async () => {
+    let answer!: (v: never) => void
+    let asked = 0
+    const look = (): ReturnType<typeof lookOnce> => {
+      asked += 1
+      return new Promise((r) => (answer = r))
+    }
+    const first = lookOnce('Z:\\', look)
+    expect(lookOnce('Z:\\', look)).toBe(first)
+    expect(asked).toBe(1)
+    answer(dir as never)
+    await first
+    void lookOnce('Z:\\', look)
+    expect(asked).toBe(2)
+    answer(dir as never)
   })
 
   it('gives Home without asking the disk', async () => {
