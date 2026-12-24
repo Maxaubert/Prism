@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
-import type { DirListing, SearchHit, ViewerFile } from '@shared/types'
+import type { SearchHit, ViewerFile } from '@shared/types'
 import type { StepDir } from '../lib/slideshow'
 import { extOf } from '@shared/path'
-import { THIS_PC, answerFor, crumbs, fileFromHit, parentOf, samePath, scrollCrumbsToEnd, stepFile } from './browse'
+import { THIS_PC, answerFor, crumbs, emptyNote, fileFromHit, linkedFile, parentOf, samePath, scrollCrumbsToEnd, stepFile } from './browse'
 import { NO_MATCHES } from '../lib/emptyText'
 import { formatBytes } from '../lib/format'
 import { narrowHits } from './narrow'
 import { PhoneViewer } from './PhoneViewer'
-import { searchHere } from './prismShim'
+import { Failed } from './Failed'
+import { listFolder, searchHere, type FolderAnswer } from './prismShim'
 import { placeUrl, readPlace } from './place'
 import { ROW_CLASS } from './rows'
+import { ScrollPlaces, listKey } from './scrollPlaces'
 import { thumbUrl } from './api'
 import { thumbClass } from './thumbClass'
 import { readView, writeView, type PhoneView } from './view'
@@ -81,7 +83,9 @@ export function Browser({
   // Tagged with the folder it answers for, so walking into another folder
   // shows nothing (no loading text, #271) rather than the old rows, and an answer that arrives
   // late for a folder already left is ignored rather than shown.
-  const [loaded, setLoaded] = useState<{ dir: string; listing: DirListing | null } | null>(null)
+  const [loaded, setLoaded] = useState<{ dir: string; answer: FolderAnswer } | null>(null)
+  /** Bumped by Retry: the folder, or the search, is asked for again. */
+  const [tries, setTries] = useState(0)
   const [open, setOpen] = useState<ViewerFile | null>(null)
   // The file the phone was TAPPED onto, as against the one a reload put back
   // (#139): a tap on a film plays it, a reload lands on it paused.
@@ -113,6 +117,8 @@ export function Browser({
    *  written only when an ask lands, so nothing here sets state while an
    *  effect runs. */
   const [settled, setSettled] = useState<string | null>(null)
+  /** A search that was never answered, which is not "nothing matches". */
+  const [searchFailed, setSearchFailed] = useState<{ q: string; dir: string; text: string } | null>(null)
   // Cleared on the way IN to a new query rather than in an effect (the shape
   // the players use for a new file): backspacing to a query that was answered
   // a moment ago starts a fresh walk, and comparing to the query alone would
@@ -127,13 +133,13 @@ export function Browser({
     // This PC is the places page, which reads its own answer.
     if (dir === THIS_PC) return
     let live = true
-    void window.prism.listDir(dir, dir).then((l) => {
-      if (live) setLoaded({ dir, listing: l })
+    void listFolder(dir).then((answer) => {
+      if (live) setLoaded({ dir, answer })
     })
     return () => {
       live = false
     }
-  }, [dir])
+  }, [dir, tries])
 
   // The place, written as it changes (see ./place). A phone reloads for
   // reasons nobody chose - a background tab dropped, the Wi-Fi gone, the
@@ -154,19 +160,25 @@ export function Browser({
   useEffect(() => {
     if (!query) return
     let alive = true
-    let tries = 0
+    let asks = 0
     let t: ReturnType<typeof setTimeout>
     const ask = (): void => {
       // The folder you are in, and everything below it.
       void searchHere(dir, query).then((r) => {
         if (!alive) return
+        if ('failed' in r) {
+          setSearchFailed({ q: query, dir, text: r.failed })
+          setSettled(query)
+          return
+        }
+        setSearchFailed(null)
         // A SUPERSEDED walk is not an answer (2026-09-08): main stops a
         // cancelled walk where it stands and answers with no hits, which is
         // the same shape as "nothing matches" - and drawn as one it empties a
         // list that was right. Ask again instead, and past a few tries leave
         // the rows where they are rather than swapping them for a hole.
         if (r.superseded) {
-          if (tries++ < RETRIES) {
+          if (asks++ < RETRIES) {
             t = setTimeout(ask, RETRY_MS)
             return
           }
@@ -181,7 +193,7 @@ export function Browser({
       alive = false
       clearTimeout(t)
     }
-  }, [dir, query])
+  }, [dir, query, tries])
 
   // The crumb row shows the end of its trail, the folder you are in (audit #38):
   // on every folder, and when the row's width changes (a turn of the phone).
@@ -196,9 +208,12 @@ export function Browser({
     return () => ro.disconnect()
   }, [dir, open, searching])
 
-  const listing = loaded?.dir === dir ? loaded.listing : undefined
-  /** The folder could not be listed: deleted, renamed, a drive pulled. */
-  const gone = listing === null
+  const folder = loaded?.dir === dir ? loaded.answer : null
+  const listing = folder && 'listing' in folder ? folder.listing : null
+  /** The PC refuses the folder: deleted, renamed, a drive pulled. */
+  const gone = !!folder && 'gone' in folder
+  /** The PC did not answer, which says nothing about the folder. */
+  const failed = folder && 'failed' in folder ? folder.failed : null
 
   // THE FILE THE URL NAMED opens as soon as its folder has listed, and it is
   // resolved from that listing rather than from a route of its own: the
@@ -207,7 +222,8 @@ export function Browser({
   // fallback (the folder, showing) with no second way to fail. Done while
   // RENDERING, the shape the search's `askFor` uses: by the time an effect
   // ran, the folder would have had a frame of its own on screen first.
-  if (want && listing !== undefined) {
+  // A folder that never answered keeps the file waiting for the Retry.
+  if (want && folder && failed === null) {
     const f = listing?.files.find((x) => samePath(x.path, want)) ?? null
     setWant(null)
     if (f) setOpen(f)
@@ -230,6 +246,31 @@ export function Browser({
     () => (answer ? answer.hits : narrowHits(foundHere, query)),
     [answer, foundHere, query]
   )
+  const failedSearch =
+    searchFailed && searchFailed.q === query && samePath(searchFailed.dir, dir) ? searchFailed.text : null
+  const retry = (): void => {
+    setLoaded(null)
+    setSearchFailed(null)
+    setSettled(null)
+    setTries((n) => n + 1)
+  }
+
+  // Each list draws where it was left (./scrollPlaces).
+  const [scrolls] = useState(() => new ScrollPlaces())
+  const listed = listKey(dir, query)
+  const drawn = !open && (query ? rows !== null : listing !== null)
+  useLayoutEffect(() => {
+    if (drawn) document.body.scrollTop = scrolls.back(listed)
+  }, [drawn, listed, scrolls])
+  const leaveList = (): void => {
+    if (drawn) scrolls.leave(listed, document.body.scrollTop)
+  }
+  const search = (q: string): void => {
+    leaveList()
+    if (q) scrolls.forget(listKey(dir, q))
+    setQuery(q)
+  }
+
   // What next/previous page while a file is open: the list it was opened
   // FROM. A hit lives anywhere under the folder, so paging the folder's own
   // files would step to something you were not looking at, and for a hit
@@ -245,21 +286,41 @@ export function Browser({
     if (next) pick(next)
   }
 
-  // A markdown's link to a local file opens it if THIS folder lists it, and
-  // is otherwise ignored (#106): the phone browses one level at a time and
-  // has no tree to walk to a file elsewhere, and the server would refuse a
-  // file in a folder this phone never listed regardless. Case-insensitive, as Windows paths are.
+  // A markdown's link to a local file opens it if the folder on screen or the
+  // one HOLDING the markdown lists it, and is otherwise ignored (#106): the
+  // phone browses one level at a time and has no tree to walk to a file
+  // elsewhere. The two differ for a search hit from a subfolder (audit #330).
   const openLocal = (p: string): void => {
-    const want = p.toLowerCase()
-    const hit = (listing?.files ?? []).find((f) => f.path.toLowerCase() === want)
-    if (hit) pick(hit)
+    const from = open
+    if (!from) return
+    const here = listing?.files.find((f) => samePath(f.path, p))
+    if (here) return pick(here)
+    void linkedFile(p, from.path, listing ? dir : null, listFolder).then((hit) => {
+      if (!hit) return
+      setPicked(hit.path)
+      // Only over the file the link was tapped in: it may be closed by now.
+      setOpen((now) => (now?.path === from.path ? hit : now))
+    })
+  }
+
+  /** To another folder: back UP to where its list was left, or INTO one, which
+   *  starts at its top. */
+  const goTo = (p: string, how: 'up' | 'into'): void => {
+    leaveList()
+    if (how === 'into') scrolls.forget(listKey(p, ''))
+    setWant(null)
+    setDir(p)
+  }
+  const openFromList = (f: ViewerFile): void => {
+    leaveList()
+    pick(f)
   }
 
   /** A folder, whether it came from the listing, a hit or a place: walking
    *  there is what the tap means, so the search and the drawer close and the
    *  folder is the view. */
   const walkTo = (p: string): void => {
-    setDir(p)
+    goTo(p, 'into')
     setQuery('')
     setSearching(false)
     setPlacesOpen(false)
@@ -312,7 +373,7 @@ export function Browser({
                 aria-label="Search this folder"
                 placeholder="Search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => search(e.target.value)}
                 data-phone-search
               />
               <button
@@ -322,7 +383,7 @@ export function Browser({
                 // closes an empty one, so clearing lands you back in the folder
                 // you were in rather than taking the field away mid-thought.
                 aria-label={query ? 'Clear search' : 'Close search'}
-                onClick={() => (query ? setQuery('') : setSearching(false))}
+                onClick={() => (query ? search('') : setSearching(false))}
                 data-phone-search-clear
               >
                 <Icon name="close" size={22} weight="2.2" join={false} />
@@ -349,7 +410,7 @@ export function Browser({
                 <button
                   className="grid h-[var(--phone-touch)] w-[var(--phone-touch)] shrink-0 place-items-center rounded active:bg-[var(--p-hover)]"
                   aria-label="Up"
-                  onClick={() => setDir(up)}
+                  onClick={() => goTo(up, 'up')}
                 >
                   <Icon name="chevronLeft" size={22} weight="2.2" />
                 </button>
@@ -387,7 +448,7 @@ export function Browser({
                         aria-current={last ? 'location' : undefined}
                         data-phone-root={i === 0 ? '' : undefined}
                         data-phone-crumb
-                        onClick={() => setDir(c.path)}
+                        onClick={() => goTo(c.path, 'up')}
                       >
                         {c.name}
                       </button>
@@ -460,6 +521,8 @@ export function Browser({
       )}
       {atPc ? (
         <Places asPage onPick={walkTo} />
+      ) : query && failedSearch ? (
+        <Failed text={failedSearch} onRetry={retry} />
       ) : query ? (
         <Results
           hits={rows}
@@ -468,7 +531,7 @@ export function Browser({
           // not happened yet.
           truncated={!!answer?.truncated}
           pending={pending}
-          onOpen={(h) => (h.isFolder ? walkTo(h.path) : pick(fileFromHit(h)))}
+          onOpen={(h) => (h.isFolder ? walkTo(h.path) : openFromList(fileFromHit(h)))}
         />
       ) : (
         <>
@@ -493,6 +556,12 @@ export function Browser({
               </div>
             </div>
           )}
+          {failed && <Failed text={failed} onRetry={retry} />}
+          {listing && emptyNote(listing) && (
+            <p className="p-4 opacity-70" data-phone-empty>
+              {emptyNote(listing)}
+            </p>
+          )}
           {listing && view === 'grid' && (
             <ul
               className="grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 p-2 pb-[max(env(safe-area-inset-bottom),8px)]"
@@ -501,7 +570,7 @@ export function Browser({
             >
               {listing.folders.map((f) => (
                 <li key={f.path}>
-                  <button className={TILE_CLASS} onClick={() => setDir(f.path)} data-phone-folder>
+                  <button className={TILE_CLASS} onClick={() => goTo(f.path, 'into')} data-phone-folder>
                     <span className="grid aspect-square w-full place-items-center rounded-md bg-[var(--p-hover)]">
                       <EntryIcon kind="folder" size={40} />
                     </span>
@@ -511,7 +580,7 @@ export function Browser({
               ))}
               {listing.files.map((f) => (
                 <li key={f.path}>
-                  <button className={TILE_CLASS} onClick={() => pick(f)} data-phone-file data-kind={f.kind}>
+                  <button className={TILE_CLASS} onClick={() => openFromList(f)} data-phone-file data-kind={f.kind}>
                     <Tile file={f} />
                     <TileName name={f.name} />
                   </button>
@@ -523,7 +592,7 @@ export function Browser({
             <ul className="flex flex-col pb-[env(safe-area-inset-bottom)]" role="list">
               {listing.folders.map((f) => (
                 <li key={f.path}>
-                  <button className={ROW_CLASS} onClick={() => setDir(f.path)} data-phone-folder>
+                  <button className={ROW_CLASS} onClick={() => goTo(f.path, 'into')} data-phone-folder>
                     <EntryIcon kind="folder" size={22} />
                     <span className="truncate">{f.name}</span>
                   </button>
@@ -533,7 +602,7 @@ export function Browser({
                 <li key={f.path}>
                   <button
                     className={ROW_CLASS}
-                    onClick={() => pick(f)}
+                    onClick={() => openFromList(f)}
                     data-phone-file
                     data-kind={f.kind}
                   >
@@ -558,14 +627,6 @@ export function Browser({
                   </button>
                 </li>
               ))}
-              {listing.unreadable && (
-                <li className="p-4 opacity-70">Prism could not read this folder.</li>
-              )}
-              {!listing.unreadable &&
-                listing.folders.length === 0 &&
-                listing.files.length === 0 && (
-                  <li className="p-4 opacity-70">Nothing Prism can show here.</li>
-                )}
             </ul>
           )}
         </>

@@ -80,6 +80,10 @@ const CHROME_IDLE = 2600
 // and fullscreen. Everything transport-related lives in the shared pieces; this
 // file only adds the video-specific stage behaviour.
 
+/** Below this much band (percent) the controls sit on the film: they carry a
+ *  shadow and the light ink. */
+const FAINT_BAND = 55
+
 export function VideoView({
   url,
   path,
@@ -544,7 +548,9 @@ export function VideoView({
       // and the bar unmounting is such a change - so the controls hid and
       // woke themselves a frame later, for ever. Real movement arrives on the
       // window's pointermove, which content changes do not fire.
-      style={{ cursor: chromeOn ? 'default' : 'none' }}
+      // A size container: the forced ratios measure themselves against it
+      // (lib/videoFit).
+      style={{ cursor: chromeOn ? 'default' : 'none', containerType: 'size' }}
       // Right-click anywhere on the picture: the menu VLC taught everyone to
       // expect. The controls come up with it, as VLC's do.
       onContextMenu={(e) => {
@@ -758,7 +764,7 @@ export function VideoView({
             // showing, and a white sky reads as well as a night scene only if
             // they carry their own shadow. Dropped again when the band is
             // solid enough to do the job itself.
-            ...(bandPct < 55 ? { filter: 'drop-shadow(0 1px 3px rgba(0,0,0,.85))' } : {})
+            ...(bandPct < FAINT_BAND ? { filter: 'drop-shadow(0 1px 3px rgba(0,0,0,.85))' } : {})
           }}
           className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
         >
@@ -768,6 +774,7 @@ export function VideoView({
             peaks={peaks}
             bar={barFx}
             bare={bandPct === 0}
+            onFilm={bandPct < FAINT_BAND}
             settings={
               preview ? undefined : (
                 <PlayerMenu

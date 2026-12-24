@@ -800,6 +800,9 @@ const api = {
    *  2026-10-29): the prefix of every tab id the page mints, so two windows
    *  of one process never mint the same id. */
   windowKey: (process.argv.find((a) => a.startsWith('--prism-window=')) ?? '').slice('--prism-window='.length),
+  /** The locale names sort in ('sv-SE') when the page's own fell back to English
+   *  (main/sortLocale.ts), else ''. */
+  sortLocale: (process.argv.find((a) => a.startsWith('--prism-locale=')) ?? '').slice('--prism-locale='.length),
   /** Ask Windows for a translucent window material ('acrylic', 'mica', 'none'),
    *  in the given mode: DWM tints its own blur, so it has to be told. */
   setWindowMaterial: (material: string, mode: string): void =>

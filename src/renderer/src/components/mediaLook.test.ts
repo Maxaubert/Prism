@@ -102,7 +102,7 @@ describe("Prism's provider hands the views exactly what the stores hold", () => 
   const capture = (): MediaLook => prismMediaLook(vizState())
 
   // Exactly the fields the players read: nothing dropped, and none of the
-  // store's own (presets, removed themes) carried along with them.
+  // store's own (the presets) carried along with them.
   const FIELDS = [
     'style',
     'theme',
@@ -117,11 +117,10 @@ describe("Prism's provider hands the views exactly what the stores hold", () => 
     'barTheme',
     'barGlow',
     'barCycle',
-    'barMove',
-    'preview'
+    'barMove'
   ] as const satisfies ReadonlyArray<keyof MediaLook['viz']>
 
-  it('the players get exactly the 15 viz settings, each the store value', () => {
+  it('the players get exactly the 14 viz settings, each the store value', () => {
     const s = vizState()
     const look = capture()
     expect(Object.keys(look.viz).sort()).toEqual([...FIELDS].sort())

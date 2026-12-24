@@ -30,7 +30,6 @@ export interface MediaVizSettings {
   barGlow: boolean
   barCycle: boolean
   barMove: boolean
-  preview: number
 }
 
 export interface MediaLook {

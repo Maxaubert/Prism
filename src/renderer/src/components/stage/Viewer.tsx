@@ -85,7 +85,8 @@ export function Viewer({
   onRenameSelf: (name: string) => void
   /** Bumped after an undo, so an open archive re-reads its container. */
   refreshKey: number
-  onToggleFullscreen: () => void
+  /** Absent in the preview window: nothing there goes fullscreen. */
+  onToggleFullscreen?: () => void
   fullscreen: boolean
   transportStyle: TransportStyle
   /** How solid the band behind the video's controls is, 0-100%. */

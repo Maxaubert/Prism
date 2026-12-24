@@ -40,7 +40,7 @@ export function VolumeReadout({
       // Named, not sized, for the phone: see Transport.tsx. The readout is
       // part of the same player and is scaled with it from phone.css.
       data-vol-readout
-      className="pointer-events-none absolute right-4 top-4 z-40 flex items-center gap-2.5 rounded-full bg-black/70 px-3.5 py-2 text-[var(--p-text)] shadow-[0_8px_20px_rgba(0,0,0,.45)] backdrop-blur-sm"
+      className="pointer-events-none absolute right-4 top-4 z-40 flex items-center gap-2.5 rounded-full bg-black/70 px-3.5 py-2 text-[var(--p-on-dark)] shadow-[0_8px_20px_rgba(0,0,0,.45)] backdrop-blur-sm"
       style={{ animation: 'p-chrome-in 140ms ease-out' }}
       aria-live="polite"
     >
@@ -51,7 +51,7 @@ export function VolumeReadout({
           // One look at every level (owner decision, 2026-08-27): the number
           // and the fill do not dim, grey out or change colour past 100%. How
           // loud it is, the bar and the number already say.
-          style={{ width: `${Math.min(100, (pct / 200) * 100)}%`, background: 'var(--p-text)' }}
+          style={{ width: `${Math.min(100, (pct / 200) * 100)}%`, background: 'var(--p-on-dark)' }}
         />
         {/* Where 100% is: the halfway mark on a bar that runs to 200. */}
         <span className="absolute inset-y-0 left-1/2 w-px bg-black/50" />

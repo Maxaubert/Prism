@@ -36,7 +36,7 @@ describe('the one menu look', () => {
   it('the player menu keeps its drill-down and walks its rows with the arrows', () => {
     const s = src('PlayerMenu.tsx')
     expect(s).toContain('data-menu-back')
-    expect(s).toContain('stepRow')
+    expect(s).toContain('nextRow')
     expect(s).toContain('onKeyDown')
   })
 })

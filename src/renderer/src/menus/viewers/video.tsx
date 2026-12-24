@@ -11,6 +11,7 @@ import type { JSX } from 'react'
 import type { AudioTrackOffer } from '@shared/types'
 import type { MenuItem } from '../../components/ContextMenu'
 import { pngFromVideo } from '../../lib/copyImage'
+import { say } from '../../lib/say'
 import { fileVerbs } from '../fileVerbs'
 import type { Subtitles } from '../../hooks/useSubtitles'
 import { VIDEO_FITS, type VideoFit } from '../../lib/videoFit'
@@ -37,6 +38,18 @@ export interface VideoMenuContext {
   hasFrame: boolean
   /** The video element as it was when the menu opened, for Copy frame. */
   el: HTMLVideoElement | null
+}
+
+/** The frame on the clipboard, and a word when it could not go: otherwise the
+ *  next paste is whatever was there before. */
+async function copyFrame(el: HTMLVideoElement | null): Promise<void> {
+  try {
+    const png = await pngFromVideo(el)
+    if (png && (await window.prism.copyImageToClipboard(png))) return
+  } catch {
+    // Said below, like any other failure.
+  }
+  say('Could not copy that frame', { op: 'copy-frame', level: 'warn' })
 }
 
 /** A ticked row: the menu has no checkbox of its own, so the tick is the icon. */
@@ -166,9 +179,7 @@ export function videoMenu(ctx: VideoMenuContext): MenuItem[] {
             // reference into copyFrame's ref access. The extra closure is
             // the seam.
             onPick: () =>
-              void pngFromVideo(el).then((png) => {
-                if (png) void window.prism.copyImageToClipboard(png)
-              })
+              void copyFrame(el)
           }
         ]
       : []),

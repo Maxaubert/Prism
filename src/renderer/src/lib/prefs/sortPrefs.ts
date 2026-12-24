@@ -1,6 +1,9 @@
 import { createPref } from './createPref'
 import type { ViewerFile } from '@shared/types'
-import { byName } from '@shared/path'
+import { byName, nameCollator } from '@shared/path'
+
+/** The Recycle Bin's original locations, where case makes no difference. */
+const places = nameCollator('base')
 
 // How the folder is ordered: one field, one direction, shared by the tree rows
 // and the arrow-key paging so what you see is what the arrows walk. Persisted,
@@ -68,10 +71,7 @@ export function sortFiles(
       case 'packed': return (a.packed ?? 0) - (b.packed ?? 0)
       // The Recycle Bin (D7): where it came from, and when it was deleted.
       case 'from':
-        return (a.binned?.from ?? '').localeCompare(b.binned?.from ?? '', undefined, {
-          numeric: true,
-          sensitivity: 'base'
-        })
+        return places.compare(a.binned?.from ?? '', b.binned?.from ?? '')
       case 'deleted': return newer(a.binned?.at, b.binned?.at)
       case 'type': return a.kind.localeCompare(b.kind)
       default: return byName(a, b)

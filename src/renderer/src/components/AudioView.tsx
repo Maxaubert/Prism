@@ -295,7 +295,6 @@ export function AudioView({
                 styleId={v.style}
                 theme={look.resolveTheme(v.theme)}
                 dropStyle={v.drop}
-                previewBurst={v.preview}
                 glow={v.glow}
                 cycle={v.cycle}
                 move={v.move}

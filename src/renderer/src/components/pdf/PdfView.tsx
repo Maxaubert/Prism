@@ -122,7 +122,8 @@ export function PdfView({
   path?: string
   /** Full screen is black under every theme: only the error's ink asks. */
   fullscreen?: boolean
-  onToggleFullscreen: () => void
+  /** Absent in the preview window, which has no fullscreen: no button then. */
+  onToggleFullscreen?: () => void
 }): JSX.Element {
   const [docState, setDocState] = useState<DocState | null>(null)
   const [mode, setMode] = useState<FitMode>('manual')
@@ -695,7 +696,7 @@ export function PdfView({
         // The BARE F only: Ctrl+F is find (owner, 2026-11-04, `fullscreenKey.ts`).
         case 'f':
         case 'F':
-          if (isFullscreenKey(e)) onToggleFullscreen()
+          if (isFullscreenKey(e)) onToggleFullscreen?.()
           break
       }
     }

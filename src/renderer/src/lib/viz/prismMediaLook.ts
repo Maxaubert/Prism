@@ -11,7 +11,7 @@ const widthClass = (width: string): string => WIDTHS[width] ?? WIDTHS.full
 /**
  * The store's settings narrowed to what a player reads. Spelled out field by
  * field, so a field added to MediaVizSettings fails to compile here until Prism
- * supplies it, and the store's own state (presets, removed themes) never
+ * supplies it, and the store's own state (the presets) never
  * reaches the players.
  */
 const playerSettings = (s: VizState): MediaVizSettings => ({
@@ -28,8 +28,7 @@ const playerSettings = (s: VizState): MediaVizSettings => ({
   barTheme: s.barTheme,
   barGlow: s.barGlow,
   barCycle: s.barCycle,
-  barMove: s.barMove,
-  preview: s.preview
+  barMove: s.barMove
 })
 
 /** Prism's look for the given viz settings. */

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
 import { PHONE_PAIR, ROUTE, routePath, type Me } from '@shared/phoneWire'
-import { codeFromLocation, dropLegacyToken, getJson, onUnpaired, pairedAnyway, PhoneError } from './api'
+import { codeFromLocation, dropLegacyToken, failText, getJson, NO_CONTACT, onUnpaired, pairedAnyway, PhoneError } from './api'
+import { Failed } from './Failed'
 import { Pairing } from './Pairing'
 import { Browser } from './Browser'
 
@@ -41,7 +42,7 @@ export function PhoneApp(): JSX.Element {
       },
       (e: unknown) => {
         if (e instanceof PhoneError && e.status === 401) setPaired(false)
-        else setError(e instanceof Error ? e.message : String(e))
+        else setError(failText(e))
       }
     )
   }, [])
@@ -78,7 +79,7 @@ export function PhoneApp(): JSX.Element {
           await load()
         },
         () => {
-          setError('Could not reach Prism. Is the phone on the same Wi-Fi?')
+          setError(NO_CONTACT)
           setPaired((p) => p ?? false)
         }
       ),
@@ -98,11 +99,15 @@ export function PhoneApp(): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const retry = (): void => {
+    setError(null)
+    void load()
+  }
   if (paired === false) return <Pairing initialCode={initialCode} error={error} onPair={pair} />
   if (!me || !paired)
     return (
       <div className="p-6 opacity-70" data-phone-connecting>
-        {error ?? 'Connecting…'}
+        {error ? <Failed text={error} onRetry={retry} /> : 'Connecting…'}
       </div>
     )
   // Keyed by the phone's PAIRING moment rather than its folder: a re-scan

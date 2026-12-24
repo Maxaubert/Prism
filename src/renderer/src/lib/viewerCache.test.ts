@@ -86,3 +86,13 @@ describe('warmOf', () => {
     expect(entries).toEqual([])
   })
 })
+
+describe('warmOf once the window has been left (keep off)', () => {
+  it('keeps nothing when a film is in front: no document is on screen', () => {
+    const tabs = [tab('film', 'video'), tab('doc')]
+    const { entries, order } = warmOf(tabs, ['doc'], 'film', false)
+    expect(entries).toEqual([])
+    // Still ranked, so coming back keeps the right ones.
+    expect(order).toEqual(['doc'])
+  })
+})

@@ -129,7 +129,7 @@ function ArchiveInner({
     let live = true
     void ask.answer.then((pw) => {
       if (!live) return
-      if (pw === null) return setEntries('error')
+      if (pw === null) return setEntries('cancelled')
       setTriedPass(pw)
       setEntries(null)
       load(pw)
@@ -237,7 +237,7 @@ function ArchiveInner({
   }, [entries, cwd, sort])
   // The label on the box: what the WHOLE archive holds, plus its size on disk.
   const totals = useMemo(() => {
-    if (!entries || entries === 'error' || entries === 'locked') return ''
+    if (!entries || typeof entries === 'string') return ''
     const all = rowsOf(entries)
     const folders = all.filter((e) => e.dir).length
     const files = all.length - folders
@@ -432,6 +432,20 @@ function ArchiveInner({
     paths.filter((p) => rows.some((r) => r.path === p && !r.dir))
   // The question is the window's (`askArchivePassword`, above).
   if (entries === 'locked') return <></>
+
+  // Not a broken archive: the question was closed, and can be asked again.
+  if (entries === 'cancelled')
+    return (
+      <div className="grid h-full place-content-center justify-items-center gap-3 text-[13px] text-[var(--p-dim)]">
+        This archive needs a password.
+        <button
+          className="min-h-[var(--phone-touch,32px)] rounded border border-[color:var(--p-line)] px-4 py-2 text-[var(--p-text)]"
+          onClick={() => setEntries('locked')}
+        >
+          Enter password
+        </button>
+      </div>
+    )
 
   if (entries === 'error')
     return (

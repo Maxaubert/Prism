@@ -3,6 +3,28 @@
 The feature history and scope rules, moved verbatim from `CLAUDE.md` on 2026-10-09. Read it before
 changing a feature: each entry records what the owner decided, why, and what holds it.
 
+## Player and visualizer audit fixes (2026-12-24)
+
+- **The player's ink follows what is under it.** On its band the transport wears the theme's own text colour;
+  Edge, Outline, Island and a film with a band under 55% wear the light one (`--p-on-dark` in `index.css`, which
+  a dark theme maps to its own text), and so do the scrub-time tip and the volume readout. The bars not played
+  yet are that ink, faint. Set as `--bar-ink`, never as `--p-text`, which the cog's menu would inherit. Held by
+  `components/Transport.test.ts`.
+- **The player leaves other people's keys** (`lib/mediaKeys.ts`): every Ctrl, Alt or Win chord, everything while a
+  dialog or a menu is up, and Space on a button reached with Tab. A button that was CLICKED still leaves Space to
+  play and pause. Held by `lib/mediaKeys.test.ts`.
+- **A finger on the transport.** A drag on the seek bar is the bar's own (`touch-none`) and ends on a cancel too;
+  a tap leaves no time label behind; a tap on the volume button opens its column, which stays until a tap
+  elsewhere, and the next tap on the button mutes. Drag: `lib/panDrag.test.ts`, `components/Transport.test.ts`.
+- **The visualizer looks the same at any refresh rate and on any output device.** Its constants are per 60 Hz
+  frame and are scaled by each frame's `step` (`lib/viz/core.ts`: `fade`, `approach`), and its bands are worked
+  out from the device's own sample rate. Held by `lib/viz/refreshRate.test.ts`.
+- **A visualizer or progress-bar setting reaches every open window at once** (`lib/viz/vizStore.ts` reads all of
+  its settings again when any of them changes). Held by `vizStore.storage.test.ts`.
+- **Gone with the old gear panel:** its height, position, width and drop setters, saving and deleting looks, the
+  drop preview, and hiding colour schemes (`prism.viz.removedThemes` is retired, so a scheme hidden long ago is
+  back). A saved `prism.viz.drop` still picks its variant.
+
 ## Audit splits and leftovers (2026-11-21)
 
 - **BrowseList.tsx split (audit #9, no behaviour change).** The list went from 1,724 to 575 lines.
@@ -178,8 +200,10 @@ changing a feature: each entry records what the owner decided, why, and what hol
   `src/renderer/src/lib/drag/dragInFlight.test.ts`.
 - **The list scrollbar ends a thumb drag when it loses the pointer** (audit #37). Held by
   `src/renderer/src/components/browse/OverlayScrollbar.test.ts`.
-- **The showcase tools name a missing control or missing ffprobe** (audit #96, #97). Held by
-  `tools/lib/captureGuard.test.mjs` and `tools/lib/durationOf.test.mjs`.
+- **The trailer script names a missing control** (audit #96). Held by `tools/lib/captureGuard.test.mjs`.
+  The older shot list, take picker and film generator (`shots.mjs`, `stage.mjs`, `films.mjs`) drove the
+  file tree that left on 2026-10-26, so they were deleted on 2026-12-24. `media.mjs`, `showcase.mjs`,
+  `cut.mjs` and `peek.mjs` stay.
 ## Audit wave A, safety (2026-11-21)
 
 - **Undo's shell restore reads paths as data** (audit #1): `shellRestore` no longer builds file names into the
@@ -241,6 +265,28 @@ by their full path under `%SystemRoot%\System32`, never by bare name, because a 
 the folder Prism was started from first. One helper, `src/main/systemBin.ts` (`systemExe`, `powershellExe`),
 builds every such path; the update relaunch uses it too. Held by `src/main/systemBin.test.ts`, which fails
 when a bare system program name reaches a process call, or appears outside `systemExe()`, anywhere in `src/main`.
+
+## Phone page fixes (audit, 2026-12-24)
+
+- **A list draws where it was left**: after a file, and after a walk back up. A folder entered from above starts at its
+  top, and a search keeps its own place. The page's `body` is the scroller, not the window. `phone/scrollPlaces.ts`.
+- **A PC that did not answer says so, with Retry** (`phone/Failed.tsx`): a folder, a search, the places and the first
+  connection. "This folder is not there any more" is only for a folder the PC refuses (`listFolder`). A file the URL
+  names waits for the Retry.
+- **Empty and unreadable folders say so in the grid as in the list** (`emptyNote`).
+- **A markdown opened from a search follows links in its own folder**, as well as in the one the search was made in
+  (`linkedFile`, `browse.test.ts`).
+- **A closed archive password question can be asked again**; it used to read as a broken archive.
+- **The phone page mounts `Toast` and `SayNotice`**, so what `say()` tells the user shows there too.
+- **The player's controls stay above the home indicator** (`phone.css`). Held by `safeArea.test.ts`.
+- **A playlist that never arrived is asked for again** (`lib/hlsRetry.ts`), on the phone and on the desktop's live
+  route: hls.js's `startLoad` does nothing without one, and the film stayed black. Both import `hls.js/light`.
+- **The page and its assets carry a content policy and nosniff** (`PAGE_HEADERS`, `server.ts`), like the app window's.
+  The dev proxy sends none (vite needs inline scripts).
+- **Every streamed answer closes its file when the phone hangs up** (`send`, `server.ts`). Held by `server.test.ts`.
+- **The pairing QR code is drawn from `uqr`** (no dependencies) instead of qrcode, which brought yargs and a second pngjs along.
+  `qr.test.ts` pins a drawing a QR decoder read back; scan again before changing it.
+
 ## The phone's token is a cookie, and it expires (audit #17, owner, 2026-11-20)
 
 The phone server serves plain HTTP on the user's own network. The audit (#17) found the pairing token
@@ -256,6 +302,8 @@ and playlist URLs, and it never expired. The owner chose **"Expire + cookie"**.
   request and whenever the PC lists its phones) and sees the pairing screen again.
 - **Rotation**: a phone in use gets a fresh token, set as a new cookie on that answer, at most once a
   day (`resolve`). The old token works 5 more minutes (requests already in flight), then stops.
+  Every answer to a request still on the old token carries the new cookie again (2026-12-24), so one lost answer
+  does not unpair the phone.
 - A phone has a stable **`id`**, never sent to it. Grants, HLS jobs, the "watching" list and the PC
   dialog's Forget key on the id, so rotation costs a phone none of its access. Phones saved before
   this get an id from a hash of their token. The PC dialog is given the id, not the token.
@@ -295,7 +343,7 @@ Same PR (#534 #20, #21): `SECURITY.md` and private vulnerability reporting, `.gi
   app.asar, while Vite already bundles the renderer's. CodeMirror, `@lezer/highlight`, hls.js, pdf.js
   (its side data is copied into `out/renderer/pdf` at build), React, react-markdown, rehype-raw and
   remark-gfm moved to `devDependencies`, so no second copy ships. What main imports stays:
-  adm-zip, exifr, heic-convert, mammoth, qrcode, rehype-parse/sanitize/stringify, xlsx.
+  adm-zip, exifr, heic-convert, mammoth, uqr, rehype-parse/sanitize/stringify, xlsx.
   `tools/check-packed.mjs` still proves every one is in the asar on every package.
 - **SheetJS 0.20.3 from cdn.sheetjs.com**, pinned by URL with its integrity in the lockfile. The npm
   `xlsx` (0.18.5) is abandoned and SheetJS ships its fixes only from its own CDN; it parses
@@ -1996,8 +2044,8 @@ archive's preview all get it). Filesmith would install its own.
   the live app style, at the same moment (the player's render).
 - **No package yet**: nothing is extracted. `playerPrefs` (loop, autoplay), `PlayerMenu`, `useWaveform` and the
   `window.prism` calls still tie the players to Prism; they are the next step when `prism-core` happens.
-- **The players get exactly the 15 settings** `MediaVizSettings` names, copied field by field
-  (`lib/viz/prismMediaLook.ts`), so the store's own presets and removed themes never reach them, and a new field
+- **The players get exactly the 14 settings** `MediaVizSettings` names, copied field by field
+  (`lib/viz/prismMediaLook.ts`), so the store's own presets never reach them, and a new field
   fails to compile until Prism supplies it. **A Settings change reaches a playing player at once**: the provider
   reads the store through `useViz()` (the subscribing hook), never a one-time `vizState()`.
 - **Held by** `components/mediaLook.test.ts` (nothing either player imports, at any depth and in any spelling,
@@ -5088,7 +5136,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   Each now has its own .ico in `resources/icons`, generated by `tools/icons/build_icons.py`.
   They keep the NEAR-BLACK TILE (owner pick over a bare glyph, 2026-08-30): the tile carries
   its own contrast, so one icon reads on Explorer light and dark alike. That is not a small
-  point - `tools/icons/compare.py` puts four treatments on both grounds, and a BARE white
+  point: four treatments were compared on both grounds, and a BARE white
   glyph is invisible on light mode, so dropping the tile would have forced a palette change
   as well. Every size is DRAWN at that size, never downsampled from one big render, and the
   glyphs are laid out in sixteenths of the tile so a 16px frame lands on whole pixels rather
@@ -5100,9 +5148,9 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   never been chosen), and comic is an open book - drawn for the document column and picked
   for this one, which is why nothing collides. The code glyph carries THREE bars and not
   four, measured not assumed: at 16px four leave a 1.1px gap and a light bar on a near-black
-  tile blooms across it, so the top two merged into one smudge. `tools/icons/round8.py` keeps
-  every candidate and `mockups.py <round>` renders the comparison page they were picked
-  from. ROUND TEN (2026-08-31) re-cut ARCHIVE: three thick layers now, belted. The belt is
+  tile blooms across it, so the top two merged into one smudge. The candidates
+  and the pages they were picked from are in Git history (`compare`, `mockups`, `picker`, `repick` and rounds
+  7, 8, 22 and 24 in `tools/icons`, deleted 2026-12-24). ROUND TEN (2026-08-31) re-cut ARCHIVE: three thick layers now, belted. The belt is
   the lesson - round nine laid a strap OVER the layers and it read as a vertical line on top
   of the icon, because it had no relationship to the shape underneath. At icon scale the only
   depth cue that survives is SILHOUETTE, so the channel is CARVED: the glyph is drawn on its
@@ -5202,10 +5250,10 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   overlap - a stem rectangle sitting on a head ellipse - and the emitter drew rectangles
   clockwise and ellipses anticlockwise, so the note came out with a quadrant punched out of
   its head, on a shape that is solid in the .ico the very same functions draw. Every shape
-  the emitter writes winds clockwise now. `tools/icons/repick.py` is where the page COLOURS
-  are chosen: it splits the shipped renderer into a tintable page and an ink overlay, so a
-  live recolour is what the .ico would hold rather than a mock-up of it, and it reads the
-  contrast against BOTH Explorer grounds while you choose - a colour can look right on the
+  the emitter writes winds clockwise now. The page COLOURS were chosen
+  with `repick.py` (Git history): it split the shipped renderer into a tintable page and an ink overlay, so a
+  live recolour is what the .ico would hold rather than a mock-up of it, and it read the
+  contrast against BOTH Explorer grounds while you chose - a colour can look right on the
   one you happen to be picking on and vanish on the other, which is what the white image
   page does at 1.07:1 on light.
   ONE COLOUR, AND THREE EXCEPTIONS (owner picks, 2026-08-31). archive, audio, image and
@@ -5217,7 +5265,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   because it and document are both three rounded bars in the same box and the shared
   colour left the silhouette as the only thing telling them apart - which at 16px is
   nothing. Colour is the right axis there and it was MEASURED, not assumed: breaking the
-  silhouette instead was tried first (`round24.py`) and its zigzag, nested and
+  silhouette instead was tried first (round 24) and its zigzag, nested and
   bars-plus-caret candidates all still read as document at 16px, because geometry is the
   first thing downsampling spends and hue is not. DOCUMENT is PAPER, `#ffffff` - a docx,
   pdf, xlsx or pptx is a sheet of paper and Word shows one as white on a canvas that is
@@ -5348,10 +5396,8 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   Explorer's dark ground, which is pure white's 1.07:1 problem pointed the other way, so
   it carries the SAME hairline document does in a light colour (`#7a8498`, 4.33:1 on dark
   and 3.51:1 on light) - `_hairline` grew a colour argument rather than a second
-  implementation, because two MinFilter erosions of the same mask would drift. `repick.py`
-  no longer offers code, for the same reason it never offered comic: its live recolour
-  assumes one flat page under ink, and neither of those two is that, so tinting them there
-  would show a colour the .ico cannot hold.
+  implementation, because two MinFilter erosions of the same mask would drift. Code and
+  comic cannot be recoloured live: that assumes one flat page under ink, and neither of those two is that.
   THE IN-APP ICONS CANNOT CARRY ANY OF THAT, being painted in one ink, so `svg.py` has
   THREE deliberate divergences from the .ico and they are divergences rather than drift:
   the clapperboard has two stripes instead of three (three are a pixel each at 14px and
