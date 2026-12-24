@@ -30,7 +30,7 @@ import {
 } from 'node:fs'
 import { join, dirname, basename } from 'node:path'
 import { crc32 as zlibCrc32, deflateSync } from 'node:zlib'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { BIG, buildBigFixtures, buildFixtures, FFMPEG, OTHER_ROOT } from './fixtures.mjs'
 import { assertCoreLink } from '../lib/coreLink.mjs'
@@ -23457,6 +23457,56 @@ async function previewWindowScenario(fixtures) {
   }
 }
 
+/**
+ * THE APP'S PAGE STAYS WHERE IT IS (ownPage.ts): a link to another file is
+ * refused, and the refusal costs the window nothing: its preview window stays
+ * and it still takes files from outside. On a profile of its own, and nothing
+ * is located after a refusal: Playwright waits for ever for a navigation that
+ * was refused.
+ */
+async function pageWallsScenario(fixtures) {
+  console.log("the app's page stays where it is")
+  const dir = join(fixtures, 'pagewalls')
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'notes.txt'), 'the notes\n')
+  writeFileSync(join(dir, 'other.html'), '<h1>another page</h1>')
+  const profile = `${PROFILE}-walls`
+  rmSync(profile, { recursive: true, force: true })
+  seedPreferences(profile, { 'prism.onboarded': '1', 'prism.sidebar': '1', 'prism.newtab.mode': 'folder', 'prism.newtab.folder': dir, 'prism.preview.opens': 'window' })
+  const { app, win } = await launchProbed({ profile, env: NO_INDEX, tabs: { active: 0, tabs: [explorerTab('walls-explorer', dir)] } })
+  try {
+    await listRow(win, 'notes.txt').click()
+    await listRow(win, 'notes.txt').focus()
+    await win.keyboard.press('Space')
+    const inside = () => win.evaluate(() => window.__prismPreviewWindow?.document.querySelector('[data-preview-window-body]')?.textContent ?? '').catch(() => '')
+    ok(await until(async () => (await inside()).includes('the notes'), 8000), 'the preview window shows the file')
+    // A page that left would lose the mark.
+    const stays = async (href) => {
+      await win.evaluate((h) => {
+        window.__stillHere = true
+        const a = document.createElement('a')
+        a.href = h
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+      }, href)
+      await sleep(800)
+      return win.evaluate(() => window.__stillHere === true).catch(() => false)
+    }
+    ok(await stays('phone.html'), 'it does not go to another file beside it')
+    ok(await stays(pathToFileURL(join(dir, 'other.html')).href), 'nor to a file elsewhere')
+    ok((await inside()).includes('the notes'), 'its preview window is still there')
+    const kept = await app.evaluate(() => globalThis.__e2eWindows().map((w) => w.restored))
+    ok(kept.length === 1 && kept[0] === true, `and it still takes files from outside (${JSON.stringify(kept)})`)
+  } finally {
+    await app.close()
+    await sleep(600)
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 /** A FILE'S PATH IN THE ADDRESS FIELD OPENS THE FILE (owner, 2026-11-09: "cant
  *  open this path directly in prism"), in its folder with its row selected,
  *  as a double-click would. Pasted spellings too. */
@@ -31015,6 +31065,7 @@ await run(zipFolderScenario)
 await run(previewClearsScenario)
 await run(previewSlideListScenario)
 await run(previewWindowScenario)
+await run(pageWallsScenario)
   await run(zipHandoffWindowScenario)
 await run(openByPathScenario)
 await run(markdownPreviewScenario)
