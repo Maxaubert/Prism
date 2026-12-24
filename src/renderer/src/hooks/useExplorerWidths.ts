@@ -52,10 +52,15 @@ export function useExplorerWidths(placesVisible: boolean, previewVisible: boolea
   // after "shrink them just a bit"); docs/features.md, the window-size entry.
   const placesOwn = clampPx(preferred.places ?? (available <= 760 ? 145 : 190), minimum, placesMax)
   const placesWidth = placesVisible ? placesOwn : 0
-  const previewMax = Math.max(previewMin, available - placesWidth - listMin)
-  const previewWidth = previewVisible
-    ? clampPx(preferred.preview ?? Math.min(630, available * 0.26), previewMin, previewMax)
-    : 0
+  /** The preview beside a places panel this wide: a drag of that edge paints
+   *  what the release will keep, and the list never goes under its least width. */
+  const previewMaxAt = (places: number): number => Math.max(previewMin, available - places - listMin)
+  const previewAt = (places: number): number =>
+    previewVisible
+      ? clampPx(preferred.preview ?? Math.min(630, available * 0.26), previewMin, previewMaxAt(places))
+      : 0
+  const previewMax = previewMaxAt(placesWidth)
+  const previewWidth = previewAt(placesWidth)
   const bounds: Record<ExplorerSection, ExplorerWidthBounds> = {
     places: { min: minimum, max: placesMax, value: placesWidth },
     preview: { min: previewMin, max: previewMax, value: previewWidth }
@@ -88,7 +93,7 @@ export function useExplorerWidths(placesVisible: boolean, previewVisible: boolea
     if (!root) return
     const width = clampPx(value, bounds[section].min, bounds[section].max)
     const places = section === 'places' ? (placesVisible ? width : 0) : placesWidth
-    const preview = section === 'preview' ? (previewVisible ? width : 0) : previewWidth
+    const preview = section === 'preview' ? (previewVisible ? width : 0) : previewAt(places)
     const browser = root.querySelector('.folder-browser')
     if (browser) {
       const right = browser.getAttribute('data-side') === 'right'
