@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstAfter, matchRanges, stepMatch } from './findInText'
+import { firstAfter, matchRanges, stepMatch, keepMatch } from './findInText'
 
 describe('finding a string in a document', () => {
   it('finds nothing for an empty query, rather than everything', () => {
@@ -80,5 +80,18 @@ describe('case folding that changes the length (audit #71)', () => {
     const ms = matchRanges(text, 'end')
     expect(ms).toHaveLength(1)
     expect(text.slice(ms[0].start, ms[0].end)).toBe('end')
+  })
+})
+
+describe('keepMatch (the text changed under an open find bar)', () => {
+  it('stays on the match you are on', () => {
+    expect(keepMatch(5, 3)).toBe(3)
+  })
+  it('takes the last one when yours is gone, and none when none are left', () => {
+    expect(keepMatch(2, 3)).toBe(1)
+    expect(keepMatch(0, 3)).toBe(-1)
+  })
+  it('starts at the first when there were none before', () => {
+    expect(keepMatch(4, -1)).toBe(0)
   })
 })

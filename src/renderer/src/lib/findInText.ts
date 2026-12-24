@@ -73,6 +73,16 @@ export function firstAfter(matches: Match[], offset: number): number {
   return i === -1 ? 0 : i
 }
 
+/**
+ * The match to stay on when the text changed under an open bar: the same one
+ * while it is there, else the last. Never the first again, which would throw
+ * the reader back to the top on every save of the file.
+ */
+export function keepMatch(count: number, current: number): number {
+  if (count <= 0) return -1
+  return Math.min(Math.max(current, 0), count - 1)
+}
+
 /** Step through the matches, wrapping at both ends. */
 export function stepMatch(count: number, current: number, delta: number): number {
   if (count <= 0) return -1
