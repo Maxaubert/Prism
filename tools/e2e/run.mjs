@@ -17807,10 +17807,11 @@ async function dragZipRowScenario(fixtures) {
     await win.keyboard.press('Control+z')
     const undid = await until(async () => /Undid/.test((await win.locator('body').textContent()) ?? ''), 6000, 100)
     ok(undid, `Ctrl+Z undid the add (${undid ? 'said so' : 'nothing said'})`)
-    ok(await until(async () => !names().includes('a.txt'), 10000, 150), `it left the zip (${names()})`)
+    // The original first: a member leaves the zip only once its file is back.
     // As long as main gives the restore (its PowerShell has 20 s): on a busy
     // PC it took past the old 15 s once and the file came back after.
-    ok(await until(async () => existsSync(join(dir, 'a.txt')), 22000, 150), 'and the original came back from the Recycle Bin')
+    ok(await until(async () => existsSync(join(dir, 'a.txt')), 22000, 150), 'the original came back from the Recycle Bin')
+    ok(await until(async () => !names().includes('a.txt'), 10000, 150), `and it left the zip (${names()})`)
     // The undo is over only when its row is back in the LIST and marked (the
     // inverse's last step). The file is on disk before the list has re-read:
     // a drag aimed then measured the rows without a.txt, and the row a.txt

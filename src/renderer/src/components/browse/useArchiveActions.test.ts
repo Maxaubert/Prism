@@ -23,9 +23,10 @@ function actions(): ReturnType<typeof useArchiveActions> {
 
 describe('the empty space of a folder inside a zip', () => {
   it.each([
-    ['Extract here', 'C:\\d'],
-    ['Extract to...', null]
-  ])('%s takes everything the list shows', async (label, dest) => {
+    ['Extract here', 'C:\\d', false],
+    ['Extract to...', null, false],
+    ['Extract here', 'C:\\d', true]
+  ])('%s takes everything the list shows (%s, nested %s)', async (label, dest, nested) => {
     const archiveExtractTo = vi.fn(async () => ({ ok: true, paths: [] }))
     const archiveExtractMembersTo = vi.fn(async () => ({ ok: true, paths: [] }))
     vi.stubGlobal('window', { prism: { archiveExtractTo, archiveExtractMembersTo } })
@@ -34,7 +35,7 @@ describe('the empty space of a folder inside a zip', () => {
       outer: 'C:\\d\\z.zip',
       base: 'C:\\d\\z.zip',
       inner: 'docs',
-      nested: false,
+      nested,
       readOnly: false,
       display: 'z.zip'
     } as unknown as ArchiveMeta

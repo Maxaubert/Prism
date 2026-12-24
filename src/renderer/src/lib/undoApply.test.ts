@@ -516,7 +516,7 @@ describe('undo of a move into a zip', () => {
     const ops = fakeOps()
     ops.restoreJob = async () => ({ ok: false, restored: ['C:\\d\\b.txt'], left: ['C:\\d\\a.txt'], cancelled: false })
     const back = await undoEntry(entry, ops)
-    expect(deletes(ops)).toEqual(['archiveDelete ["C:\\\\z.zip","b.txt"]'])
+    expect(deletes(ops)).toEqual(['archiveDelete ["C:\\\\z.zip","b.txt","C:\\\\d\\\\b.txt"]'])
     expect(back).toEqual({ ...entry, items: [entry.items[1]] })
     expect(ops.fail).toHaveBeenCalledWith(expect.stringContaining('1 of 2 could not be put back'))
   })
@@ -555,6 +555,14 @@ describe('undo of a Restore that replaced a file', () => {
     ops.calls.length = 0
     expect(await redoEntry(entry, ops)).toBeUndefined()
     expect(ops.calls).toEqual(['swap ["C:\\\\d\\\\a.txt"]', 'restore [["C:\\\\d\\\\b.txt"]]', 'refresh'])
+  })
+
+  it('says so when the replaced file is no longer in the bin', async () => {
+    const ops = fakeOps({ swapFromBin: async () => false })
+    expect(await undoEntry(entry, ops)).toEqual({ kind: 'unbin', paths: ['C:\\d\\b.txt'] })
+    expect(ops.fail).toHaveBeenCalledWith(
+      '1 of 2 could not be swapped back with the file it replaced, so it was left as it is.'
+    )
   })
 
   it('Cancel keeps each part\u2019s own replaced file', async () => {

@@ -198,9 +198,11 @@ export async function undoEntry(entry: UndoEntry, ops: UndoOps): Promise<UndoEnt
       const swaps = new Set(entry.replaced)
       const binned: string[] = []
       let done = 0
+      let unswapped = 0
       for (const p of entry.paths) {
         if (ops.signal?.aborted) break
         if (await (swaps.has(p) ? prism.swapFromBin(p) : prism.trashFile(p))) binned.push(p)
+        else if (swaps.has(p)) unswapped += 1
         done += 1
         ops.progress?.(done, entry.paths.length)
       }
@@ -214,8 +216,13 @@ export async function undoEntry(entry: UndoEntry, ops: UndoOps): Promise<UndoEnt
         )
         break
       }
-      if (binned.length < entry.paths.length)
-        ops.fail(`${entry.paths.length - binned.length} of ${entry.paths.length} could not be moved back to the Recycle Bin.`)
+      const total = entry.paths.length
+      const stuck = total - binned.length - unswapped
+      const said: string[] = []
+      if (stuck) said.push(`${stuck} of ${total} could not be moved back to the Recycle Bin.`)
+      if (unswapped)
+        said.push(`${unswapped} of ${total} could not be swapped back with the file it replaced, so it was left as it is.`)
+      if (said.length) ops.fail(said.join(' '))
       return binned.length && binned.length < entry.paths.length ? unbinOf(entry, binned) : undefined
     }
     case 'duplicate':
@@ -237,7 +244,7 @@ export async function undoEntry(entry: UndoEntry, ops: UndoOps): Promise<UndoEnt
     case 'archive-in': {
       // Both halves, the originals FIRST: a delete inside a zip is for good,
       // so a member goes only once its original is on disk again (or never
-      // left). One the bin no longer has stays in the archive, and that is said.
+      // left; main looks before it deletes). One the bin no longer has stays in the archive, and that is said.
       // A folder member has no entry of its own, which deleteMember now
       // handles by taking its subtree; a refusal is worth saying out loud
       // rather than leaving a copy behind silently.
@@ -247,7 +254,7 @@ export async function undoEntry(entry: UndoEntry, ops: UndoOps): Promise<UndoEnt
       const out = entry.items.filter((i) => !i.binned || there.has(i.src))
       let stuck = 0
       for (const i of out) {
-        if (!(await prism.archiveDelete(entry.zip, i.entry))) stuck += 1
+        if (!(await prism.archiveDelete(entry.zip, i.entry, i.src))) stuck += 1
       }
       ops.refresh()
       if (back.length) ops.land?.(back)

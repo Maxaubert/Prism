@@ -832,11 +832,12 @@ export function registerArchiveIpc(ctx: MainCtx): ArchiveBodies {
       }
     }
   )
-  ipcMain.handle(CALL.archiveDelete, async (_e, p: string, entry: string): Promise<boolean> => {
+  ipcMain.handle(CALL.archiveDelete, async (_e, p: string, entry: string, original?: string): Promise<boolean> => {
     if (!archiveOk(p) || typeof entry !== 'string') return false
+    if (original !== undefined && typeof original !== 'string') return false
     if (await seven(p)) return false
     try {
-      return !archiveTooLarge((await stat(p)).size) && (await deleteMember(p, entry))
+      return !archiveTooLarge((await stat(p)).size) && (await deleteMember(p, entry, original))
     } catch {
       return false
     }

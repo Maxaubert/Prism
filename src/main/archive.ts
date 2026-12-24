@@ -77,8 +77,11 @@ export function renameMember(
 }
 
 /** Delete one member, or a folder and its subtree. Permanent: there is no
- *  recycle bin inside a zip, which is why the renderer confirms first. */
-export function deleteMember(zipPath: string, entryPath: string): Promise<boolean> {
+ *  recycle bin inside a zip, which is why the renderer confirms first. With
+ *  `original` (undo of a move into the zip) the member goes only while that
+ *  file is on disk: otherwise the member is the last copy. */
+export async function deleteMember(zipPath: string, entryPath: string, original?: string): Promise<boolean> {
+  if (original !== undefined && !(await exists(original))) return false
   return zip().edit('deleteMember', zipPath, entryPath)
 }
 

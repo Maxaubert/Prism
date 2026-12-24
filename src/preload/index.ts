@@ -652,9 +652,10 @@ const api = {
   /** A password typed for a container a listing asked about (#300). */
   archiveRememberPassword: (container: string, password: string): Promise<boolean> =>
     ipcRenderer.invoke(CALL.archiveRememberPassword, container, password),
-  /** Remove one member. Permanent - no recycle bin inside a zip. */
-  archiveDelete: (path: string, entry: string): Promise<boolean> =>
-    ipcRenderer.invoke(CALL.archiveDelete, path, entry),
+  /** Remove one member. Permanent - no recycle bin inside a zip. With
+   *  `original`, only while that file is on disk. */
+  archiveDelete: (path: string, entry: string, original?: string): Promise<boolean> =>
+    ipcRenderer.invoke(CALL.archiveDelete, path, entry, original),
   /** Absolute path of a dropped File (Electron removed File.path). */
   getDroppedPath: (file: File): string => webUtils.getPathForFile(file),
 
