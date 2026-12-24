@@ -4,7 +4,7 @@ import { join } from 'path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const handlers: Record<string, (e: unknown, ...a: unknown[]) => unknown> = {}
-const at = vi.hoisted(() => ({ films: '', chosen: '', cancelled: [] as string[] }))
+const at = vi.hoisted(() => ({ films: '', chosen: '', cancelled: [] as string[], fail: [] as (() => void)[] }))
 vi.mock('electron', () => ({
   ipcMain: {
     handle: (c: string, fn: (e: unknown, ...a: unknown[]) => unknown) => void (handlers[c] = fn),
@@ -22,7 +22,7 @@ vi.mock('../dialogs', () => ({ openDialog: async () => ({ canceled: false, fileP
 vi.mock('../videoConvert', async (orig) => ({
   ...(await orig<typeof import('../videoConvert')>()),
   planConversion: () => ({ needed: true, copyVideo: true, copyAudio: true, reason: 'container' }),
-  convertVideo: async () => ({ out: 'copy.mp4', done: new Promise(() => {}) }),
+  convertVideo: async () => ({ out: 'copy.mp4', done: new Promise((_ok, no) => at.fail.push(() => no(new Error('stopped')))) }),
   cancelConversion: (out: string) => void at.cancelled.push(out)
 }))
 
@@ -57,6 +57,7 @@ beforeEach(() => {
   at.chosen = join(elsewhere, 'mine.srt')
   writeFileSync(at.chosen, '1\n00:00:01,000 --> 00:00:02,000\nHi\n')
   at.cancelled = []
+  at.fail = []
   vi.mocked(extendDesktopDirectories).mockClear()
 })
 
@@ -91,5 +92,20 @@ describe('a conversion cancelled by a page', () => {
     expect(at.cancelled).toEqual([])
     handlers[CALL.videoCancel](page(1), film)
     expect(at.cancelled).toEqual(['copy.mp4'])
+  })
+
+  it('still stops the second ask when the first one, cancelled, ends late', async () => {
+    start()
+    const page = { sender: { id: 1, once: () => {} } }
+    const turn = (): Promise<void> => new Promise((r) => setTimeout(r, 20))
+    void handlers[CALL.videoConvert](page, film)
+    await turn()
+    handlers[CALL.videoCancel](page, film)
+    void handlers[CALL.videoConvert](page, film) // the user came straight back
+    await turn()
+    at.fail[0]() // the stopped ffmpeg is gone only now
+    await turn()
+    handlers[CALL.videoCancel](page, film)
+    expect(at.cancelled).toEqual(['copy.mp4', 'copy.mp4'])
   })
 })
