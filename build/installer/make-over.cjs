@@ -11,7 +11,8 @@
  * for antialiased type, soft shadows and the glow under the button, none of
  * which a screenshot of a transparent window reliably brings back on Windows.
  *
- * Out: build/installer/media/<size>/o/<screen>[-hot-<control>].png
+ * Out: build/installer/media/<size>/o/<screen>.png                  the whole screen
+ *      build/installer/media/<size>/o/<screen>-hot-<control>.png    one control, hot
  *      build/installer/over.nsh   rectangles, in 640x480 units
  */
 const { app, BrowserWindow } = require('electron')
@@ -34,11 +35,26 @@ const SCREENS = ['welcome', 'where', 'copy', 'done', 'licence', 'licenceok']
 const HOT = {
   welcome: ['next', 'close', 'min'],
   where: ['next', 'back', 'browse', 'close', 'min'],
-  copy: ['close', 'min'],
+  // nothing on the copying screen lights up: script cannot run while files copy
+  copy: [],
   done: ['next', 'close', 'min'],
   // no 'next' before acceptance: the button is drawn disabled and never lights up
   licence: ['back', 'read', 'close', 'min'],
   licenceok: ['next', 'back', 'read', 'close', 'min']
+}
+
+// a hot control's rectangle, by its name in over.html
+const RECT = { next: 'NEXT', back: 'BACK', browse: 'BROWSE', read: 'READ', close: 'CAP_X', min: 'CAP_MIN' }
+
+/** The part of the art a hot control's tile holds, in pixels: 2 units outside
+ *  the control, on a 4 unit grid, which is a whole pixel in both sizes of art.
+ *  PrismOverlay in video.nsh works out the same corner. */
+function tile({ x, y, w, h }, width) {
+  const cut = (from, to, end) => [Math.max(0, Math.floor((from - 2) / 4) * 4), Math.min(end, Math.ceil((to + 2) / 4) * 4)]
+  const [left, right] = cut(x, x + w, 640)
+  const [top, bottom] = cut(y, y + h, 480)
+  const px = (units) => (units * width) / 640
+  return { x: px(left), y: px(top), w: px(right - left), h: px(bottom - top) }
 }
 
 const magick = (args) => execFileSync('magick', args, { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -132,7 +148,12 @@ async function main() {
       const shot = path.join(tmp, `${name}-${hot ?? 'plain'}.png`)
       await shoot(win, W * 2, H, shot)
       const out = `${name}${hot ? `-hot-${hot}` : ''}.png`
-      solveAlpha(...split(shot, W, H, tmp), path.join(OUT, DIR, 'o', out))
+      const solved = path.join(tmp, out)
+      solveAlpha(...split(shot, W, H, tmp), solved)
+      if (hot) {
+        const t = tile((await win.webContents.executeJavaScript('rects()'))[RECT[hot]], WIDTH)
+        magick([solved, '-crop', `${t.w}x${t.h}+${t.x}+${t.y}`, '+repage', path.join(OUT, DIR, 'o', out)])
+      } else fs.copyFileSync(solved, path.join(OUT, DIR, 'o', out))
       console.log(`  ${out}`)
     }
 
