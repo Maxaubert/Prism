@@ -14,8 +14,8 @@ Electron 45, which carries Chromium, Node.js and V8. `Prism.exe` is Electron's e
 Electron's licence is `LICENSE.electron.txt`; Chromium's and those of everything it bundles are
 `LICENSES.chromium.html`, both in the install folder. https://www.electronjs.org/
 
-### ffmpeg (LGPL v3 or later; the build also holds GPL parts, listed below)
-BtbN's shared build, the one it names LGPL (`ffmpeg-n9.0.1`, pinned in `tools/fetch-ffmpeg.mjs`), in
+### ffmpeg (LGPL v3 or later)
+BtbN's LGPL shared build (`ffmpeg-n9.1-7-gb19b76de55`, pinned in `tools/fetch-ffmpeg.mjs`), in
 `resources/bin`. Shared on purpose: its DLLs can be replaced with your own build of the same
 libraries. Licence: `resources/bin/LICENSE-ffmpeg.txt`. https://ffmpeg.org,
 https://github.com/BtbN/FFmpeg-Builds
@@ -23,24 +23,31 @@ https://github.com/BtbN/FFmpeg-Builds
 The build links the libraries below into its `av*.dll` and `sw*.dll` files. Their licence texts
 and copyright notices are in `resources/bin/LICENSES-ffmpeg-libraries.txt`, gathered by
 `tools/gather-licences.mjs` from the sources BtbN's build scripts (`scripts.d`) name at the pinned
-tag `autobuild-2026-08-31-13-27`. The same scripts give the exact source of each.
+tag `autobuild-2026-11-30-12-45`. The same scripts give the exact source of each. No library in it
+is under the GPL alone (checked 2026-12-24).
 
 - **BSD, MIT, ISC and similar permissive licences**: dav1d, libaom, SVT-AV1, rav1e and the Rust
-  crates in it, libvpx, libwebp, libjxl with Highway, Brotli, Little CMS, libpng, OpenJPEG, OpenH264, Kvazaar,
-  VVenC, uavs3d, OpenAPV, LCEVC decoder, Opus, Ogg, Vorbis, Theora, libopenmpt, libvmaf, libxml2,
-  HarfBuzz, FreeType (FreeType Licence), Fontconfig, libass, libunibreak, libaribcaption, librist,
-  libsamplerate, Snappy, zimg, LV2 (lilv, serd, sord, sratom, zix), libvpl (oneVPL), libva,
-  nv-codec-headers and AMF headers, zlib and SDL2 (zlib licence), xz / liblzma (0BSD), and the
-  mingw-w64 runtime.
-- **Apache-2.0**: OpenSSL, Mbed TLS, shaderc with glslang and SPIRV-Tools, SPIRV-Cross, the Vulkan
-  and OpenCL headers and loaders, opencore-amr.
-- **MPL-2.0**: libsrt, ZeroMQ.
-- **LGPL** (v2.1 or later, or v3): libiconv, FriBidi, GMP, libssh, libbluray, libudfread, Game Music
-  Emu, LAME, TwoLAME, SoX Resampler, libplacebo, OpenAL Soft, Chromaprint, aribb24, ZVBI (a few of
-  its files are GPL v2). Because aribb24 and GMP are LGPL v3, the build is configured with
-  `--enable-version3`, which puts ffmpeg's own code under LGPL v3 or later.
-- **GPL v2 or later**: FFTW 3.3.11, which Chromaprint uses, inside `avformat-63.dll`. The GPL v3 text
-  is in the same file. Source: https://github.com/FFTW/fftw3
+  crates in it, most of the Rust crates in librsvg, libvpx, libwebp, libjxl with Highway, Brotli,
+  Little CMS, libpng, OpenJPEG, OpenH264, Kvazaar, VVenC, uavs3d, OpenAPV, LCEVC decoder, Opus,
+  Ogg, Vorbis, Theora, libopenmpt, libvmaf, libxml2, HarfBuzz, FreeType (FreeType Licence),
+  Fontconfig, libass, libunibreak, libaribcaption, librist, libsamplerate, Snappy, zimg, KISS FFT
+  (in Chromaprint), libcurl, nghttp2, nghttp3, ngtcp2, libpsl, Pixman, PCRE2 with SLJIT, libffi,
+  xxHash, LV2 (lilv, serd, sord, sratom, zix), libvpl (oneVPL), libva, nv-codec-headers and AMF
+  headers, zlib and SDL2 (zlib licence), xz / liblzma (0BSD), and the mingw-w64 runtime with
+  mingw-std-threads.
+- **Apache-2.0**: OpenSSL, shaderc with glslang and SPIRV-Tools, SPIRV-Cross, the Vulkan and OpenCL
+  headers and loaders, opencore-amr.
+- **MPL-2.0**: libsrt, ZeroMQ, the Public Suffix List (in libpsl), and the crates cssparser,
+  cssparser-color, dtoa-short, mp4parse and selectors (in librsvg). Their sources are at
+  https://crates.io under those names, at the versions the licence file gives.
+- **Two licences, one chosen**: Zstandard is BSD or GPL v2, used here under BSD. Mbed TLS is
+  Apache-2.0 or GPL v2 or later, used under Apache-2.0. Cairo is LGPL v2.1 or MPL 1.1, used under
+  the LGPL.
+- **LGPL** (v2.1 or later, or v3): libiconv, FriBidi, GMP, libssh, libbluray, libudfread, Game
+  Music Emu, LAME, TwoLAME, SoX Resampler, libplacebo, OpenAL Soft, Chromaprint, aribb24, GLib with
+  proxy-libintl, Pango, librsvg, and the VapourSynth headers (VapourSynth itself is not included).
+  Because aribb24 and GMP are LGPL v3, the build is configured with `--enable-version3`, which puts
+  ffmpeg's own code under LGPL v3 or later.
 - **GPL v3 with the GCC Runtime Library Exception**: GCC's own runtime libraries.
 
 ### 7-Zip 26.06 (GNU LGPL, with the unRAR restriction; parts BSD 3-clause and 2-clause)

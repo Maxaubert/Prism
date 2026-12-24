@@ -1314,6 +1314,17 @@ place".
   keyframes from its own start (`expr:gte(t,n_forced*4)`, measured: ffmpeg's `t` starts at 0 after a seek). A
   page reloaded in place gets its thumbnails. Held by `ffmpeg.ffmpeg.test.ts` with the bundled ffmpeg, and the
   unit tests beside each.
+- **ffmpeg 9.1, with no GPL-only library in it** (2026-12-24, owner decision). The 9.0.1 build held FFTW
+  (inside Chromaprint) and parts of ZVBI, which are GPL. The new build has neither, and is 27 MB bigger
+  unpacked. It brings a VapourSynth reader (it runs scripts), an SVG decoder and a libcurl protocol, and no
+  file reaches them: `ffmpegInput.ts` allows the `file` protocol only, keeps `vapoursynth` off the list, and
+  drops `image2` for a `.svg` name, because `image2` picks its decoder by name. A JPEG that holds more
+  pictures (phones store a gain map so) now opens as `jpeg_mpf` and gives its main picture. KNOWN LIMIT: when
+  the index of those pictures is damaged, ffmpeg now refuses the file, or cuts the picture when the index
+  gives a size that is too small, so its thumbnail or copy fails or is cut; the viewer is Chromium's and still
+  shows it. HDR film for the phone looks a little different on the GPU route, since libplacebo's tone mapping
+  changed. Held by `ffmpegInput.test.ts` and `imageEncode.ffmpeg.test.ts` (no copy carries the camera's EXIF),
+  both with the bundled ffmpeg.
 - **Audit fixes in the player, camera raw and the converted copies** (2026-12-24). A converted film is never
   evicted right after it was made, whatever its size. Rendered MIDI has a ceiling of its own (1 GB, oldest
   first), is written as `.part` and renamed when whole, and a write error on stderr is a failure. A camera raw
@@ -2262,7 +2273,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   Chromium ships no Dolby Digital (AC-3/E-AC-3), DTS or TrueHD decoder, so many MKV rips
   played picture-only. Prism DECODES THEM ITSELF (2026-08-24, owner decision to bundle):
   `vendor/ffmpeg` (BtbN's LGPL SHARED build, fetched by `tools/fetch-ffmpeg.mjs` against a
-  pinned tag + SHA-256, never committed, ~128MB into `resources/bin`) feeds an `fsaudio://`
+  pinned tag + SHA-256, never committed, ~155MB into `resources/bin`) feeds an `fsaudio://`
   stream that a hidden `<audio>` plays beside the picture. The trick is a FIXED PCM shape
   (48kHz/16-bit/stereo = 192000 bytes a second), so byte N is always second (N-44)/192000:
   Range requests are answered by starting ffmpeg at that timestamp, which makes a live
