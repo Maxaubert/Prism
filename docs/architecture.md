@@ -308,9 +308,14 @@ Filesmith's conventions.
     returns them, the preload promises them, the phone shim answers them.
   - the typed contract (#538 item 27): `src/shared/ipcContract.ts` maps a channel to its arguments and answer
     (`InvokeContract`, `SendContract`). The preload's `invoke`/`send` and main's `ipc/typed.ts`
-    `handle`/`on` read it, so one side drifting is a type error. Migrated so far: `open.ts`, `links.ts`,
-    `thumbs.ts`; a channel not in the map still uses the plain `ipcRenderer`/`ipcMain`. Move an area in
-    by adding its rows and switching its two ends.
+    `handle`/`on` read it, so one side drifting is a type error. A handler may still take `unknown` and
+    validate it. Migrated so far: `open.ts`, `links.ts`, `thumbs.ts`, `folderIcons.ts`, `drag.ts`, and
+    every `tabs:*` channel (`tabs.ts`, `tabs:changed` in `window.ts`; the preview window's three in
+    `tabs.ts` are not). A channel not in the map still uses the plain `ipcRenderer`/`ipcMain`, and nothing
+    checks its two sides against each other. `ipcContract.test.ts` lists those (audit 152, 2026-12-24),
+    and THE LIST ONLY GETS SHORTER: a new channel gets its row in the contract, never a line on the
+    list. The rest moves when an area is changed anyway: add its rows, switch its two ends, take its
+    names off the list.
   - the preload's listener and sync-ask shapes: `subscribe<T>(PUSH.x)` and `syncOr(CALL.x,
     fallback)` in `src/preload/index.ts`.
   - the phone's wire: `src/shared/phoneWire.ts` (`ROUTE` names, the `/pair` `/api/` `/m/` `/hls/`
