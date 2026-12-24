@@ -66,12 +66,6 @@ export function matchRanges(text: string, query: string): Match[] {
     if (out.length >= 5000) return out
   }
 }
-/** Which match to land on when the bar opens or the query changes. */
-export function firstAfter(matches: Match[], offset: number): number {
-  if (!matches.length) return -1
-  const i = matches.findIndex((m) => m.start >= offset)
-  return i === -1 ? 0 : i
-}
 
 /**
  * The match to stay on when the text changed under an open bar: the same one

@@ -60,20 +60,6 @@ export function cellRect(l: GridLayout, index: number): Rect {
   return { x: GRID_PAD + col * (l.cellW + GRID_GAP), y: GRID_PAD + row * l.pitch, w: l.cellW, h: l.cellH }
 }
 
-/** The item whose cell holds the point, or null on a gap, a margin, the
- *  padding, or past the last item. */
-export function indexAt(l: GridLayout, x: number, y: number): number | null {
-  const gx = x - GRID_PAD
-  const gy = y - GRID_PAD
-  if (gx < 0 || gy < 0) return null
-  const col = Math.floor(gx / (l.cellW + GRID_GAP))
-  const row = Math.floor(gy / l.pitch)
-  if (col >= l.cols || gx - col * (l.cellW + GRID_GAP) >= l.cellW) return null
-  if (gy - row * l.pitch >= l.cellH) return null
-  const index = row * l.cols + col
-  return index < l.count ? index : null
-}
-
 export interface RowsWindow {
   firstRow: number
   endRow: number

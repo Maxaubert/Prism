@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isJumpKey, listKey, spaceKey, stepTo, typeJump, typedRun, type KeyLike } from './listKeys'
+import { listKey, spaceKey, stepTo, type KeyLike } from './listKeys'
 import { rangeSelect } from './selection'
 
 const press = (key: string, mods: Partial<KeyLike> = {}): KeyLike => ({
@@ -79,35 +79,6 @@ describe('stepTo', () => {
   })
 })
 
-describe('typeJump', () => {
-  const names = ['alpha', 'Beta', 'apple', 'zeta', 'apricot']
-  it('a single letter walks every row with it, wrapping round', () => {
-    expect(typeJump(names, -1, 'a')).toBe(0)
-    expect(typeJump(names, 0, 'a')).toBe(2)
-    expect(typeJump(names, 2, 'a')).toBe(4)
-    expect(typeJump(names, 4, 'a')).toBe(0)
-  })
-  it('a longer run keeps a row that already matches, and ignores case', () => {
-    expect(typeJump(names, 2, 'ap')).toBe(2)
-    expect(typeJump(names, 2, 'apr')).toBe(4)
-    expect(typeJump(names, 0, 'B')).toBe(1)
-  })
-  it('answers -1 when nothing matches, so the key is not taken', () => {
-    expect(typeJump(names, 0, 'q')).toBe(-1)
-    expect(typeJump([], 0, 'a')).toBe(-1)
-    expect(typeJump(names, 0, '')).toBe(-1)
-  })
-})
-
-describe('typedRun', () => {
-  it('extends inside 700 ms and starts again after', () => {
-    const first = typedRun({ text: '', at: 0 }, 'A', 1000)
-    expect(first).toEqual({ text: 'a', at: 1000 })
-    expect(typedRun(first, 'p', 1500).text).toBe('ap')
-    expect(typedRun(first, 'p', 1800).text).toBe('p')
-  })
-})
-
 describe('rangeSelect', () => {
   const order = ['a', 'b', 'c', 'd', 'e']
   it('marks the run from the anchor, growing and shrinking', () => {
@@ -138,15 +109,6 @@ describe('the physical key (review of #330)', () => {
     // AZERTY: the key labelled Q sits where QWERTY's A is, and A where Q is.
     expect(listKey(press('q', { ...ctrl, code: 'KeyA' }))).toBeNull()
     expect(listKey(press('a', { ...ctrl, code: 'KeyQ' }))).toBe('select-all')
-  })
-})
-
-describe('isJumpKey', () => {
-  it('takes letters only, never the player keys', () => {
-    expect(isJumpKey('e')).toBe(true)
-    expect(isJumpKey('Æ')).toBe(true)
-    expect(isJumpKey('ø')).toBe(true)
-    for (const k of ['1', '0', '.', ',', '<', '>', '+', '-', ' ', 'Enter']) expect(isJumpKey(k)).toBe(false)
   })
 })
 

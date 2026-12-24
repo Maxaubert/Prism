@@ -30,20 +30,6 @@ const secondsPref = createPref<SlideSeconds>({
 export const loadSlideSeconds = secondsPref.get
 export const saveSlideSeconds = secondsPref.set
 
-/**
- * Where the next slide goes.
- *
- * WRAPS, which a slideshow must and the arrow keys must not: arrowing off the
- * end of a folder should stop, because you are looking for a file, while a
- * slideshow that stops after the last picture has ended rather than looped.
- * Returns -1 when there is nothing to show.
- */
-export function nextSlide(count: number, at: number): number {
-  if (count <= 0) return -1
-  if (count === 1) return 0
-  return (at + 1) % count
-}
-
 /** A step the slideshow can ask for: one picture either way, or the first of the folder. */
 export type StepDir = 1 | -1 | 'first'
 

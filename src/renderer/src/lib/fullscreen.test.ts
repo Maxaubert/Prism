@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  canFullscreen,
   enterFullscreen,
   exitFullscreen,
   fullscreenRoute,
@@ -101,7 +100,6 @@ describe('picking a fullscreen route', () => {
   it('takes the standard API when the host has it', () => {
     const { el } = standardHost()
     expect(fullscreenRoute(el, null)).toBe('standard')
-    expect(canFullscreen(el, null)).toBe(true)
   })
   it('takes the standard API over the media element, since the page can go with it', () => {
     // A phone with both (an Android) keeps the page's own fullscreen: the
@@ -117,12 +115,10 @@ describe('picking a fullscreen route', () => {
   it('takes the media element on an iPhone, which has nothing else', () => {
     const { el, video } = iphone()
     expect(fullscreenRoute(el, video)).toBe('ios-media')
-    expect(canFullscreen(el, video)).toBe(true)
   })
   it('is none on an iPhone with no media element, which is a picture or a page', () => {
     const { el } = iphone()
     expect(fullscreenRoute(el, null)).toBe('none')
-    expect(canFullscreen(el, null)).toBe(false)
   })
   it('refuses a document that says fullscreen is not allowed here', () => {
     // An iframe without the permission answers `fullscreenEnabled` false and

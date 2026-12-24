@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GRID_GAP, GRID_PAD, TILE_PAD, cellRect, gridLayout, indexAt, nameBand, rowsWindow } from './gridLayout'
+import { GRID_GAP, GRID_PAD, TILE_PAD, cellRect, gridLayout, nameBand, rowsWindow } from './gridLayout'
 
 // The grid is fixed-size, left-aligned cells (zoom grid spec 5.1): geometry is
 // pure maths, so a pixel meets an index in exactly these functions.
@@ -32,23 +32,18 @@ describe('grid layout', () => {
     expect(gridLayout({ ...base, count: 0, width: 640 }).contentH).toBe(2 * GRID_PAD)
   })
 
-  it('cellRect and indexAt are inverses, and the gaps and margins hit nothing', () => {
+  it('cells keep inside the margins and the gap apart, across and down', () => {
     const l = gridLayout({ ...base, count: 1234, width: 900 })
-    for (const i of [0, 1, l.cols - 1, l.cols, 77, 1233]) {
-      const r = cellRect(l, i)
-      expect(indexAt(l, r.x, r.y), `${i} top-left`).toBe(i)
-      expect(indexAt(l, r.x + r.w - 1, r.y + r.h - 1), `${i} bottom-right`).toBe(i)
-      expect(indexAt(l, r.x + r.w / 2, r.y + r.h / 2), `${i} middle`).toBe(i)
-      expect(indexAt(l, r.x + r.w + 1, r.y + 1) === i, `${i} gap`).toBe(false)
-    }
-    const r0 = cellRect(l, 0)
-    expect(indexAt(l, r0.x + r0.w + GRID_GAP / 2, r0.y + 5)).toBeNull()
-    expect(indexAt(l, 1, 1)).toBeNull()
-    expect(indexAt(l, r0.x + 1, r0.y + r0.h + GRID_GAP / 2)).toBeNull()
-    // Past the last item in the last row, and past the right margin.
+    const first = cellRect(l, 0)
+    expect([first.x, first.y]).toEqual([GRID_PAD, GRID_PAD])
+    const beside = cellRect(l, 1)
+    expect([beside.x - first.x - first.w, beside.y]).toEqual([GRID_GAP, first.y])
+    const under = cellRect(l, l.cols)
+    expect([under.x, under.y]).toEqual([first.x, first.y + l.pitch])
+    const end = cellRect(l, l.cols - 1)
+    expect(end.x + end.w).toBeLessThanOrEqual(900 - GRID_PAD)
     const last = cellRect(l, 1233)
-    expect(indexAt(l, last.x + last.w + GRID_GAP + 3, last.y + 3)).toBeNull()
-    expect(indexAt(l, 899, r0.y + 3)).toBeNull()
+    expect(last.y + last.h).toBeLessThanOrEqual(l.contentH - GRID_PAD)
   })
 
   it('the window is the visible rows plus the overscan, and a tile count bounded by it', () => {

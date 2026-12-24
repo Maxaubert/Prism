@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { contrast } from './colour'
-import { composite, parseColour, selectionFor, withAlpha } from 'prism-term-core/renderer/lib/colour'
+import { composite, parseColour, selectionFor, toStored, withAlpha } from 'prism-term-core/renderer/lib/colour'
 import { accentAlphaOf, fillOf } from './accentAlpha'
 import { RETIRED_STYLES } from './themes/retired'
-import { cleanDraft, derive, selectionBg, STYLES, variablesFor, type Style } from './theme'
+import { cleanDraft, derive, paletteOf, selectionBg, STYLES, variablesFor, type Style } from './theme'
 
 // THE ACCENT CAN BE SEE-THROUGH (#249). The alpha reaches the fills; every
 // derivation is handed the colour as seen; the selection's label clears 4.5:1
@@ -168,16 +168,20 @@ describe('the opacity is stored with the style', () => {
     vi.resetModules()
   })
 
+  /** The Accent picker's alpha, its colour left as it is. */
+  const setAlpha = (theme: typeof import('./theme'), a: number): void =>
+    theme.setAccentColour(toStored({ ...parseColour(paletteOf(theme.currentStyle().accent)[0])!, a }))
+
   it('is an edit, saved in the draft, kept by a saved preset, and read back', async () => {
     const theme = await import('./theme')
     expect(theme.isEdited()).toBe(false)
-    theme.setAccentAlpha(0.4)
+    setAlpha(theme, 0.4)
     expect(theme.isEdited()).toBe(true)
     expect(JSON.parse(localStorage.getItem('prism.style.draft')!)).toEqual({ accentAlpha: 0.4 })
     // Any alpha lands on a whole 1/255 step.
-    theme.setAccentAlpha(0.333)
+    setAlpha(theme, 0.333)
     expect(JSON.parse(localStorage.getItem('prism.style.draft')!).accentAlpha).toBe(85 / 255)
-    theme.setAccentAlpha(0.4)
+    setAlpha(theme, 0.4)
     theme.savePreset()
     const saved = JSON.parse(localStorage.getItem('prism.style.presets')!) as Style[]
     expect(saved[0].accentAlpha).toBe(0.4)
@@ -206,11 +210,11 @@ describe('the opacity is stored with the style', () => {
 
   it("putting the style's own opacity back, or Reset, is no edit", async () => {
     const theme = await import('./theme')
-    theme.setAccentAlpha(0.5)
-    theme.setAccentAlpha(1)
+    setAlpha(theme, 0.5)
+    setAlpha(theme, 1)
     expect(theme.isEdited()).toBe(false)
     theme.setOverride('accent', '#ff0000')
-    theme.setAccentAlpha(0.3)
+    setAlpha(theme, 0.3)
     theme.resetAccent()
     expect(theme.isEdited()).toBe(false)
     expect(JSON.parse(localStorage.getItem('prism.style.draft')!)).toEqual({})

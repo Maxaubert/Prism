@@ -4,7 +4,6 @@ import {
   bandBox,
   createEdgeScroll,
   edgeSpeed,
-  onRowOwnPart,
   nearestRow,
   rowsInBand,
   rowsInBox,
@@ -143,7 +142,7 @@ describe('sweepSelect', () => {
   })
 })
 
-describe('bandBox, onRowOwnPart, sameHits', () => {
+describe('bandBox, sameHits', () => {
   it('normalises a band dragged up and left', () => {
     expect(bandBox({ x0: 50, y0: 80, x1: 10, y1: 20 })).toEqual({
       left: 10,
@@ -151,16 +150,6 @@ describe('bandBox, onRowOwnPart, sameHits', () => {
       width: 40,
       height: 60
     })
-  })
-  it('gives the row everything up to the end of its name, gaps included', () => {
-    const icon = { right: 14 }
-    const name = { right: 90 }
-    expect(onRowOwnPart(-4, [icon, name])).toBe(true)
-    expect(onRowOwnPart(5, [icon, name])).toBe(true)
-    expect(onRowOwnPart(17, [icon, name])).toBe(true)
-    expect(onRowOwnPart(90, [icon, name])).toBe(true)
-    expect(onRowOwnPart(91, [icon, name])).toBe(false)
-    expect(onRowOwnPart(5, [])).toBe(false)
   })
   it('compares hit lists', () => {
     expect(sameHits(['a', 'b'], ['a', 'b'])).toBe(true)

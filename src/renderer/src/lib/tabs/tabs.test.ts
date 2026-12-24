@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OpenPayload, ViewerFile } from '@shared/types'
 import {
-  addTab,
   navigateBrowse,
   travelBrowse,
   setBrowsePreview,
@@ -213,24 +212,6 @@ describe('tabLabels', () => {
 
   it('falls back to the whole path for a drive root, which has no basename', () => {
     expect(tabLabels([tabOf('C:\\', [])])).toEqual(['C:\\'])
-  })
-})
-
-describe('addTab', () => {
-  it('always spawns, even onto a root that is already open', () => {
-    const shoot = tabOf(SHOOT, ['C:\\shoot\\a.jpg'])
-    const r = addTab([shoot], payload(SHOOT, ['C:\\shoot\\a.jpg']), 'second')
-    // + is an explicit "give me a tab", not "show me this file", so it must
-    // never silently do nothing.
-    expect(r.tabs).toHaveLength(2)
-    expect(r.activeId).toBe('second')
-  })
-
-  it('puts the new tab at the end and makes it active', () => {
-    const shoot = tabOf(SHOOT, ['C:\\shoot\\a.jpg'])
-    const r = addTab([shoot], payload(DOCS, ['D:\\docs\\r.md']), 'n')
-    expect(r.tabs.map((t) => t.root)).toEqual([SHOOT, DOCS])
-    expect(r.activeId).toBe('n')
   })
 })
 

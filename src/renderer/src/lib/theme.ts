@@ -1605,19 +1605,6 @@ export function setAcrylic(level: number | null): void {
   apply()
 }
 
-/** How solid the accent's fills are, 0.1 to 1, or null to give the style's
- *  own back. Its own value put back is not an edit, as with a colour. */
-export function setAccentAlpha(level: number | null): void {
-  const next: Overrides = { ...draft }
-  const own = accentAlphaOf(byId(current).accentAlpha)
-  const value = level === null ? null : accentAlphaOf(level)
-  if (value === null || value === own) delete next.accentAlpha
-  else next.accentAlpha = value
-  draft = next
-  saveJson(DRAFT_KEY, draft)
-  apply()
-}
-
 /** The accent row's Reset: the colour AND its opacity, in one repaint. */
 export function resetAccent(): void {
   const next: Overrides = { ...draft }

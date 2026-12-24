@@ -118,40 +118,6 @@ export function stepTo(
   return to === 'down' ? Math.min(count - 1, from + 1) : Math.max(0, from - 1)
 }
 
-/**
- * TYPE TO JUMP, the tree's (#330; owner: "add it like the Explorer's"). The
- * row whose name starts with what was typed. A single letter looks from the
- * row AFTER the current one, so pressing it again walks every row with that
- * letter; a longer run looks from the current row itself, so typing on keeps
- * the row that already matches. Wraps round. -1 when nothing matches, and then
- * the key is not taken: it still reaches the viewer.
- */
-export function typeJump(names: readonly string[], from: number, typed: string): number {
-  const text = typed.toLowerCase()
-  if (!text || !names.length) return -1
-  const start = text.length === 1 ? from + 1 : Math.max(0, from)
-  for (let i = 0; i < names.length; i++) {
-    const at = (((start + i) % names.length) + names.length) % names.length
-    if (names[at].toLowerCase().startsWith(text)) return at
-  }
-  return -1
-}
-
-/** Whether a plain key may jump the tree: a LETTER (the owner's word), never
- *  a digit or punctuation, which are the player's seek and frame keys (a
- *  numbered album would switch tracks on a seek; review of #330). */
-export const isJumpKey = (key: string): boolean => /^\p{L}$/u.test(key)
-
-/** The run a typed letter adds to: within 700 ms it extends, else it starts
- *  again (the Explorer's own window). */
-export function typedRun(
-  last: { text: string; at: number },
-  key: string,
-  now: number
-): { text: string; at: number } {
-  return { text: now - last.at < 700 ? last.text + key.toLowerCase() : key.toLowerCase(), at: now }
-}
-
 /** What a Space on the Explorer's list is (owner, 2026-11-08: "can you bind
  *  preview to space bar", then "Toggle the preview panel"):
  *  - 'preview': the preview pane in or out, the toolbar button's own toggle;

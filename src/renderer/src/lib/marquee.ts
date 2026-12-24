@@ -166,18 +166,6 @@ export function sweepSelect(base: ReadonlySet<string>, hits: readonly string[]):
   return out
 }
 
-/** Is a press at x on the row's own part? Everything from the row's left edge
- *  to the right edge of its last leading box (chevron, icon, name) is the
- *  row's: a press there clicks or drags the file. Only the space past the
- *  name sweeps. Testing each box on its own left the gaps between them, the
- *  padding and the indent as sweep ground, so a drag from a hair beside the
- *  icon drew a rectangle instead of carrying the file (review of #257). */
-export function onRowOwnPart(x: number, rects: Iterable<{ right: number }>): boolean {
-  let end = -Infinity
-  for (const r of rects) end = Math.max(end, r.right)
-  return x <= end
-}
-
 /** Two hit lists the same? Saves a render per pointer move that changed nothing. */
 export function sameHits(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((p, i) => p === b[i])

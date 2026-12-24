@@ -1,29 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SECONDS, loadSlideSeconds, nextSlide, saveSlideSeconds, slideshowTick, stopsSlideshow } from './slideshow'
+import { DEFAULT_SECONDS, loadSlideSeconds, saveSlideSeconds, slideshowTick, stopsSlideshow } from './slideshow'
 
 beforeEach(() => localStorage.clear())
-
-describe('where the next slide goes', () => {
-  it('wraps at the end, which the arrow keys must not', () => {
-    // A slideshow that stops after the last picture has ended rather than
-    // looped; arrowing off the end should stop, because you are looking for
-    // a file. Same folder, two different rules.
-    expect(nextSlide(3, 2)).toBe(0)
-  })
-
-  it('steps forward otherwise', () => {
-    expect(nextSlide(3, 0)).toBe(1)
-    expect(nextSlide(3, 1)).toBe(2)
-  })
-
-  it('stays put in a folder of one', () => {
-    expect(nextSlide(1, 0)).toBe(0)
-  })
-
-  it('has nowhere to go in an empty folder', () => {
-    expect(nextSlide(0, 0)).toBe(-1)
-  })
-})
 
 describe('what stops it', () => {
   it.each(['Escape', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])(
