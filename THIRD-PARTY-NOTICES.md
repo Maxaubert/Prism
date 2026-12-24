@@ -17,30 +17,36 @@ Electron's licence is `LICENSE.electron.txt`; Chromium's and those of everything
 ### ffmpeg (LGPL v3 or later as built, shared build)
 BtbN's LGPL shared build (`ffmpeg-n9.0.1`, pinned in `tools/fetch-ffmpeg.mjs`), in
 `resources/bin`. Shared on purpose: its DLLs can be replaced with your own build of the same
-libraries. Licence: `resources/bin/LICENSE.txt`. https://ffmpeg.org,
+libraries. Licence: `resources/bin/LICENSE-ffmpeg.txt`. https://ffmpeg.org,
 https://github.com/BtbN/FFmpeg-Builds
 
-The build links these libraries into its `av*.dll` and `sw*.dll` files, as its `configuration:`
-line (`ffmpeg -version`) names them. Their own licence texts do not travel with the release zip; the
-exact source and version of each is in BtbN's build scripts (`scripts.d`) at the pinned tag
-`autobuild-2026-08-31-13-27`.
+The build links the libraries below into its `av*.dll` and `sw*.dll` files. Their licence texts
+and copyright notices are in `resources/bin/LICENSES-ffmpeg-libraries.txt`, gathered by
+`tools/gather-licences.mjs` from the sources BtbN's build scripts (`scripts.d`) name at the pinned
+tag `autobuild-2026-08-31-13-27`. The same scripts give the exact source of each.
 
-- **BSD, MIT, ISC and similar permissive licences**: dav1d, libaom, SVT-AV1, rav1e, libvpx,
-  libwebp, libjxl, OpenJPEG, OpenH264, Kvazaar, vvenc, uavs3d, OpenAPV, LCEVC decoder, Opus,
-  Ogg, Vorbis, Theora, libopenmpt, libvmaf, libxml2, HarfBuzz, FreeType (FreeType Licence),
-  Fontconfig, libass, libaribcaption, librist, Snappy, zimg, LV2 (lilv, serd, sord, sratom),
-  oneVPL, nv-codec-headers and AMF headers, the Vulkan and OpenCL headers and loader
-  (Apache-2.0), opencore-amr (Apache-2.0), zlib and SDL2 (zlib licence), xz / liblzma (0BSD).
+- **BSD, MIT, ISC and similar permissive licences**: dav1d, libaom, SVT-AV1, rav1e and the Rust
+  crates in it, libvpx, libwebp, libjxl with Highway, Brotli, Little CMS, libpng, OpenJPEG, OpenH264, Kvazaar,
+  VVenC, uavs3d, OpenAPV, LCEVC decoder, Opus, Ogg, Vorbis, Theora, libopenmpt, libvmaf, libxml2,
+  HarfBuzz, FreeType (FreeType Licence), Fontconfig, libass, libunibreak, libaribcaption, librist,
+  libsamplerate, Snappy, zimg, LV2 (lilv, serd, sord, sratom, zix), libvpl (oneVPL), libva,
+  nv-codec-headers and AMF headers, zlib and SDL2 (zlib licence), xz / liblzma (0BSD), and the
+  mingw-w64 runtime.
+- **Apache-2.0**: OpenSSL, Mbed TLS, shaderc with glslang and SPIRV-Tools, SPIRV-Cross, the Vulkan
+  and OpenCL headers and loaders, opencore-amr.
 - **MPL-2.0**: libsrt, ZeroMQ.
-- **LGPL** (v2.1 or later, or v3): libiconv, FriBidi, GMP, libssh, libbluray, Game Music Emu,
-  LAME, TwoLAME, SoX Resampler, libplacebo, OpenAL Soft, Chromaprint, aribb24, ZVBI. Because
-  aribb24 and GMP are LGPL v3, the build is configured with `--enable-version3` and ffmpeg as a
-  whole is under LGPL v3 or later.
+- **LGPL** (v2.1 or later, or v3): libiconv, FriBidi, GMP, libssh, libbluray, libudfread, Game Music
+  Emu, LAME, TwoLAME, SoX Resampler, libplacebo, OpenAL Soft, Chromaprint, aribb24, ZVBI (a few of
+  its files are GPL v2). Because aribb24 and GMP are LGPL v3, the build is configured with
+  `--enable-version3` and ffmpeg as a whole is under LGPL v3 or later.
+- **GPL v2 or later**: FFTW 3.3.11, which Chromaprint uses, inside `avformat-63.dll`. The GPL v3 text
+  is in the same file. Source: https://github.com/FFTW/fftw3
+- **GPL v3 with the GCC Runtime Library Exception**: GCC's own runtime libraries.
 
 ### 7-Zip 26.06 (GNU LGPL, with the unRAR restriction; parts BSD 3-clause and 2-clause)
 Igor Pavlov. `7z.exe` and `7z.dll` in `resources/bin`. The rar code is under the unRAR licence
 restriction: it may not be used to recreate the RAR compression algorithm. Licence:
-`resources/bin/License.txt`. https://www.7-zip.org
+`resources/bin/LICENSE-7zip.txt`. https://www.7-zip.org
 
 ### FluidSynth 2.6.0 (LGPL v2.1)
 `fluidsynth.exe`, `libfluidsynth-3.dll` and `sndfile.dll` from the project's own Windows
@@ -48,8 +54,8 @@ release, in `resources/bin`. Licence: `resources/bin/LICENSE-fluidsynth.txt`.
 https://www.fluidsynth.org
 
 `sndfile.dll` is libsndfile, which arrives inside that FluidSynth release. libsndfile is
-LGPL v2.1 or later; its licence text does not travel with the release zip.
-https://libsndfile.github.io/libsndfile/
+LGPL v2.1 or later. Its licence and those of the libraries inside it are in
+`resources/bin/LICENSES-sndfile.txt`. https://libsndfile.github.io/libsndfile/
 
 That `sndfile.dll` (libsndfile 1.2.2) has these built in, as its version strings show: Ogg and
 Vorbis 1.3.7 and Opus 1.4 (BSD 3-clause, Xiph.Org), FLAC 1.4.2 (BSD 3-clause), and mpg123 and
@@ -83,7 +89,7 @@ sits at `node_modules/<package>/LICENSE`.
   CDN since #535; its helpers are built in), hls.js.
 - **BSD 2-clause**: mammoth, lop, option, dingbat-to-unicode, entities. **BSD 3-clause**:
   jpeg-js, sprintf-js. **BSD**: duck.
-- **pdf.js support data**, copied from `pdfjs-dist` 6.2.108 into
+- **pdf.js support data**, copied from `pdfjs-dist` 6.5.438 into
   `resources/app.asar/out/renderer/pdf`, each folder with its own licence files:
   - `cmaps`: Adobe's character maps, BSD 3-clause (Adobe Systems), `cmaps/LICENSE`.
   - `standard_fonts`: the Foxit fonts (`*.pfb`), BSD 3-clause (PDFium Authors),
@@ -91,8 +97,7 @@ sits at `node_modules/<package>/LICENSE`.
     `LICENSE_LIBERATION`.
   - `wasm`: OpenJPEG, BSD 2-clause (`LICENSE_OPENJPEG`); JBIG2 from PDFium, BSD 3-clause
     (`LICENSE_JBIG2`); qcms, MIT (`LICENSE_QCMS`); Mozilla's wrappers round them, BSD and
-    Apache-2.0 (`LICENSE_PDFJS_*`); QuickJS (`quickjs-eval.wasm`), MIT (Fabrice Bellard and
-    Charlie Gordon), which carries no licence file of its own.
+    Apache-2.0 (`LICENSE_PDFJS_*`). pdf.js' QuickJS engine is left out: Prism runs no PDF scripts.
   - `iccs`: the CGATS001 compatible ICC profile, CC0 1.0, `iccs/LICENSE`.
 - **ISC**: heic-convert, heic-decode and a handful of small helpers.
 - **MIT and Zlib**: pako.
@@ -101,7 +106,7 @@ sits at `node_modules/<package>/LICENSE`.
   can be replaced there. Licence: `node_modules/libheif-js/LICENSE` inside the archive.
   https://github.com/catdad-experiments/libheif-js
 
-### Lucide icons 1.66.0 (ISC, with an MIT part for the icons derived from Feather)
+### Lucide icons 1.78.0 (ISC, with an MIT part for the icons derived from Feather)
 The built-in folder icons. Their path data is generated from `lucide-static` (a build-time
 dependency, not shipped as a package) into `src/renderer/src/lib/folderIconSet.ts` and compiled
 into the app as its own script chunk. https://lucide.dev
