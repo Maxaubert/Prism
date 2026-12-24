@@ -68,8 +68,9 @@
 }
 /* A HIDDEN PLACES PANEL PEEKS (#250): laid over the list rather than in its
    column, so the column stays at zero and nothing beside it moves. Under the
-   toolbar row, as the panel sits when it is shown. The slide and the shadow
-   are index.css's .p-peek-* rules, applied to the same element here. */
+   toolbar row, as the panel sits when it is shown. The slides are
+   index.css's p-peek-* keyframes; the ground is opaque, or the list would show
+   through the panel. */
 .folder-browser {
   position: relative;
 }
