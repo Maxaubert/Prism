@@ -430,7 +430,7 @@ describe('archive-move', () => {
         moveMembers(z, entries, dest, keepBoth, names) as never
     })
     // The drag: img out to the zip's root.
-    const r = moveMembers(file, ['docs/img'], '')
+    const r = await moveMembers(file, ['docs/img'], '')
     expect(r).toEqual({ moved: [{ from: 'docs/img', to: 'img' }], clashes: [] })
     const back = await undoEntry({ kind: 'archive-move', zip: file, items: [{ from: 'docs/img', to: 'img' }] }, ops)
     expect(back).toMatchObject({ items: [{ from: 'docs/img', to: 'img' }] })

@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,6 +50,34 @@ describe('replaceFile (2026-10-16)', () => {
     expect(readFileSync(f, 'utf8')).toBe('the original document')
     expect(readdirSync(dir)).toEqual(['notes.txt'])
   })
+
+  it('never writes in place when told not to: the file stays as it was', async () => {
+    const f = join(dir, 'a.zip')
+    writeFileSync(f, 'the archive')
+    fault.code = 'EACCES'
+    fault.when = (p) => p.endsWith('.tmp')
+    await expect(replaceFile(f, Buffer.from('new'), { inPlace: false })).rejects.toThrow('EACCES')
+    expect(readFileSync(f, 'utf8')).toBe('the archive')
+    expect(readdirSync(dir)).toEqual(['a.zip'])
+  })
+
+  it('waits for a holder that lets go, and gives up whole on one that does not', async () => {
+    const f = join(dir, 'a.zip')
+    writeFileSync(f, 'old')
+    // An open handle refuses the swap on Windows.
+    const held = openSync(f, 'r')
+    setTimeout(() => closeSync(held), 250)
+    await replaceFile(f, Buffer.from('new'), { inPlace: false })
+    expect(readFileSync(f, 'utf8')).toBe('new')
+    const kept = openSync(f, 'r')
+    try {
+      await expect(replaceFile(f, Buffer.from('never'), { inPlace: false })).rejects.toThrow()
+    } finally {
+      closeSync(kept)
+    }
+    expect(readFileSync(f, 'utf8')).toBe('new')
+    expect(readdirSync(dir)).toEqual(['a.zip'])
+  }, 15000)
 
   it('writes in place where a file may not be made beside it', async () => {
     const f = join(dir, 'locked.txt')
