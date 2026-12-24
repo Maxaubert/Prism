@@ -180,7 +180,20 @@ video::cue {
      `codeTokens`), and `codeContrast.test.ts` holds each theme's to 4.5:1. */
 }
 
+/* THE PLAYER'S INK ON A DARK GROUND: the scrub-time tip, the volume readout,
+   and the transport's controls where a shade or the film itself is under them.
+   A dark theme's own colours already read there. A light theme's are near black
+   and did not (1.01:1 to 2.48:1, audit 2026-12-24), so light mode swaps them. */
+:root {
+  --p-on-dark: var(--p-text);
+  --p-on-dark-dim: var(--p-dim);
+  --p-on-dark-line: var(--p-divider);
+}
+
 :root[data-mode='light'] {
+  --p-on-dark: #f4f5f8;
+  --p-on-dark-dim: #c9ccd6;
+  --p-on-dark-line: rgba(255, 255, 255, 0.22);
   /* Light mode gets the conventional pale checker: on a paper-white ground
      the dark pair would read as the picture rather than as the ground. */
   --p-checker-a: #ffffff;

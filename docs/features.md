@@ -3,6 +3,28 @@
 The feature history and scope rules, moved verbatim from `CLAUDE.md` on 2026-10-09. Read it before
 changing a feature: each entry records what the owner decided, why, and what holds it.
 
+## Player and visualizer audit fixes (2026-12-24)
+
+- **The player's ink follows what is under it.** On its band the transport wears the theme's own text colour;
+  Edge, Outline, Island and a film with a band under 55% wear the light one (`--p-on-dark` in `index.css`, which
+  a dark theme maps to its own text), and so do the scrub-time tip and the volume readout. The bars not played
+  yet are that ink, faint. Set as `--bar-ink`, never as `--p-text`, which the cog's menu would inherit. Held by
+  `components/Transport.test.ts`.
+- **The player leaves other people's keys** (`lib/mediaKeys.ts`): every Ctrl, Alt or Win chord, everything while a
+  dialog or a menu is up, and Space on a button reached with Tab. A button that was CLICKED still leaves Space to
+  play and pause. Held by `lib/mediaKeys.test.ts`.
+- **A finger on the transport.** A drag on the seek bar is the bar's own (`touch-none`) and ends on a cancel too;
+  a tap leaves no time label behind; a tap on the volume button opens its column, which stays until a tap
+  elsewhere, and the next tap on the button mutes. Drag: `lib/panDrag.test.ts`, `components/Transport.test.ts`.
+- **The visualizer looks the same at any refresh rate and on any output device.** Its constants are per 60 Hz
+  frame and are scaled by each frame's `step` (`lib/viz/core.ts`: `fade`, `approach`), and its bands are worked
+  out from the device's own sample rate. Held by `lib/viz/refreshRate.test.ts`.
+- **A visualizer or progress-bar setting reaches every open window at once** (`lib/viz/vizStore.ts` reads all of
+  its settings again when any of them changes). Held by `vizStore.storage.test.ts`.
+- **Gone with the old gear panel:** its height, position, width and drop setters, saving and deleting looks, the
+  drop preview, and hiding colour schemes (`prism.viz.removedThemes` is retired, so a scheme hidden long ago is
+  back). A saved `prism.viz.drop` still picks its variant.
+
 ## Audit splits and leftovers (2026-11-21)
 
 - **BrowseList.tsx split (audit #9, no behaviour change).** The list went from 1,724 to 575 lines.
@@ -1994,7 +2016,7 @@ archive's preview all get it). Filesmith would install its own.
 - **No package yet**: nothing is extracted. `playerPrefs` (loop, autoplay), `PlayerMenu`, `useWaveform` and the
   `window.prism` calls still tie the players to Prism; they are the next step when `prism-core` happens.
 - **The players get exactly the 15 settings** `MediaVizSettings` names, copied field by field
-  (`lib/viz/prismMediaLook.ts`), so the store's own presets and removed themes never reach them, and a new field
+  (`lib/viz/prismMediaLook.ts`), so the store's own presets never reach them, and a new field
   fails to compile until Prism supplies it. **A Settings change reaches a playing player at once**: the provider
   reads the store through `useViz()` (the subscribing hook), never a one-time `vizState()`.
 - **Held by** `components/mediaLook.test.ts` (nothing either player imports, at any depth and in any spelling,
