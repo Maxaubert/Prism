@@ -53,6 +53,8 @@ export interface FolderBrowserProps {
   pending: ListPending
   /** Where a pending navigation is going, for the address bar. */
   pendingPath?: string | null
+  /** A new value measures the folders' sizes again (F5, a file operation). */
+  refreshKey?: number
   error?: string
   places: BrowsePlace[]
   placesVisible?: boolean
@@ -109,8 +111,9 @@ export interface FolderBrowserProps {
    *  the search popup does not open, and leaves if it was up (#267). */
   covered?: boolean
   /** `typed`: the address field, the one navigation that may hand a file to
-   *  Windows (#494). */
-  onNavigate: (path: string, typed?: boolean) => void
+   *  Windows (#494). May answer false when the place did not open and the tab
+   *  stayed where it was. */
+  onNavigate: (path: string, typed?: boolean) => void | Promise<false | void>
   onBack: () => void
   onForward: () => void
   onUp: () => void

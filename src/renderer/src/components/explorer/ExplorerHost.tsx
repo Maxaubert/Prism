@@ -40,6 +40,8 @@ export interface ExplorerHostProps {
     keep?: boolean
   ) => Promise<boolean | undefined>
   setAsk: Dispatch<SetStateAction<Ask | null>>
+  /** Bumped by F5 and by every file operation. */
+  refreshKey: number
   setRefreshKey: Dispatch<SetStateAction<number>>
   changeFolderIcon: (paths: string[], name: string) => void
   placesVisible: boolean
@@ -62,6 +64,7 @@ export function ExplorerHost({
   openInNewTab,
   openBrowseFile,
   setAsk,
+  refreshKey,
   setRefreshKey,
   changeFolderIcon,
   placesVisible,
@@ -96,6 +99,7 @@ export function ExplorerHost({
         directory={active.browse.path}
         onDropInto={fileOps.onBrowseDropInto}
         listing={browsing.listing}
+        refreshKey={refreshKey}
         pending={browsing.pending}
         pendingPath={browsing.pendingPath}
         error={browsing.error}
@@ -135,7 +139,7 @@ export function ExplorerHost({
         weekStart={browsing.weekStart}
         canBack={active.browse.cursor > 0}
         canForward={active.browse.cursor < active.browse.history.length - 1}
-        onNavigate={(path, typed) => void browsing.navigate(path, undefined, typed)}
+        onNavigate={(path, typed) => browsing.navigate(path, undefined, typed)}
         onBack={() => browsing.travel(-1)}
         onForward={() => browsing.travel(1)}
         onUp={() => {
