@@ -1,5 +1,9 @@
 import { normalize } from 'path'
-import { fileURLToPath } from 'url'
+import { fileURLToPath, pathToFileURL } from 'url'
+
+/** The address a window loads its page at. Not `loadFile`: that leaves a `%` in
+ *  the folder's name as it is, and the address then names no readable path. */
+export const ownPageUrl = (indexPath: string): string => pathToFileURL(indexPath).href
 
 /**
  * WHETHER A WINDOW MAY GO TO `url`: Prism's own page and nothing else, so a

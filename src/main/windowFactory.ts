@@ -14,7 +14,7 @@ import { releaseTab } from './ipc/browse'
 import { stopTailsOf } from './fileTail'
 import type { MainState } from './mainState'
 import { createOpenQueue } from './openQueue'
-import { isOwnPage } from './ownPage'
+import { isOwnPage, ownPageUrl } from './ownPage'
 import { createPreviewWindows } from './previewWindow'
 import { createSpareIdle } from './spareIdle'
 import { parseTabs, type SavedTabs } from './tabs'
@@ -515,8 +515,7 @@ export function createWindowFactory(
     // first window's from the process's argv (a later window never reads it),
     // a window opened for a request while Prism runs from that request.
     if ((first && winERequest(process.argv)) || rec.winE || options.showNow) showWindow()
-    if (devUrl) void win.loadURL(devUrl)
-    else void win.loadFile(indexPage)
+    void win.loadURL(devUrl || ownPageUrl(indexPage))
 
     // Rebuild last session's strip, then deliver whatever the app was launched
     // with. Order matters: the launch file goes through the same arriving-file

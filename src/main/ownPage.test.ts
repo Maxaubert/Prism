@@ -1,9 +1,11 @@
+import { readFileSync } from 'fs'
+import { resolve } from 'path'
 import { pathToFileURL } from 'url'
 import { describe, expect, it } from 'vitest'
-import { isOwnPage } from './ownPage'
+import { isOwnPage, ownPageUrl } from './ownPage'
 
 const PAGE = 'C:\\Users\\Åse Ny\\App #1 100%\\resources\\app.asar\\out\\renderer\\index.html'
-const url = pathToFileURL(PAGE).href
+const url = ownPageUrl(PAGE)
 
 describe('the page a window may go to', () => {
   it('is its own, whatever the hash or the query', () => {
@@ -11,6 +13,12 @@ describe('the page a window may go to', () => {
     expect(isOwnPage(`${url}#part`, PAGE)).toBe(true)
     expect(isOwnPage(`${url}?a=1#part`, PAGE)).toBe(true)
     expect(isOwnPage(url.replace('file:///C:', 'file:///c:'), PAGE)).toBe(true)
+  })
+
+  it('is loaded at the address it is known by, whatever its folder is called', () => {
+    const src = readFileSync(resolve(__dirname, 'windowFactory.ts'), 'utf8')
+    expect(src).toContain('win.loadURL(devUrl || ownPageUrl(indexPage))')
+    expect(src).not.toContain('.loadFile(')
   })
 
   it('is no other file', () => {

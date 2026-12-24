@@ -23,6 +23,11 @@ const code = (f: string): string =>
     .replace(/^\s*\/\/.*$/gm, '')
 
 describe('the preload keeps to what the sandbox has', () => {
+  it('and the window and its preview window both ask for it', () => {
+    for (const f of ['src/main/windowFactory.ts', 'src/main/previewWindow.ts'])
+      expect(code(f).match(/\bsandbox: \w+/g), f).toEqual(['sandbox: true'])
+  })
+
   it('has files to check', () => expect(files.length).toBeGreaterThan(1))
 
   it.each(files)('%s', (f) => {

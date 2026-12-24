@@ -4,9 +4,9 @@
  * One long recording meant a fluffed beat cost the whole thing; these are
  * independent, so any one can be re-shot on its own:
  *
- *   node tools/showcase/shots.mjs                      # everything, one take
- *   node tools/showcase/shots.mjs style-video          # just that one
- *   node tools/showcase/shots.mjs --takes 3 rename     # three goes at it
+ *   node tools/showcase/shots.mjs --dev                      # everything, one take
+ *   node tools/showcase/shots.mjs --dev style-video          # just that one
+ *   node tools/showcase/shots.mjs --dev --takes 3 rename     # three goes at it
  *
  * Takes exist because the capture is not always sound: desktop duplication
  * shares the machine with whatever else is drawing, and a take shot while
