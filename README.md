@@ -117,9 +117,10 @@ Download `Prism-Setup-x64-<version>.exe` from
 [Releases](https://github.com/Maxaubert/Prism/releases/latest) and run it. Prism installs for your
 user only and runs without administrator rights.
 
-Setup asks for administrator approval once, for one optional part: a small search service that reads
-the file index of your drives, so search and folder sizes are fast. You can say no. Prism then indexes
-the folders you visit instead. If you said yes, uninstalling asks once more, to remove the service.
+Setup asks for administrator approval for one optional part: a small search service that reads the
+file index of your drives, so search and folder sizes are fast. You can say no. Prism then indexes the
+folders you visit instead, and the next update asks again. If you said yes, later updates do not ask,
+but uninstalling asks once more, to remove the service.
 
 The installer is unsigned, so Windows SmartScreen may warn on first run: **More info → Run anyway**.
 
