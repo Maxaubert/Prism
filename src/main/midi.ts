@@ -1,9 +1,10 @@
 import { execFile } from './spawnWorker'
 import { createHash } from 'crypto'
-import { mkdir, stat } from './userFs'
+import { mkdir, rename, rm, stat, utimes } from './userFs'
 import { extname, join } from 'path'
 import { vendorDirs } from './vendorDirs'
 import { exists } from './fsUtil'
+import { evictCache } from './videoConvert'
 
 /**
  * MIDI, synthesised.
@@ -73,6 +74,7 @@ export function midiArgs(soundfont: string, midi: string, out: string): string[]
   return [
     '-ni', // no shell, no live audio device
     '-F', out,
+    '-T', 'wav', // said, not guessed from a name that ends in .part
     '-r', '44100',
     '-g', '0.8', // a little headroom: the default clips busy arrangements
     soundfont,
@@ -80,40 +82,60 @@ export function midiArgs(soundfont: string, midi: string, out: string): string[]
   ]
 }
 
-/** A stable name for the rendered copy: same file, same result. */
+/** A stable name for the rendered copy: same file, same result. `midi2`: names
+ *  from before the `.part` step can hold half a song, so they are not reused. */
 export function renderName(path: string, mtimeMs: number, size: number): string {
-  return createHash('sha256').update(`midi|${path.toLowerCase()}|${mtimeMs}|${size}`).digest('hex').slice(0, 32) + '.wav'
+  return createHash('sha256').update(`midi2|${path.toLowerCase()}|${mtimeMs}|${size}`).digest('hex').slice(0, 32) + '.wav'
 }
 
 const jobs = new Map<string, Promise<string>>()
 
+/** About 100 minutes of music at 10 MB a minute, then the oldest go. */
+const WAV_CACHE_MAX = 1024 * 1024 * 1024
+
 /**
  * Render a MIDI file to WAV, or hand back the one rendered last time. Two
- * callers asking for the same file share one render.
+ * callers asking for the same file share one render. It is written beside its
+ * name and renamed when it is whole, so half a song never looks finished.
  */
-export async function renderMidi(fluid: Fluid, path: string, dir: string): Promise<string> {
+export async function renderMidi(fluid: Fluid, path: string, dir: string, maxBytes = WAV_CACHE_MAX): Promise<string> {
   await mkdir(dir, { recursive: true })
   const st = await stat(path)
   const out = join(dir, renderName(path, st.mtimeMs, st.size))
   const have = await stat(out).catch(() => null)
-  if (have && have.size > 0) return out
+  if (have && have.size > 0) {
+    // Touched, so eviction reads the ones nobody plays (videoConvert's rule).
+    const now = new Date()
+    void utimes(out, now, now).catch(() => {})
+    return out
+  }
   // Nothing is awaited from here to `jobs.set`, so two callers share one render.
   const running = jobs.get(out)
   if (running) return running
 
-  const job = new Promise<string>((resolve, reject) => {
+  const partial = out + '.part'
+  const job = new Promise<void>((resolve, reject) => {
     execFile(
       fluid.exe,
-      midiArgs(fluid.soundfont, path, out),
+      midiArgs(fluid.soundfont, path, partial),
       { timeout: 120000, windowsHide: true, maxBuffer: 4 << 20 },
-      (err) => {
-        jobs.delete(out)
-        const fail = (): void => reject(new Error('could not synthesise this MIDI file'))
-        if (err) return fail()
-        stat(out).then((made) => (made.size > 0 ? resolve(out) : fail()), fail)
-      }
+      // A full disk is only said on stderr ("Audio file write error").
+      (err, _stdout, stderr) => (err || /write error/i.test(stderr) ? reject(new Error('render')) : resolve())
     )
   })
+    .then(async () => {
+      if ((await stat(partial)).size <= 0) throw new Error('empty')
+      await rename(partial, out)
+      void evictCache(dir, maxBytes, out, '.wav')
+      return out
+    })
+    .catch(async () => {
+      await rm(partial, { force: true }).catch(() => {})
+      throw new Error('could not synthesise this MIDI file')
+    })
+    // Listed until the `.part` is renamed or gone, so a second open joins this
+    // render rather than writing the same file.
+    .finally(() => jobs.delete(out))
   jobs.set(out, job)
   return job
 }

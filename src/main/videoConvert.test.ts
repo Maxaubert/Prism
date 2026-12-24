@@ -157,6 +157,28 @@ describe('the cache ceiling', () => {
     expect(existsSync(other)).toBe(true)
   })
 
+  it('keeps the copy just made, even when it is over the ceiling by itself', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prism-convert-'))
+    const old = join(dir, 'old.mp4')
+    const made = join(dir, 'made.mp4')
+    writeFileSync(old, Buffer.alloc(40))
+    writeFileSync(made, Buffer.alloc(100))
+    await evictCache(dir, 50, made)
+    expect(existsSync(old)).toBe(false)
+    expect(existsSync(made)).toBe(true)
+  })
+
+  it('counts films and rendered scores apart', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prism-convert-'))
+    const film = join(dir, 'film.mp4')
+    const score = join(dir, 'score.wav')
+    writeFileSync(film, Buffer.alloc(100))
+    writeFileSync(score, Buffer.alloc(100))
+    await evictCache(dir, 50, undefined, '.wav')
+    expect(existsSync(film)).toBe(true)
+    expect(existsSync(score)).toBe(false)
+  })
+
   it('is quiet about a folder that is not there', async () => {
     await expect(evictCache(join(tmpdir(), 'prism-no-such-convert'), 0)).resolves.toBeUndefined()
   })

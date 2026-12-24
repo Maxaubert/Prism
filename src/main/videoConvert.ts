@@ -122,12 +122,12 @@ interface Job {
 
 const jobs = new Map<string, Job>()
 
-/** Everything converted so far, oldest first. Async, like everything here
+/** Everything made so far of one kind (`.mp4` films, `.wav` scores), oldest first. Async, like everything here
  *  that touches the disk while the user works (owner, 2026-10-12, the 3.9 s
  *  tabs.json freeze: main never waits on the disk). */
-async function cached(dir: string): Promise<Array<{ path: string; mtimeMs: number; size: number }>> {
+async function cached(dir: string, ext: string): Promise<Array<{ path: string; mtimeMs: number; size: number }>> {
   try {
-    const names = (await readdir(dir)).filter((n) => n.endsWith('.mp4'))
+    const names = (await readdir(dir)).filter((n) => n.endsWith(ext))
     const files = await Promise.all(
       names.map(async (n) => {
         const p = join(dir, n)
@@ -141,12 +141,18 @@ async function cached(dir: string): Promise<Array<{ path: string; mtimeMs: numbe
   }
 }
 
-/** Keep the converted-video folder under a ceiling, dropping the oldest. */
-export async function evictCache(dir: string, maxBytes: number): Promise<void> {
-  const files = await cached(dir)
+/**
+ * Keep one kind of file in the converted folder under a ceiling, dropping the
+ * oldest. `keep` is the copy just made: it stays even when it is over the
+ * ceiling by itself, because a player is about to open it (as comic.ts does).
+ * Films and scores have a ceiling each, so opening a MIDI never drops a film.
+ */
+export async function evictCache(dir: string, maxBytes: number, keep?: string, ext = '.mp4'): Promise<void> {
+  const files = await cached(dir, ext)
   let total = files.reduce((n, f) => n + f.size, 0)
   for (const f of files) {
     if (total <= maxBytes) return
+    if (f.path === keep) continue
     try {
       await rm(f.path, { force: true })
       total -= f.size
@@ -237,7 +243,7 @@ export async function convertVideo(
             return
           }
           finished()
-          void evictCache(dir, CACHE_MAX)
+          void evictCache(dir, CACHE_MAX, out)
           resolve(out)
         } else {
           // A failure is swallowed: an EBUSY here used to throw out of the
