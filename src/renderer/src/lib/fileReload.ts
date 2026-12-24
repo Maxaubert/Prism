@@ -18,15 +18,11 @@
  * Pure: the decision is here, the reading and the dispatching are not.
  */
 
+import { isInside, parentDir, samePath } from '@shared/path'
+
 export interface Stamp {
   mtimeMs: number
   size: number
-}
-
-/** The folder part of a Windows or POSIX path, lowercased for comparison. */
-function dirKey(path: string): string {
-  const at = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'))
-  return (at < 0 ? path : path.slice(0, at)).toLowerCase()
 }
 
 /**
@@ -39,12 +35,12 @@ function dirKey(path: string): string {
  */
 export function touchesFile(path: string, change: { root: string; dirs: readonly string[] }): boolean {
   if (!path) return false
-  const own = dirKey(path)
-  const root = change.root.toLowerCase()
-  if (own === root || own.startsWith(`${root}\\`) || own.startsWith(`${root}/`)) {
-    if (change.dirs.some((d) => d.toLowerCase() === root)) return true
-  }
-  return change.dirs.some((d) => d.toLowerCase() === own)
+  // By @shared/path's rules: a file at a drive root has the parent "C:", and
+  // the watcher calls that folder "C:\" (2026-12-24).
+  const own = parentDir(path)
+  return change.dirs.some(
+    (d) => samePath(d, own) || (samePath(d, change.root) && isInside(change.root, own, { orEqual: true }))
+  )
 }
 
 /** Has the file actually moved on disk since we last looked? */
