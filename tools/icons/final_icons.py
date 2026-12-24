@@ -34,7 +34,6 @@ from round5 import g
 from round12 import (CHIP, INK, PX0, PX1, PY1, Kind, _spec, build, fold_points,
                      on_page, page_mask)
 from round12 import lines as doc_lines
-from round13 import clapper
 from round14 import GLYPHS as R14
 from round15 import _label_at, archive_layers, folder_zip, folder_zip_ink
 from round17 import quarter
@@ -521,7 +520,7 @@ def icon_for_ext(ext, size):
 
 
 #: Every extension that gets its own .ico and its own ProgID.
-ALL_EXTS = sorted(EXT_KIND)
+ALL_EXTS = sorted(e for e in EXT_KIND if e not in extmap.ICON_AS)
 
 
 if __name__ == "__main__":
