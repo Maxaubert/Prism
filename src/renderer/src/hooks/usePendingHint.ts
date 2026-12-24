@@ -21,7 +21,12 @@ export function usePendingHint(waitingKey: string | null, delay = SLOW_HINT_MS):
   useEffect(() => {
     if (waitingKey === null) return
     const timer = setTimeout(() => setSlowFor(waitingKey), delay)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      // Waiting for the same folder again later is a new wait, with its own
+      // 300 ms: a kept mark blanked the list at once.
+      setSlowFor(null)
+    }
   }, [waitingKey, delay])
   if (waitingKey === null) return 'none'
   return slowFor === waitingKey ? 'slow' : 'quiet'
