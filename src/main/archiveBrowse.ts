@@ -556,5 +556,3 @@ export function createArchiveBrowse(deps: ArchiveBrowseDeps) {
     }
   }
 }
-
-export type ArchiveBrowse = ReturnType<typeof createArchiveBrowse>

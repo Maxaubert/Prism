@@ -23,11 +23,6 @@ export function thumbWantCount(): number {
   return wants
 }
 
-/** For the e2e: queue and process counts. */
-export function thumbsEndpoint(): ThumbsEndpoint | null {
-  return endpoint
-}
-
 /**
  * The desktop's tile pictures (Stage 2 of the zoom grid, 2026-11-09): thin glue
  * to thumbsEndpoint.ts, where the wall and the queue are. Without a bundled

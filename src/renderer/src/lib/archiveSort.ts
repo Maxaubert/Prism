@@ -10,7 +10,6 @@ import { typeLabel } from './typeLabel'
 
 /** The columns the panel's header offers; the Explorer's keys. */
 export const ARCHIVE_SORT_KEYS = ['name', 'type', 'size', 'packed', 'modified'] as const
-export type ArchiveSortKey = (typeof ARCHIVE_SORT_KEYS)[number]
 
 /** Name ascending, folders first: what the panel showed before it could sort. */
 export const ARCHIVE_DEFAULT_SORT: BrowseSort = { key: 'name', direction: 'asc' }
