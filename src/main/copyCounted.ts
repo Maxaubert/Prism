@@ -2,6 +2,7 @@ import { lstat, mkdir, readdir, readlink, rm, stat, symlink, userFs, utimes } fr
 import { pipeline } from 'node:stream/promises'
 import { Transform } from 'node:stream'
 import { join } from 'node:path'
+import { readWebMark, writeWebMark } from './webMark'
 
 /**
  * COPY A FILE OR A WHOLE FOLDER, COUNTED AND STOPPABLE (out of pasteCopy,
@@ -67,6 +68,7 @@ export async function copyCounted(
   const signal = opts.signal ? { signal: opts.signal } : {}
   if (slowMs > 0) await pipeline(reader, slowed(), writer, signal)
   else await pipeline(reader, writer, signal)
+  await writeWebMark(target, await readWebMark(src))
   if (opts.keep) await utimes(target, st.atime, st.mtime).catch(() => {})
 }
 

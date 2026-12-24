@@ -1560,7 +1560,9 @@ open of the `other` kind goes to Windows through the existing open route (`CALL.
 `shell.openPath`, inside `insideDesktop`), so SmartScreen and UAC answer as they do in File
 Explorer, and the list stays where it is. Deliberate means a double-click, Enter, the menu's Open, a
 path typed in the address field, a search hit picked, a double-click or Enter on a pin, and the Open
-button on the card. `openDeliberately` in `useFolderBrowsing` is the one door.
+button on the card. `openDeliberately` in `useFolderBrowsing` is the one door. A file Prism copies,
+saves or takes out of an archive keeps the download record of the one it came from, as File
+Explorer's does (`webMark.ts`, and 7-Zip's `-snz`; `webMark.test.ts`, `sevenZip.real.test.ts`).
 
 **ONLY A DELIBERATE OPEN STARTS ANYTHING.** Selecting a row, arrowing past it, the preview pane, the
 preview window, a walk in full view and one click on a pin never do: they go through `openFile`,

@@ -21,6 +21,7 @@ import {
   type ZipEntryLike
 } from './zipShared'
 import { exists } from './fsUtil'
+import { readWebMark, writeWebMark } from './webMark'
 import { ZIP_WRITE_MAX } from '@shared/archiveLimits'
 import type { ArchiveEncryption, ArchiveMoveResult } from '@shared/ipcTypes'
 
@@ -63,15 +64,6 @@ export function listArchive(zipPath: string): Promise<ArchiveEntry[]> {
   return zip().read('listArchive', zipPath)
 }
 
-/** Extract one member to a fresh temp dir. */
-export function extractMember(
-  zipPath: string,
-  entryPath: string,
-  password?: string
-): Promise<{ ok: true; path: string } | { ok: false; reason: MemberFail }> {
-  return zip().read('extractMember', zipPath, entryPath, password)
-}
-
 /** Rename one FILE member in place (same folder, new name). Rewriting stores
  *  the member decrypted, so an encrypted one needs its password here too. */
 export function renameMember(
@@ -107,11 +99,6 @@ export function archiveStat(zipPath: string): Promise<ArchiveStat | null> {
   return zip().read('archiveStat', zipPath)
 }
 
-/** True when any member is password protected (add and move refuse those). */
-export function hasEncrypted(zipPath: string): Promise<boolean> {
-  return zip().read('hasEncrypted', zipPath)
-}
-
 /** Put real files and folders INTO the zip, under `destFolder` ('' is the
  *  root). A taken name comes back as a clash and nothing is written, unless
  *  `keepBoth` renames the arrivals instead. */
@@ -138,9 +125,9 @@ export function moveMembers(
 }
 
 /** Resolves once every edit of `zipPath` asked for so far has settled (no
- *  worker started yet means there is none). adm-zip's writeZip is not atomic,
- *  so a reader on main (the Explorer's listing, a member unpacked, an
- *  extraction out) waits here rather than parse a half-written container. */
+ *  worker started yet means there is none), so a reader on main (the
+ *  Explorer's listing, a member unpacked, an extraction out) sees the archive
+ *  as the edits left it, not as it was before them. */
 export const editsSettled = (zipPath: string): Promise<void> =>
   client?.settled(zipPath) ?? Promise.resolve()
 
@@ -185,7 +172,9 @@ export async function unpackMember(
     const like = entry as unknown as ZipEntryLike
     if (like.header.method === AES_METHOD) {
       if (!password) return { ok: false, reason: 'password' }
-      return sevenExtract(zipPath, entryPath, password, destDir)
+      const r = await sevenExtract(zipPath, entryPath, password, destDir)
+      if (r.ok) await writeWebMark(r.path, await readWebMark(zipPath))
+      return r
     }
     let data: Buffer
     try {
@@ -198,6 +187,7 @@ export async function unpackMember(
     if (!validMemberName(name)) return { ok: false, reason: 'failed' }
     const out = join(destDir, name)
     await writeFile(out, data)
+    await writeWebMark(out, await readWebMark(zipPath))
     return { ok: true, path: out }
   } catch {
     return { ok: false, reason: 'failed' }
@@ -299,7 +289,23 @@ export async function extractTo(
     const wanted = entryPaths.map(norm)
     const hitOf = (p: string): string | undefined =>
       wanted.find((w) => p === w || p.startsWith(w + '/'))
-    const members = zip.getEntries().filter((e) => !e.isDirectory && hitOf(norm(e.entryName)) !== undefined)
+    const hits = zip.getEntries().filter((e) => hitOf(norm(e.entryName)) !== undefined)
+    const members = hits.filter((e) => !e.isDirectory)
+    /** Where a member lands: its path below what was asked for, and on disk.
+     *  Zip Slip: a member can be named anything at all, so the only safe test
+     *  is where the write would actually LAND. Absolute names, drive letters
+     *  and any ".." that survives resolution are dropped, not sanitised. */
+    const landing = (p: string): { rel: string; target: string } | null => {
+      const hit = hitOf(p) as string
+      const parent = hit.includes('/') ? hit.slice(0, hit.lastIndexOf('/')) : ''
+      const rel = parent ? p.slice(parent.length + 1) : p
+      if (!rel || isAbsolute(rel) || /^[a-z]:/i.test(rel)) return null
+      const target = resolve(base, ...rel.split('/'))
+      const inside = relative(base, target)
+      if (!inside || inside.split(sep).includes('..') || isAbsolute(inside)) return null
+      return { rel, target }
+    }
+    const mark = await readWebMark(zipPath)
     let written = 0
     /** Each top-level arrival as written (#70, for the landing marks): a
      *  file under its free name, a folder once however many land in it. */
@@ -310,22 +316,10 @@ export async function extractTo(
         return { ok: false, reason: 'cancelled' }
       }
       const p = norm(e.entryName)
-      const hit = hitOf(p) as string
-      const parent = hit.includes('/') ? hit.slice(0, hit.lastIndexOf('/')) : ''
-      const rel = parent ? p.slice(parent.length + 1) : p
-      // Zip Slip: a member can be named anything at all, so the only safe test
-      // is where the write would actually LAND. Absolute names, drive letters
-      // and any ".." that survives resolution are dropped, not sanitised.
-      if (!rel || isAbsolute(rel) || /^[a-z]:/i.test(rel)) continue
-      let target = resolve(base, ...rel.split('/'))
-      const inside = relative(base, target)
-      if (
-        !inside ||
-        inside.startsWith('..') ||
-        inside.split(sep).includes('..') ||
-        isAbsolute(inside)
-      )
-        continue
+      const at = landing(p)
+      if (!at) continue
+      const { rel } = at
+      let { target } = at
       // Never overwrite what is already there: an extraction is a copy out,
       // and a member sharing a name with the user's own file must not destroy
       // it. "name (2)" is the same answer the folder verbs give.
@@ -359,6 +353,7 @@ export async function extractTo(
       // is still one this call created.
       made.file(target)
       await writeFile(target, data)
+      await writeWebMark(target, mark)
       written += 1
       const top = rel.split('/')[0]
       if (!landed.has(top)) landed.set(top, rel.includes('/') ? resolve(base, top) : target)
@@ -367,6 +362,15 @@ export async function extractTo(
     if (watch?.cancelled?.()) {
       await made.undo()
       return { ok: false, reason: 'cancelled' }
+    }
+    // The folders the archive names itself, last: an empty one has no file to
+    // bring it along, and a member that fails above must leave none behind.
+    for (const e of hits) {
+      const at = e.isDirectory ? landing(norm(e.entryName)) : null
+      if (!at) continue
+      await made.mkdir(at.target)
+      const top = at.rel.split('/')[0]
+      if (!landed.has(top)) landed.set(top, resolve(base, top))
     }
     return { ok: true, written, paths: [...landed.values()] }
   } catch {
