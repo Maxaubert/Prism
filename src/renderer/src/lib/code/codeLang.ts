@@ -140,7 +140,7 @@ const BY_EXT: Record<string, CodeLang> = {
   '.json': JSON_, '.jsonc': JSONC, '.json5': JSON5, '.ipynb': JSON_,
   '.css': CSS, '.scss': SCSS, '.sass': SASS, '.less': LESS, '.styl': STYLUS,
   '.html': HTML, '.xhtml': HTML, '.svelte': HTML, '.astro': HTML, '.vue': VUE,
-  '.xml': XML, '.svg': XML, '.svgz': XML,
+  '.xml': XML, '.svg': XML,
   '.py': PYTHON, '.pyw': PYTHON,
   '.md': MARKDOWN, '.markdown': MARKDOWN, '.mdown': MARKDOWN, '.mkd': MARKDOWN, '.mkdn': MARKDOWN,
   '.rst': MARKDOWN, '.adoc': MARKDOWN,

@@ -16,6 +16,11 @@ describe('fileKind', () => {
       expect(fileKind(ext), ext).toBe('text')
   })
 
+  it('never opens a compressed file as text, which a save would destroy', () => {
+    expect(fileKind('.svgz')).toBe('other')
+    expect(fileKind('.svg')).toBe('image')
+  })
+
   it('is case-insensitive about extensions', () => {
     expect(fileKind('.PY')).toBe('text')
     expect(fileKind('.Rs')).toBe('text')
