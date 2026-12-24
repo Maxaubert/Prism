@@ -141,16 +141,17 @@ export function hlsArgs(o: {
   if (plan.tonemap) filter = gpu ? TONEMAP_GPU(plan.height, portrait) : TONEMAP_CPU(plan.height, portrait)
   else if (gpu && !turned) filter = `scale_cuda=${plan.height ? (portrait ? `${plan.height}:-2` : `-2:${plan.height}`) : 'iw:ih'}:format=nv12`
   else filter = `${plan.height ? `${scaleTo(plan.height, portrait)},` : ''}format=yuv420p`
+  // V, not v: the film, never a cover that comes before it (readProbe skips covers too).
   const video: string[] = plan.audioOnly
     ? ['-vn']
     : plan.copyVideo
       ? // `hvc1`, not the muxer's default `hev1`: same bytes, and Safari
         // plays one and refuses the other, which on an iPhone is the whole
         // copy path (an HEVC film it can play natively) with no picture.
-        ['-map', '0:v:0', '-c:v', 'copy', ...(plan.hevcCopy ? ['-tag:v', 'hvc1'] : [])]
+        ['-map', '0:V:0', '-c:v', 'copy', ...(plan.hevcCopy ? ['-tag:v', 'hvc1'] : [])]
       : [
           '-map',
-          '0:v:0',
+          '0:V:0',
           '-vf',
           filter,
           ...(gpu

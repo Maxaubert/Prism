@@ -75,7 +75,8 @@ export function convertArgs(file: string, out: string, plan: ConvertPlan): strin
     '-nostdin',
     '-y',
     ...inputArgs(file),
-    '-map', '0:v:0',
+    // V, not v: the film, never a cover that comes before it (readProbe skips covers too).
+    '-map', '0:V:0',
     ...(plan.copyVideo
       ? ['-c:v', 'copy']
       : // libopenh264, since the bundled build is LGPL and has no x264. The

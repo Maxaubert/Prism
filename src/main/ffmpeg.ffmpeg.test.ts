@@ -14,7 +14,7 @@ import type { PlayPlan } from './phone/decide'
 vi.mock('./spawnWorker', () => ({ execFile: nodeExecFile }))
 
 const { BYTES_PER_SEC, probeMedia, sidecarArgs, sidecarSize, wavHeader, WAV_HEADER_BYTES } = await import('./ffmpeg')
-const { planConversion } = await import('./videoConvert')
+const { convertArgs, planConversion } = await import('./videoConvert')
 const { hlsArgs } = await import('./phone/hls')
 
 const VENDOR = resolve(__dirname, '../../vendor/ffmpeg')
@@ -50,6 +50,40 @@ describe.skipIf(!HAS)('with the bundled ffmpeg', () => {
     const film = join(dir, 'film.mp4')
     ff('-f', 'lavfi', '-i', 'testsrc=duration=1:size=160x120:rate=10', '-i', cover, '-map', '0', '-map', '1', '-c:v:0', 'libopenh264', '-c:v:1', 'mjpeg', '-disposition:v:1', 'attached_pic', film)
     expect((await probeMedia(FFPROBE, film))?.videoCodec).toBe('h264')
+  }, 60_000)
+
+  it('a cover stored before the film is left alone: the film is what is converted and sent', async () => {
+    const cover = join(dir, 'c.png')
+    ff('-f', 'lavfi', '-i', 'testsrc=size=96x96', '-frames:v', '1', cover)
+    const made = join(dir, 'made.mp4')
+    ff('-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=10', '-i', cover, '-map', '0', '-map', '1', '-c:v:0', 'libopenh264', '-c:v:1', 'mjpeg', '-disposition:v:1', 'attached_pic', made)
+    // Move `udta` (the cover) ahead of the film's `trak` inside `moov`.
+    const b = readFileSync(made)
+    const boxes = (from: number, to: number): Array<{ type: string; at: number; end: number }> => {
+      const out = []
+      for (let at = from; at < to; at += b.readUInt32BE(at)) out.push({ type: b.toString('latin1', at + 4, at + 8), at, end: at + b.readUInt32BE(at) })
+      return out
+    }
+    const moov = boxes(0, b.length).find((x) => x.type === 'moov')!
+    const inner = boxes(moov.at + 8, moov.end).sort((x, y) => Number(y.type === 'udta') - Number(x.type === 'udta'))
+    const film = join(dir, 'cover-first.mp4')
+    writeFileSync(film, Buffer.concat([b.subarray(0, moov.at + 8), ...inner.map((x) => b.subarray(x.at, x.end)), b.subarray(moov.end)]))
+    const codecs = (f: string): string =>
+      run(FFPROBE, ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', f]).toString().trim().split(/\s+/).join(' ')
+    expect(codecs(film)).toBe('mjpeg h264')
+    const info = await probeMedia(FFPROBE, film)
+    expect(info?.videoCodec).toBe('h264')
+
+    const out = join(dir, 'converted.mp4')
+    run(FFMPEG, convertArgs(film, out, { needed: true, copyVideo: true, copyAudio: false, reason: 'container' }))
+    expect(codecs(out)).toBe('h264')
+    const outDir = join(dir, 'hls-cover')
+    mkdirSync(outDir)
+    const plan: PlayPlan & { mode: 'hls' } = {
+      mode: 'hls', copyVideo: true, copyAudio: false, tonemap: false, height: null, audioOnly: false, hevcCopy: false
+    }
+    run(FFMPEG, hlsArgs({ ffmpeg: FFMPEG, file: film, plan, startSegment: 0, outDir, encoder: { video: 'openh264' }, audioIndex: null }))
+    expect(codecs(join(outDir, 'init.mp4'))).toBe('h264')
   }, 60_000)
 
   it('sound that starts two seconds in is decoded two seconds in, from wherever the range starts', () => {
