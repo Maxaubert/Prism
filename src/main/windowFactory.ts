@@ -14,6 +14,7 @@ import { releaseTab } from './ipc/browse'
 import { stopTailsOf } from './fileTail'
 import type { MainState } from './mainState'
 import { createOpenQueue } from './openQueue'
+import { isOwnPage, ownPageUrl } from './ownPage'
 import { createPreviewWindows } from './previewWindow'
 import { pageSortLocale } from './sortLocale'
 import { createSpareIdle } from './spareIdle'
@@ -175,7 +176,11 @@ export function createWindowFactory(
       backgroundColor: themeGround(),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
-        sandbox: false,
+        // Chromium's own sandbox around the page that shows the user's files.
+        // The preload keeps to what a sandboxed one has and is one bundled file
+        // (preload/sandbox.test.ts). The preview window is made with the same
+        // value (previewWindow.ts).
+        sandbox: true,
         /* Never throttled (2026-08-27). Chromium takes a window nobody can see
          * down to about a frame a second, and with it goes the media: a film
          * paused the instant another window covered Prism. It was right for a
@@ -477,16 +482,25 @@ export function createWindowFactory(
     // Its preview window goes with the page that draws it.
     win.webContents.on('render-process-gone', () => previewWindows.ownerGone(win))
     // A page cannot navigate the window away from the app either: the renderer
-    // is Prism's own UI and nothing in it is a browser.
+    // is Prism's own UI and nothing in it is a browser. Its own page only
+    // (ownPage.ts): no other file, whatever folder it is in.
+    const indexPage = join(__dirname, '../renderer/index.html')
+    const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
     win.webContents.on('will-navigate', (e, url) => {
-      const dev = process.env['ELECTRON_RENDERER_URL']
-      if (dev && url.startsWith(dev)) return
-      if (url.startsWith('file://')) return
+      if (isOwnPage(url, indexPage, devUrl)) return
       e.preventDefault()
       if (/^https?:\/\//i.test(url)) openLink(url)
     })
 
-    win.webContents.on('did-start-loading', () => {
+    // A NEW PAGE STARTS: what the old one held is over. The page itself, not a
+    // frame inside it: a document preview's iframe loading is no reason to
+    // abandon a restore. And only for a navigation that happens: Chromium says
+    // a refused one started too (measured, Electron 45: did-start-loading and
+    // did-start-navigation both come before will-navigate), and a window whose
+    // page stays must keep its state, or files opened later wait for ever.
+    win.webContents.on('did-start-navigation', (details) => {
+      if (!details.isMainFrame || details.isSameDocument) return
+      if (!isOwnPage(details.url, indexPage, devUrl)) return
       rec.restoreStarted = false
       rec.restored = false
       // Its strip comes back when the new page reports it.
@@ -494,11 +508,6 @@ export function createWindowFactory(
       // This window's Win+E requests wait for its new page (a cold start's
       // lands in the first window, one while Prism runs in its own).
       if (winEHost) winERequests.reload(winEHost)
-    })
-    // The page itself, not a frame inside it: a document preview's iframe
-    // loading is no reason to abandon a restore.
-    win.webContents.on('did-start-navigation', (details) => {
-      if (!details.isMainFrame || details.isSameDocument) return
       rec.gen += 1
       previewWindows.ownerGone(win)
       // A source page reloading mid-tear can no longer end it (step 3): the
@@ -510,9 +519,7 @@ export function createWindowFactory(
     // first window's from the process's argv (a later window never reads it),
     // a window opened for a request while Prism runs from that request.
     if ((first && winERequest(process.argv)) || rec.winE || options.showNow) showWindow()
-    const devUrl = process.env['ELECTRON_RENDERER_URL']
-    if (devUrl) void win.loadURL(devUrl)
-    else void win.loadFile(join(__dirname, '../renderer/index.html'))
+    void win.loadURL(devUrl || ownPageUrl(indexPage))
 
     // Rebuild last session's strip, then deliver whatever the app was launched
     // with. Order matters: the launch file goes through the same arriving-file

@@ -90,6 +90,14 @@ import type {
 // through `@shared/channels` and every answer typed from `@shared/ipcTypes`
 // (or its feature file), so main and this file cannot drift apart.
 
+/** Whether these bytes are a picture to the decoder the clipboard write uses.
+ *  A plain byte array: the sandbox has no Node buffers (measured, Electron 45:
+ *  it answers as main does, on a 200 megapixel picture too). */
+function decodes(png: ArrayBuffer): boolean {
+  const bytes = new Uint8Array(png) as Parameters<typeof nativeImage.createFromBuffer>[0]
+  return !nativeImage.createFromBuffer(bytes).isEmpty()
+}
+
 type PushChannel = (typeof PUSH)[keyof typeof PUSH]
 type CallChannel = (typeof CALL)[keyof typeof CALL]
 
@@ -471,7 +479,7 @@ const api = {
    * without a word.
    */
   copyImageToClipboard: async (png: ArrayBuffer): Promise<boolean> =>
-    !nativeImage.createFromBuffer(Buffer.from(png)).isEmpty() && ipcRenderer.invoke(CALL.imageCopyClip, png),
+    decodes(png) && ipcRenderer.invoke(CALL.imageCopyClip, png),
   /**
    * Save the picture as an ordinary PNG or JPEG. Main asks where, and that
    * dialog is the consent that lets it land outside every root. The dialog

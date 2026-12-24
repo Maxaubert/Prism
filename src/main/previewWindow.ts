@@ -238,10 +238,10 @@ export function createPreviewWindows<W extends PreviewWin>(
         backgroundColor: deps.ground(),
         opacity: 0,
         title: 'Preview',
-        // Like its owner's page (windowFactory). Since Electron 45 a child that
-        // is not gets a process of its own, `window.open` answers null, and the
-        // page has nothing to draw into.
-        webPreferences: { sandbox: false },
+        // Like its owner's page (windowFactory), and always the same as it.
+        // Since Electron 45 a child that differs gets a process of its own,
+        // `window.open` answers null, and the page has nothing to draw into.
+        webPreferences: { sandbox: true },
         ...(deps.e2e ? { focusable: false } : {})
       }
     },

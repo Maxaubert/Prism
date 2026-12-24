@@ -218,11 +218,23 @@ changing a feature: each entry records what the owner decided, why, and what hol
   `clipboard.has('text/uri-list')`, and a file copy's PowerShell write waits for Prism's look at the clipboard
   as it was (`ownClipboard.test.ts`, `clipCopy.test.ts`). The e2e `realClipboard` holds those calls against the
   real Windows clipboard on a window station of its own, never the owner's. (2) Screen capture is asked for as
-  `display-capture`, refused like `media`. (3) A `window.open` child of the page needs `sandbox: false` to share
+  `display-capture`, refused like `media`. (3) A `window.open` child of the page needs the page's own `sandbox` value to share
   its process, or the preview window cannot open (`previewWindow.test.ts`). (4) `contentTracing` writes Perfetto
   only: a lag's trace is `lag-<time>.pftrace`, and the e2e `diagLog` reads it (`tools/lib/perfettoTrace.mjs`). Found with it: the
   recording had never been a ring buffer (`record_mode` is the key, not the documented `recording_mode`), so it
   stopped when its 2 MB were first full and no later freeze was in it; it is one now.
+- **The page runs in Chromium's sandbox** (audit #148, 2026-12-24): `sandbox: true` on the window and on its
+  preview window, always the same value on both, or the preview window cannot open. The preload has no Node there
+  (no `Buffer`), so Copy image hands its check a plain byte array. Held by `previewWindow.test.ts`,
+  `src/preload/sandbox.test.ts` and the e2e `pageWalls` (the process as Windows runs it).
+- **A window goes to its own page only** (audit #223, 2026-12-24): `src/main/ownPage.ts`, index.html on disk or the
+  dev server's in an unpacked run. Chromium reports a refused navigation as started, so only a navigation to that
+  page resets the window's state. Held by `ownPage.test.ts` and the e2e `pageWalls`.
+- **The packed app's fuses** (audit #281, 2026-12-24): `electronFuses` in `electron-builder.yml`. Prism.exe does not
+  run as Node, takes no Node options or debugger, and loads only the app.asar it was built with. So Playwright cannot
+  drive an installed Prism (the e2e drives `out/`). Main's own lag
+  profiler and workers are untouched. Held by `packedFuses.test.ts`; read a packed one with
+  `npx @electron/fuses read --app dist/win-unpacked/Prism.exe`.
 - **7-Zip 26.06** (audit #24): the bundled `7z.exe` moved from 25.00 to 26.06, which has the fix for
   CVE-2025-55188 (an archive link written outside the extraction folder). The MSI is pinned by its SHA-256 in
   `tools/fetch-7zip.mjs`. Held by `src/main/sevenZipPin.test.ts`.
