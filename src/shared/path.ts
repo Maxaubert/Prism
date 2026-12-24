@@ -124,7 +124,24 @@ export function volumeOf(p: string): string {
  * (23.3ms against 0.5ms sorting System32, 2026-08-31). Default sensitivity:
  * names that differ only by case or accent still get a fixed order.
  */
-const collator = new Intl.Collator(undefined, { numeric: true })
+const collator = nameCollator()
+
+/**
+ * In Windows' own language, in main and in the page alike. A page's default is
+ * Chromium's, which is English for every language whose pack Prism does not ship
+ * (2026-12-24, `electronLanguages`), and a Swedish or Danish list would then sort
+ * its å under a. Main says the locale to the page (`window.prism.sortLocale`);
+ * main itself and the phone page have none and use their own default.
+ */
+function nameCollator(): Intl.Collator {
+  const { prism } = globalThis as { prism?: { sortLocale?: string } }
+  try {
+    return new Intl.Collator(prism?.sortLocale || undefined, { numeric: true })
+  } catch {
+    // Windows has names Intl refuses, such as `es-ES_tradnl`.
+    return new Intl.Collator(undefined, { numeric: true })
+  }
+}
 
 /** Natural order of two strings. */
 export const naturalCompare = (a: string, b: string): number => collator.compare(a, b)

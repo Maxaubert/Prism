@@ -26,6 +26,12 @@ files:
   - '!**/node_modules/underscore/{underscore.js,underscore-min.*,underscore-esm*,underscore-umd*,underscore-node.mjs*,*.map}'
   - '!**/node_modules/libheif-js/libheif/**'
   - '!**/node_modules/libheif-js/libheif-wasm/{libheif.js,libheif.wasm,libheif-bundle.mjs}'
+# Chromium's own words and formats, 55 languages at about 1 MB each (2026-12-24).
+# The app is in English; nb keeps a Norwegian Windows on Norwegian formats. The
+# order of names follows Windows in every language (shared/path.ts).
+electronLanguages:
+  - en-US
+  - nb
 # No native module is rebuilt at package time (2026-10-26: node-pty went with the
 # terminal). Prism's own addon, native/sweep, is built from source by
 # `npm run build:sweep`; left on, the default @electron/rebuild would insist

@@ -192,6 +192,9 @@ export function createWindowFactory(
           // The window's key: the prefix of every tab id its page mints, so
           // ids are unique across windows (2026-10-29, sessionIds.ts).
           `--prism-window=${key}`,
+          // Windows' own locale, for the order of names (shared/path.ts): the
+          // page's is English for a language whose Chromium pack is left out.
+          `--prism-locale=${app.getSystemLocale()}`,
           // The page's clipboard is main's in-memory one under --e2e (#356);
           // the preload learns it here, since the renderer's argv is its own.
           ...(E2E ? ['--prism-e2e'] : [])

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   pastedPath,
   baseName,
@@ -200,6 +200,26 @@ describe('pastedPath (owner, 2026-11-09)', () => {
     expect(pastedPath('C:\\a\\x.md')).toBe('C:\\a\\x.md')
     expect(pastedPath('C:\\')).toBe('C:\\')
     expect(pastedPath('some/words')).toBe('some/words')
+  })
+})
+
+describe('the language names are sorted in', () => {
+  const names = ['zebra', 'ål', 'apple']
+  const sortedIn = async (sortLocale: string): Promise<string[]> => {
+    vi.resetModules()
+    vi.stubGlobal('prism', { sortLocale })
+    const { naturalCompare: compare } = await import('./path')
+    return [...names].sort(compare)
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is the one main says Windows uses, not the page default', async () => {
+    expect(await sortedIn('nb-NO')).toEqual(['apple', 'zebra', 'ål'])
+    expect(await sortedIn('sv-SE')).toEqual(['apple', 'zebra', 'ål'])
+    expect(await sortedIn('en-GB')).toEqual(['ål', 'apple', 'zebra'])
+  })
+  it('falls back to the default for a name Intl refuses', async () => {
+    expect(await sortedIn('es-ES_tradnl')).toHaveLength(3)
   })
 })
 
