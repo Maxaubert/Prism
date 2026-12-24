@@ -11,6 +11,7 @@ import { preloadImage } from '../lib/imageLoader'
 import { neighbourImages } from '../lib/warmNeighbours'
 import { isExplorerTab, type Tab } from '../lib/tabs/tabs'
 import { sortFilesOnce, useSort } from '../lib/prefs/sortPrefs'
+import { browseLocation } from '../lib/browse'
 import { carriesOn, heldPaused, intendToPlay } from '../lib/playState'
 import type { StepDir } from '../lib/slideshow'
 import type { useFolderBrowsing } from './useFolderBrowsing'
@@ -173,9 +174,12 @@ export function useAppSelection({
       // to its end was not paused by anyone (#491).
       if (file && carriesOn(window.prism.mediaUrl(file.path)))
         intendToPlay(window.prism.mediaUrl(next.path))
-      show(next)
+      // Autoplay is nobody's click: rows marked while the film ran (#263) are
+      // the user's, and the row follows only while it still names this film.
+      if (file && browseLocation(active.browse).selected === file.path) show(next)
+      else setRawIndex(active.files.indexOf(next))
     },
-    [active, file, sameKindIndex, show, view]
+    [active, file, sameKindIndex, setRawIndex, show, view]
   )
   const advanceSameKind = useCallback(() => stepSameKind(1), [stepSameKind])
 

@@ -17,10 +17,11 @@ const file = (name: string, kind: ViewerFile['kind']): ViewerFile => ({
 })
 const files = [file('a.mp4', 'video'), file('b.txt', 'text'), file('c.mp4', 'video')]
 
-async function at(surface: 'folder' | 'viewer', preview: boolean, listed = files) {
+async function at(surface: 'folder' | 'viewer', preview: boolean, listed = files, selected = files[0].path) {
   vi.stubGlobal('window', fakeWindow({ mediaUrl: (p: string) => `fsmedia://${p}` }))
   const browse = newBrowse('C:\\f', surface)
   browse.preview = preview
+  browse.history[0].selected = selected
   const active = newTab({ root: 'C:\\f', files, index: 0, browse }, 't')
   const select = vi.fn()
   const setRawIndex = vi.fn()
@@ -43,6 +44,12 @@ describe('the next file of the same kind', () => {
     h.now().advanceSameKind()
     expect(select).toHaveBeenCalledWith('C:\\f\\c.mp4', false, false)
     expect(setRawIndex).not.toHaveBeenCalled()
+  })
+  it('leaves rows marked while the film ran alone', async () => {
+    const { h, select, setRawIndex } = await at('folder', true, files, files[1].path)
+    h.now().advanceSameKind()
+    expect(select).not.toHaveBeenCalled()
+    expect(setRawIndex).toHaveBeenCalledWith(2)
   })
   it('steps the viewer itself in full view, with the pane shut, or for a file the list does not hold', async () => {
     for (const [surface, preview, listed] of [
