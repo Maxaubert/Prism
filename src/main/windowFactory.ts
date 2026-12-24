@@ -175,7 +175,11 @@ export function createWindowFactory(
       backgroundColor: themeGround(),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
-        sandbox: false,
+        // Chromium's own sandbox around the page that shows the user's files.
+        // The preload keeps to what a sandboxed one has and is one bundled file
+        // (preload/sandbox.test.ts). The preview window is made with the same
+        // value (previewWindow.ts).
+        sandbox: true,
         /* Never throttled (2026-08-27). Chromium takes a window nobody can see
          * down to about a frame a second, and with it goes the media: a film
          * paused the instant another window covered Prism. It was right for a

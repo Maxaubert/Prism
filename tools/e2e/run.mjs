@@ -23476,11 +23476,21 @@ async function pageWallsScenario(fixtures) {
   seedPreferences(profile, { 'prism.onboarded': '1', 'prism.sidebar': '1', 'prism.newtab.mode': 'folder', 'prism.newtab.folder': dir, 'prism.preview.opens': 'window' })
   const { app, win } = await launchProbed({ profile, env: NO_INDEX, tabs: { active: 0, tabs: [explorerTab('walls-explorer', dir)] } })
   try {
+    // The page's process as Windows runs it, not only as the options say.
+    const renderers = () =>
+      app.evaluate(({ app: a, BrowserWindow }) => {
+        const pids = new Set(BrowserWindow.getAllWindows().map((w) => w.webContents.getOSProcessId()))
+        return a.getAppMetrics().filter((m) => pids.has(m.pid)).map((m) => m.sandboxed)
+      })
+    const before = await renderers()
+    ok(before.length > 0 && before.every((s) => s === true), `every window's page runs in the sandbox (${JSON.stringify(before)})`)
     await listRow(win, 'notes.txt').click()
     await listRow(win, 'notes.txt').focus()
     await win.keyboard.press('Space')
     const inside = () => win.evaluate(() => window.__prismPreviewWindow?.document.querySelector('[data-preview-window-body]')?.textContent ?? '').catch(() => '')
     ok(await until(async () => (await inside()).includes('the notes'), 8000), 'the preview window shows the file')
+    const withPreview = await renderers()
+    ok(withPreview.length === before.length && withPreview.every((s) => s === true), `and the preview window shares it (${JSON.stringify(withPreview)})`)
     // A page that left would lose the mark.
     const stays = async (href) => {
       await win.evaluate((h) => {

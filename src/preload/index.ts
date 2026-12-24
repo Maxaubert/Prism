@@ -10,7 +10,7 @@ import type {
   BrowseShortcut,
   SavedBrowse
 } from '@shared/browse'
-import { contextBridge, ipcRenderer, nativeImage, webUtils } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 /** Started by the e2e harness (#356: its clipboard is main's fake). Main
  *  passes --prism-e2e through additionalArguments: the renderer has its own argv. */
@@ -89,6 +89,21 @@ import type {
 // `mediaUrl` + the open payload, nothing app-specific. Every channel is named
 // through `@shared/channels` and every answer typed from `@shared/ipcTypes`
 // (or its feature file), so main and this file cannot drift apart.
+
+/** The page's own decoder (this project's types are Node's, which lack it). */
+declare const createImageBitmap: (image: Blob) => Promise<{ close(): void }>
+
+/** Whether these bytes are a picture. Decoded by the page's process, off its
+ *  thread and off main's; the sandbox has no Node `Buffer` for nativeImage. */
+async function decodes(png: ArrayBuffer): Promise<boolean> {
+  try {
+    const bitmap = await createImageBitmap(new Blob([png]))
+    bitmap.close()
+    return true
+  } catch {
+    return false
+  }
+}
 
 type PushChannel = (typeof PUSH)[keyof typeof PUSH]
 type CallChannel = (typeof CALL)[keyof typeof CALL]
@@ -471,7 +486,7 @@ const api = {
    * without a word.
    */
   copyImageToClipboard: async (png: ArrayBuffer): Promise<boolean> =>
-    !nativeImage.createFromBuffer(Buffer.from(png)).isEmpty() && ipcRenderer.invoke(CALL.imageCopyClip, png),
+    (await decodes(png)) && ipcRenderer.invoke(CALL.imageCopyClip, png),
   /**
    * Save the picture as an ordinary PNG or JPEG. Main asks where, and that
    * dialog is the consent that lets it land outside every root. The dialog

@@ -194,7 +194,7 @@ changing a feature: each entry records what the owner decided, why, and what hol
   `clipboard.has('text/uri-list')`, and a file copy's PowerShell write waits for Prism's look at the clipboard
   as it was (`ownClipboard.test.ts`, `clipCopy.test.ts`). The e2e `realClipboard` holds those calls against the
   real Windows clipboard on a window station of its own, never the owner's. (2) Screen capture is asked for as
-  `display-capture`, refused like `media`. (3) A `window.open` child of the page needs `sandbox: false` to share
+  `display-capture`, refused like `media`. (3) A `window.open` child of the page needs the page's own `sandbox` value to share
   its process, or the preview window cannot open (`previewWindow.test.ts`). (4) `contentTracing` writes Perfetto
   only: a lag's trace is `lag-<time>.pftrace`, and the e2e `diagLog` reads it (`tools/lib/perfettoTrace.mjs`). Found with it: the
   recording had never been a ring buffer (`record_mode` is the key, not the documented `recording_mode`), so it
