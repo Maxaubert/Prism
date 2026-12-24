@@ -7,7 +7,6 @@ import { CALL } from '@shared/channels'
 import { startDiagnostics } from 'prism-term-core/main/diagnostics'
 import { LONG_WAIT_CHANNELS, OPAQUE_CHANNELS } from './diagChannels'
 
-
 // A renamed channel must not leave a stale long-wait entry behind (#322): the
 // new name would be timed again and the old one would excuse nothing.
 describe('the long-wait channels', () => {
@@ -62,6 +61,11 @@ describe('the channels logged by size only', () => {
     const carry = calls.filter((m) => /\bpassword\b/.test(m[2])).map((m) => CALL[m[1] as keyof typeof CALL])
     expect(carry.length).toBeGreaterThanOrEqual(9)
     expect([...carry, CALL.fileWrite].filter((ch) => !OPAQUE_CHANNELS.includes(ch))).toEqual([])
+  })
+
+  it('reach the log the app starts', () => {
+    const index = readFileSync(join(__dirname, 'index.ts'), 'utf8')
+    expect(index).toMatch(/startDiagnostics\(\{[\s\S]*?\n\s*opaqueChannels: OPAQUE_CHANNELS,/)
   })
 
   it('write a slow call down without its arguments', async () => {
