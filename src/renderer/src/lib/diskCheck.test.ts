@@ -1,5 +1,6 @@
+import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { checkOpenFile, type OpenFile } from './diskCheck'
+import { checkOpenFile, editorText, type OpenFile } from './diskCheck'
 import type { Stamp } from './fileReload'
 
 /** An editor on one file: `disk` is the file, `doc` what the editor shows. */
@@ -40,6 +41,11 @@ function editor(over: Partial<OpenFile> = {}) {
   return { s, file }
 }
 
+it('an untouched file reads as unedited, whatever its line endings', () => {
+  for (const raw of ['a\r\nb\r\n', 'a\nb', 'a\rb', 'a\r\nb\nc\r'])
+    expect(EditorState.create({ doc: raw }).doc.toString()).toBe(editorText(raw))
+})
+
 describe('a file that changed on disk', () => {
   it('is taken in silently when the editor is clean', async () => {
     const { s, file } = editor()
@@ -59,6 +65,16 @@ describe('a file that changed on disk', () => {
     s.during = () => (s.doc = 'mine, typed')
     await checkOpenFile(file, false)
     expect(s).toMatchObject({ doc: 'mine, typed', saved: 'mine', asked: 1 })
+  })
+
+  it('never brings the older text back over a save made while it was being read', async () => {
+    const { s, file } = editor()
+    s.during = () => {
+      s.doc = s.saved = 'mine, saved'
+      s.seen = { mtimeMs: 3, size: 11 }
+    }
+    await checkOpenFile(file, false)
+    expect(s).toMatchObject({ doc: 'mine, saved', asked: 0, seen: { mtimeMs: 3 } })
   })
 
   it('does nothing to another file opened while it is being read', async () => {

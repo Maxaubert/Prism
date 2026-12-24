@@ -1,5 +1,12 @@
 import { reloadAction, stampChanged, type Stamp } from './fileReload'
 
+/**
+ * A file's text as the editor gives it back: one \n per line, whatever the file
+ * has. Compared raw, every CRLF file looked edited, so a change on disk was a
+ * question where nothing was typed. Main puts the endings back on a save.
+ */
+export const editorText = (text: string): string => text.replace(/\r\n?/g, '\n')
+
 /** What the check needs from the editor that shows the file. Every one is asked
  *  again after a wait, since the editor lives on meanwhile. */
 export interface OpenFile {
@@ -35,12 +42,16 @@ export async function checkOpenFile(file: OpenFile, fullscreen: boolean): Promis
           fullscreen
         })
       : 'ignore'
+  const before = file.seen()
   let next = act()
   if (next === 'swap') {
     const text = await file.read()
     // Unreadable mid-write (a rename-into-place, a git checkout): leave
     // everything alone, the user's own text above all.
     if (text === null) return
+    // Saved, or taken in by another check, while this read ran: what was read
+    // may be the older text. The folder's next event looks again.
+    if (stampChanged(before, file.seen())) return
     next = act()
     if (next === 'swap') file.swap(text, now)
   }

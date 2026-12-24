@@ -34,7 +34,7 @@ import { lintFor } from '../lib/code/codeLint'
 import { prismCodeTheme } from '../lib/code/codeTheme'
 import { setWrapPref, useWrapPref, wrapPref, wrapsFor, type WrapPref } from '../lib/code/codePrefs'
 import { fileHistory, loadFile } from '../lib/code/fileHistory'
-import { checkOpenFile } from '../lib/diskCheck'
+import { checkOpenFile, editorText } from '../lib/diskCheck'
 import { touchesFile, type Stamp } from '../lib/fileReload'
 import { inNavSurface, isFormField } from '../lib/focusGuards'
 import { listenOn, ownDocument, useViewerWindows } from '../lib/ownWindow'
@@ -292,7 +292,7 @@ export function CodeView({
         at && !at.isFolder ? { path, at: { mtimeMs: at.mtimeMs, size: at.size } } : null
       asking.current = false
       const failedRead = 'error' in read ? read.error : null
-      const disk = 'text' in read ? read.text : ''
+      const disk = 'text' in read ? editorText(read.text) : ''
       setUnreadable(failedRead)
       setTailed((tailedRef.current = null))
       setFollowing(false)
@@ -396,7 +396,7 @@ export function CodeView({
       // disarm Ctrl+S on the user's own unsaved work.
       const read = async (): Promise<string | null> => {
         const r = await window.prism.readText(p)
-        return 'text' in r ? r.text : null
+        return 'text' in r ? editorText(r.text) : null
       }
       // `force` is the answer to the question, and also how a file comes BACK
       // from following: there is no `saved.current` then, and re-reading is
