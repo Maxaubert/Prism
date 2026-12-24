@@ -1,4 +1,4 @@
-import { join, resolve } from 'path'
+import { basename, join, resolve } from 'path'
 import { cpSync, createReadStream, existsSync } from 'fs'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
@@ -27,6 +27,10 @@ const CORE_TS = [
 // root under their full node_modules path on Windows, which 404s everything.
 const PDF_DIRS = ['cmaps', 'standard_fonts', 'wasm', 'iccs']
 
+/** The JavaScript engine pdf.js runs a PDF's own scripts in. Prism never turns
+ *  those on, so the engine and its licences stay out of the app. */
+const PDF_UNUSED = /quickjs/i
+
 function pdfSideData(): Plugin {
   let outDir = ''
   return {
@@ -53,7 +57,8 @@ function pdfSideData(): Plugin {
     closeBundle() {
       for (const dir of PDF_DIRS) {
         cpSync(resolve(`node_modules/pdfjs-dist/${dir}`), join(outDir, 'pdf', dir), {
-          recursive: true
+          recursive: true,
+          filter: (src) => !PDF_UNUSED.test(basename(src))
         })
       }
     }
