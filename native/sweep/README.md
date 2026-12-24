@@ -4,7 +4,7 @@ Prism's own N-API addon that draws the drag-select box (the sweep, `hooks/useSwe
 DirectComposition on Prism's own window, from the real cursor, every compositor frame. File
 Explorer draws its box the same way; Chromium's path from a pointer move to a painted DOM box is
 one to four frames longer. Design: `docs/superpowers/specs/2026-10-09-native-sweep-overlay-design.md`.
-Measurements: `C:\Users\Admin\Documents\Claude\research\prism\2026-10-09-native-sweep-spike.md`.
+The measurements behind it are from the spike of 2026-10-09 (notes not in this repo).
 
 | File | What it is |
 |---|---|

@@ -21,8 +21,7 @@ Spec and implementation plan together, for one approval.
 - HC before see-through, in each half.
 - Approved: "perfect, go ahead and build".
 
-Source of truth: `C:\Users\Admin\Documents\Claude\research\prism\2026-10-06-new-themes\` (approved
-mockup `index.html`, data `themes.json`, checks `check-themes.mjs`, rationale `themes.md`, screenshots
+Source of truth: the owner's design notes of 2026-10-06, not in this repo (approved mockup `index.html`, data `themes.json`, checks `check-themes.mjs`, rationale `themes.md`, screenshots
 `shots\b-*.png`). Colours are exactly those of `themes.json`.
 
 ## The set, in wall order

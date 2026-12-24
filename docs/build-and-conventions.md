@@ -107,6 +107,9 @@ starts no run. Dependabot PRs do not bump the version, so what they bring ships 
 bump. CI gates are typecheck, lint, unit tests and the Win+E self-tests (the e2e needs this
 machine). Unsigned, per-user, GitHub Releases.
 
+A `research/prism/...` path in the docs or in a comment names one of the owner's own notes. Those
+notes are not in this repo.
+
 **Installing is the LAST verification step, every time work is finished** - after typecheck,
 lint and the unit tests, and not something to ask about first. They drive the built bundle,
 never the shipped app: packaging and installing is what proves the installer still works, that

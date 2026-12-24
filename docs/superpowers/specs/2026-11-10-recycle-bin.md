@@ -135,7 +135,7 @@ must accept it are listed and changed on purpose:
 - Default sort: Date deleted, newest first (the Downloads rule, #285: a sort nobody picked there is the
   place's own). File Explorer defaults to Name; newest first is what someone who just deleted something
   wants. The owner can flip it in a sentence.
-- Cell content: Original location is the folder only (`C:\Users\Admin\Documents`), with the full original
+- Cell content: Original location is the folder only (`C:\Users\me\Documents`), with the full original
   path as the cell's title. Date deleted uses `formatWhen`. Size uses `formatBytes`. Type uses `typeLabel`
   (unchanged).
 - Folders and files are mixed in the sort exactly as the Name sort does elsewhere (folders first by Name;

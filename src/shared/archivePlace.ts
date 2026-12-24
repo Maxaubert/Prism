@@ -10,7 +10,7 @@ import type { ExtractFail } from './extraction'
  * Design and plan: docs/superpowers/specs/2026-10-06-zip-as-folder-design.md.
  *
  * A place inside a zip is ONE Windows-shaped path, the one File Explorer shows:
- * `C:\Users\Admin\Downloads\Wind-0.2.2.zip\Wind-0.2.2\src`. It is a history
+ * `C:\Users\me\Downloads\Wind-0.2.2.zip\Wind-0.2.2\src`. It is a history
  * entry, a tab's path, a crumb and a row's path like any folder's, so Back,
  * Forward, Up and the crumbs need nothing new. Which segment is the container
  * is MAIN's call (a stat: a folder named `x.zip` stays a folder); the pure
