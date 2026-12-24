@@ -15,12 +15,13 @@ beforeAll(() => {
 
 const file = (kind: FileKind, name = 'x'): ViewerFile => ({ path: `C:\${name}`, name, ext: '', kind })
 
-const render = (kind: FileKind, mode: ViewerMode): string =>
+const render = (kind: FileKind, mode: ViewerMode, onToggleFullscreen?: () => void): string =>
   renderToStaticMarkup(
     createElement(ViewerSwitch, {
       file: file(kind),
       mode,
       loading: null,
+      onToggleFullscreen,
       archive: () => createElement('i', null, 'ARCHIVE'),
       unsupported: () => createElement('i', null, 'NONE')
     })
@@ -33,6 +34,13 @@ describe('ViewerSwitch', () => {
 
   it("a kind with no viewer is the host's own line", () => {
     expect(render('other' as FileKind, 'full')).toBe('<i>NONE</i>')
+  })
+
+  it('a picture has a Fullscreen button only where there is a fullscreen', () => {
+    expect(render('image', 'full', () => {})).toContain('title="Fullscreen (F)"')
+    const none = render('image', 'full')
+    expect(none).toContain('title="Rotate (R)"')
+    expect(none).not.toContain('Fullscreen')
   })
 
   it('a member is not offered documents or comics', () => {
