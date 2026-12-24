@@ -78,6 +78,8 @@ describe('hlsArgs', () => {
     const hdr = hlsArgs({ ...base, plan: { ...plan, tonemap: true }, startSegment: 0, encoder: { video: 'nvenc' } })
     const vf = hdr[hdr.indexOf('-vf') + 1]
     expect(vf).toContain('libplacebo=')
+    // Off, a bright scene comes out up to 33 levels darker (hls.ffmpeg.test.ts).
+    expect(vf).toContain(':tonemapping=bt.2390:inverse_tonemapping=1:')
     expect(vf).toContain('h=1080')
     expect(hdr).toContain('vulkan=vk')
     const sdr = hlsArgs({ ...base, plan, startSegment: 0, encoder: { video: 'nvenc' } })
