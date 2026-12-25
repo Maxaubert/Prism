@@ -8,7 +8,7 @@ import type {
   BrowseSearchResult,
   BrowseSearchWindowRequest,
   BrowseShortcut,
-  SavedBrowse
+  SavedTab
 } from '@shared/browse'
 import { contextBridge, ipcRenderer, nativeImage, webUtils } from 'electron'
 
@@ -86,9 +86,12 @@ import type {
 } from '@shared/types'
 
 // The typed bridge the renderer uses. Kept small and stable; prism-core consumes
-// `mediaUrl` + the open payload, nothing app-specific. Every channel is named
-// through `@shared/channels` and every answer typed from `@shared/ipcTypes`
-// (or its feature file), so main and this file cannot drift apart.
+// `mediaUrl` + the open payload, nothing app-specific. Every channel is NAMED
+// through `@shared/channels`, so a name cannot differ between main and this
+// file. The SHAPES are checked on both sides only for a channel in
+// `@shared/ipcContract`, asked through `invoke`/`send` below. Every other call
+// here states its answer by hand and nothing checks it against main's handler;
+// `ipcContract.test.ts` lists those, and the list only gets shorter.
 
 /** Whether these bytes are a picture to the decoder the clipboard write uses.
  *  A plain byte array: the sandbox has no Node buffers (measured, Electron 45:
@@ -215,38 +218,29 @@ const api = {
   },
   /** Folder icons from a file (2026-10-31): the picked picture's bytes (never
    *  its path), null when cancelled, or why it cannot be one. */
-  pickFolderIcon: (): Promise<IconPick> => ipcRenderer.invoke(CALL.folderIconPick),
+  pickFolderIcon: (): Promise<IconPick> => invoke(CALL.folderIconPick),
   /** Keep the 64 px PNG the page drew; its id and data URL. */
-  saveFolderIcon: (png: Uint8Array): Promise<IconSave> => ipcRenderer.invoke(CALL.folderIconSave, png),
+  saveFolderIcon: (png: Uint8Array): Promise<IconSave> => invoke(CALL.folderIconSave, png),
   /** Every kept copy, `{ id: dataUrl }`, and whether every read worked. */
-  folderIconFiles: (): Promise<IconList> => ipcRenderer.invoke(CALL.folderIconFiles),
+  folderIconFiles: (): Promise<IconList> => invoke(CALL.folderIconFiles),
   /** Remove the kept copies not in `keep`. */
-  pruneFolderIcons: (keep: string[]): Promise<number> => ipcRenderer.invoke(CALL.folderIconPrune, keep),
+  pruneFolderIcons: (keep: string[]): Promise<number> => invoke(CALL.folderIconPrune, keep),
   /** Report the tab strip, for persistence only. The root wall is never
    *  rebuilt from a snapshot (it raced payloads in flight). */
-  tabsChanged: (
-    tabs: Array<{
-      root: string
-      role?: 'explorer'
-      pinned?: boolean
-      id?: string
-      browse?: SavedBrowse
-      file?: string
-    }>,
-    active: number
-  ): void => ipcRenderer.send(CALL.tabsChanged, { tabs, active }),
+  tabsChanged: (tabs: SavedTab[], active: number): void =>
+    send(CALL.tabsChanged, { tabs, active }),
   /* ----- tab tear-off (step 3, 2026-10-29; src/main/tearOff.ts) ----- */
   /** A carried tab left its strip: main carries it (only the tab follows the
    *  cursor, the only tab of a window included). */
-  tabTear: (req: TearRequest): Promise<boolean> => ipcRenderer.invoke(CALL.tabTear, req),
+  tabTear: (req: TearRequest): Promise<boolean> => invoke(CALL.tabTear, req),
   /** The tear ended here: a drop (with the tab as it is now) answers whether
    *  another window took the tab (only then does this strip let it go). */
   tabTearEnd: (how: TearEnd, carry?: TabCarry): Promise<{ committed: boolean }> =>
-    ipcRenderer.invoke(CALL.tabTearEnd, how, carry),
+    invoke(CALL.tabTearEnd, how, carry),
   /** The pointer during a tear, under --e2e only: Playwright's mouse is not
    *  the system cursor main polls. A no-op otherwise. */
   tabTearPoint: (x: number, y: number): void => {
-    if (E2E_RUN) ipcRenderer.send(CALL.tabTearPoint, { x, y })
+    if (E2E_RUN) send(CALL.tabTearPoint, { x, y })
   },
   /** How the tear goes, for the source page. */
   onTearEvent: subscribe<TearEvent>(PUSH.tearEvent),
@@ -256,14 +250,14 @@ const api = {
   onTabRelease: subscribe<string>(PUSH.tabRelease),
   /** The tab handed over is drawn; `tab` is where its strip put it. */
   tabAdopted: (id: string, tab: { x: number; y: number } | null): void =>
-    ipcRenderer.send(CALL.tabAdopted, id, tab),
+    send(CALL.tabAdopted, id, tab),
   /* ----- attach into any window (step 4, 2026-10-29) ----- */
   /** Where this window's strip is (null: none on screen), for main's hit test. */
-  tabStrip: (report: StripReport | null): void => ipcRenderer.send(CALL.tabStrip, report),
+  tabStrip: (report: StripReport | null): void => send(CALL.tabStrip, report),
   /** A tab carried in another window hovers over this strip (null: no more). */
   onTabHover: subscribe<TabHover | null>(PUSH.tabHover),
   /** The slot this strip has open for it. */
-  tabHoverSlot: (id: string, slot: number): void => ipcRenderer.send(CALL.tabHoverSlot, id, slot),
+  tabHoverSlot: (id: string, slot: number): void => send(CALL.tabHoverSlot, id, slot),
   /** ...and it is dropped here. */
   onTabMerge: subscribe<TabMerge>(PUSH.tabMerge),
   /** Where you had got to in a film, kept ONCE on the PC by file path
@@ -350,13 +344,13 @@ const api = {
     ipcRenderer.invoke(CALL.fileCopyInto, dir, paths, jobId),
   /** Drag out of Prism (#103). The press: main warms the icon and extracts
    *  archive members (within 64 MB and 64 members) so the edge can hand off. */
-  dragPrepare: (req: DragOutRequest): Promise<DragPrepareResult> => ipcRenderer.invoke(CALL.dragPrepare, req),
+  dragPrepare: (req: DragOutRequest): Promise<DragPrepareResult> => invoke(CALL.dragPrepare, req),
   /** The window's edge: main starts Windows' own drag with this cargo, and
    *  answers when it ends (never under --e2e: a fake records it). */
-  dragOut: (req: DragOutRequest): Promise<DragOutResult> => ipcRenderer.invoke(CALL.dragOut, req),
+  dragOut: (req: DragOutRequest): Promise<DragOutResult> => invoke(CALL.dragOut, req),
   /** The button came up after a hand-off was asked for: main starts no drag
    *  (one started now would drop at once, wherever the pointer is). */
-  dragOutCancel: (): void => ipcRenderer.send(CALL.dragOutCancel),
+  dragOutCancel: (): void => send(CALL.dragOutCancel),
   /** An OS drag left a Prism window (any of them), and ended. */
   onNativeDragStart: subscribe<NativeDragRecord>(PUSH.dragNativeStart),
   onNativeDragEnd: subscribe<{ token: number }>(PUSH.dragNativeEnd),

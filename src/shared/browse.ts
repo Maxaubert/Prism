@@ -42,6 +42,26 @@ export interface SavedBrowse {
   previewHeld?: true
 }
 
+/** One tab of the strip as the page reports it and the session file keeps it
+ *  (`src/main/tabs.ts`). */
+export interface SavedTab {
+  id?: string
+  /** Every saved tab is an Explorer tab now. An older strip's project tabs
+   *  (`role: 'project'`, or no role) are migrated by `parseTabs`. */
+  role?: 'explorer'
+  pinned?: boolean
+  browse?: SavedBrowse
+  root: string
+  /** The file that tab was showing. Absent if it was showing none. */
+  file?: string
+}
+
+export interface SavedTabs {
+  tabs: SavedTab[]
+  /** Index into `tabs` of the one that was in front. */
+  active: number
+}
+
 export interface BrowseDirectory {
   path: string
   listing: DirListing

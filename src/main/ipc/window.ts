@@ -4,10 +4,10 @@ import { join } from 'path'
 import { createWinEShortcut } from '../winEShortcut'
 import { createFolderHandler } from '../folderHandler'
 import { REMEMBER_FOLDERS_KEY } from '@shared/listingPrefs'
-import { type SavedTabs } from '../tabs'
 import { E2E, windows } from '../appState'
 import { winEHostOf } from '../winERequests'
 import type { MainCtx } from './context'
+import { on } from './typed'
 
 /** The window's preferences (shared between Prism's windows): load, seed, set.
  *  Any Prism page may (2026-10-29: every window of the process is one), and a
@@ -95,7 +95,7 @@ export function registerSessionIpc(ctx: MainCtx): void {
   const { keepAwake, reportTabs } = ctx
   // Each window's own strip, into its own entry (2026-10-29): two windows
   // never overwrite each other's.
-  ipcMain.on(CALL.tabsChanged, (e, state: SavedTabs) => reportTabs(e.sender, state))
+  on(CALL.tabsChanged, (e, state) => reportTabs(e.sender, state))
   // The renderer is the only thing that knows whether a media element is
   // actually playing, so it owns the answer and main just holds the block,
   // while ANY window plays (keepAwake counts them by page).
