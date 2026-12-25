@@ -21,7 +21,7 @@ videos/*/snapshots/
 videos/*/assets/
 SERSADMIN*/
 
-# ffmpeg, fetched at build time by tools/fetch-ffmpeg.mjs (128MB of binaries)
+# ffmpeg, fetched at build time by tools/fetch-ffmpeg.mjs (155MB of binaries)
 vendor/
 
 .e2e/

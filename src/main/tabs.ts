@@ -4,7 +4,9 @@ import { readFileSync } from 'fs' // own-fs: tabs.json, Prism's own file in user
 import { userFs } from './userFs'
 import { isAbsolute } from 'path'
 import { isBinPlace } from '@shared/binPlace'
-import type { BrowseLocation, SavedBrowse } from '@shared/browse'
+import type { BrowseLocation, SavedBrowse, SavedTab, SavedTabs } from '@shared/browse'
+
+export type { SavedTab, SavedTabs }
 
 /**
  * The tab strip, across restarts.
@@ -18,24 +20,6 @@ import type { BrowseLocation, SavedBrowse } from '@shared/browse'
  * Roots are absolute paths on one machine. Nothing here is portable and nothing
  * here is precious: losing the file costs you the strip, not any work.
  */
-
-export interface SavedTab {
-  id?: string
-  /** Every saved tab is an Explorer tab now. An older strip's project tabs
-   *  (`role: 'project'`, or no role) are migrated by `parseTabs`. */
-  role?: 'explorer'
-  pinned?: boolean
-  browse?: SavedBrowse
-  root: string
-  /** The file that tab was showing. Absent if it was showing none. */
-  file?: string
-}
-
-export interface SavedTabs {
-  tabs: SavedTab[]
-  /** Index into `tabs` of the one that was in front. */
-  active: number
-}
 
 const NONE: SavedTabs = { tabs: [], active: 0 }
 

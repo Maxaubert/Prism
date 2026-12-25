@@ -25,6 +25,17 @@ changing a feature: each entry records what the owner decided, why, and what hol
   drop preview, and hiding colour schemes (`prism.viz.removedThemes` is retired, so a scheme hidden long ago is
   back). A saved `prism.viz.drop` still picks its variant.
 
+## Audit splits, the last five findings (2026-12-24)
+
+- **TabStrip.tsx split (audit #150, owner's yes 2026-12-24, no behaviour change).** The strip went from 1,077 to
+  931 lines. A tab from another window hovering over this strip moved to `components/useIncomingTabHover.ts`;
+  telling main where the strip is moved to `components/useStripReport.ts`. Code moved, not rewritten: same
+  effects in the same order, same listeners, same DOM. Scrolling the active tab into view moved WITH the report,
+  because its effect runs between the report's own: a render reports and then reveals, a resize reveals and then
+  reports. **The gesture that carries and tears off a tab stays in TabStrip.tsx**: it shares too much state with
+  the drawing. Held by `tabStripSize.test.ts` (each of the three files within 50 lines of today's count),
+  `useIncomingTabHover.test.ts` and `useStripReport.test.ts` (that order included).
+
 ## Audit splits and leftovers (2026-11-21)
 
 - **BrowseList.tsx split (audit #9, no behaviour change).** The list went from 1,724 to 575 lines.
@@ -45,6 +56,12 @@ changing a feature: each entry records what the owner decided, why, and what hol
   the e2e window hooks (`e2eHooks`). index.ts went from 2,521 to 1,192 lines. Held by
   `src/main/indexSize.test.ts` (index.ts, `windowFactory.ts` and `tearWiring.ts` each stay within
   50 lines of today's count); `syncCalls.test.ts` and `spawnCalls.test.ts` read the new files too.
+- **Extraction out of `src/main/ipc/archive.ts`** (audit #143, 2026-12-24, no behaviour change). Where files land is
+  `src/main/extractLanding.ts`, what an extraction writes and takes back is `src/main/extractService.ts`; the
+  handlers keep the path checks and the dialogs. ipc/archive.ts went from 846 to 573 lines. Held by
+  `extractLanding.test.ts` and `extractService.test.ts` (real folders: a Cancel removes only what the job made and
+  the window hears the end after that, a failure leaves the files that were there before) and by
+  `ipc/archiveSize.test.ts` (each file stays within 50 lines of today's count).
 - **App.tsx split (audit #8 and #12, owner "yes to all", 2026-11-21).** No behaviour change: only where the code lives. App.tsx went from 2,141 to about 820 lines. The tabs moved to `hooks/useAppTabs`, the layout and panel state to `useAppLayout`, how tabs arrive to `useAppOpening`, the file on show and stepping to `useAppSelection`, the preview pane and window to `useAppPreviews`, the questions to `useAppDialogs`, and paste, the media deck, paste progress and the window drop to `useAppPaste`, `useAppDeck`, `usePasteProgress` and `useWindowDrop`. The Explorer's menus, rename, properties, bin, quick access and file jobs moved to `components/explorer/useExplorerController`, its surface to `ExplorerHost` and its menus and dialogs to `ExplorerMenus`. The viewer box moved to `components/stage/ViewerStage`. The new components return the same elements in the same order, so the DOM the e2e and the CSS select by is unchanged. `src/renderer/src/appSize.test.ts` holds the size: App.tsx may not grow back past its line count plus 50.
 - **The drop scan runs in a Worker** (audit #61). `lib/viz/dropsOffMain.ts` mixes the decoded track
   to mono and block-averages it to about 2 kHz in slices (the AudioBuffer is free right after),
@@ -1314,6 +1331,38 @@ place".
   keyframes from its own start (`expr:gte(t,n_forced*4)`, measured: ffmpeg's `t` starts at 0 after a seek). A
   page reloaded in place gets its thumbnails. Held by `ffmpeg.ffmpeg.test.ts` with the bundled ffmpeg, and the
   unit tests beside each.
+- **ffmpeg 9.1, with no GPL-only library in it** (2026-12-24, owner decision). The 9.0.1 build held FFTW
+  (inside Chromaprint) and parts of ZVBI, which are GPL. The new build has neither, and is 27 MB bigger
+  unpacked. It brings a VapourSynth reader (it runs scripts), an SVG decoder and a libcurl protocol, and no
+  file reaches them: `ffmpegInput.ts` allows the `file` protocol only, keeps `vapoursynth` off the formats, and
+  lists every decoder but `librsvg` (`image2` and a song's APE tag pick a decoder by name, so the list of formats
+  alone did not hold it). KNOWN LIMIT: ffprobe gives up on a song whose APE tag holds an SVG cover, so Prism gets no
+  facts about it. Held by `ffmpegInput.test.ts` and `imageEncode.ffmpeg.test.ts` (no copy carries the camera's
+  EXIF), both with the bundled ffmpeg.
+- **A JPEG opens as its plain main picture** (2026-12-24, `src/main/ffmpegRun.ts`). Phones store more pictures in
+  one JPEG (a gain map, a preview) with an index of them, and ffmpeg 9.1 reads such a file through that index
+  (`jpeg_mpf`): a size in it that is too small cut the picture, a damaged index refused the file, in thumbnails,
+  folder icons and saved copies. No ffmpeg option turns that off. So the first four bytes are read (async) before
+  an ffmpeg or ffprobe that may read a picture starts, and a JPEG, whatever its name, gets the plain JPEG reader
+  (`jpeg_pipe`, the file as one picture): pixel for pixel what 9.0.1 gave, measured on files up to 23 MB and on
+  damaged ones. Every other file is left to
+  ffmpeg, which tells it by content, so a PNG called `.jpg` still opens. Calls that read only films, sound or
+  subtitles do not look. Held by `ffmpegRun.test.ts`, and by `ffmpegInput.test.ts`, which fails on a new caller
+  that skips the look.
+- **HDR film on the GPU route is as bright as before** (2026-12-24, `TONEMAP_GPU` in `phone/hls.ts`; the phone, and
+  the PC's own live transcode). The libplacebo in ffmpeg 9.1 darkens a bright scene to make room for its
+  highlights (its "dynamic target"): on grey steps up to 7 levels of 255 for a 1000 nit scene, 18 at 4000 and 33 at
+  10000. `inverse_tonemapping=1` turns that off and keeps the peak detection, and it brightens nothing here, since
+  bt.2390 has no inverse curve. With it every grey is within 1 level of 9.0.1, for dim and bright scenes, HDR10
+  and HLG, upright and turned, and 4K keeps its speed. KNOWN LIMIT: strong, bright COLOURS still differ, because
+  libplacebo now maps each colour channel instead of the brightness alone and has no switch back: on 16 test
+  patches (PQ) by 8 to 11 levels on average, 61 at most, against 13 to 19 without the option. `film_strength` (0 to
+  2), four other gamut modes and `mastering_clip=0` came no closer on average. A scene lit by strong
+  blue ALONE, with nothing white in it, turns towards azure in its brightest parts (a 1000 nit blue was 92/64/255
+  and is 0/109/196): the option also skips the step that widens the curve to the brightest channel, so that
+  channel is cut off. Kept, since on 7 hues at 300 to 4000 nits it was still the closest on average. The CPU route
+  (zscale) is unchanged.
+  Held by `phone/hls.ffmpeg.test.ts`, with the bundled ffmpeg and a Vulkan device.
 - **Audit fixes in the player, camera raw and the converted copies** (2026-12-24). A converted film is never
   evicted right after it was made, whatever its size. Rendered MIDI has a ceiling of its own (1 GB, oldest
   first), is written as `.part` and renamed when whole, and a write error on stderr is a failure. A camera raw
@@ -2262,7 +2311,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   Chromium ships no Dolby Digital (AC-3/E-AC-3), DTS or TrueHD decoder, so many MKV rips
   played picture-only. Prism DECODES THEM ITSELF (2026-08-24, owner decision to bundle):
   `vendor/ffmpeg` (BtbN's LGPL SHARED build, fetched by `tools/fetch-ffmpeg.mjs` against a
-  pinned tag + SHA-256, never committed, ~128MB into `resources/bin`) feeds an `fsaudio://`
+  pinned tag + SHA-256, never committed, ~155MB into `resources/bin`) feeds an `fsaudio://`
   stream that a hidden `<audio>` plays beside the picture. The trick is a FIXED PCM shape
   (48kHz/16-bit/stereo = 192000 bytes a second), so byte N is always second (N-44)/192000:
   Range requests are answered by starting ffmpeg at that timestamp, which makes a live
@@ -3829,7 +3878,7 @@ or project settings is HISTORY, kept for its measurements; none of it ships.
   phone cannot demux is HLS whatever the codecs, a codec the phone plays is COPIED into the
   segments and one it does not is encoded - so an iPhone gets its HEVC and Dolby copied
   while an Android gets both re-encoded. Encodes are capped at 1080p, audio is always AAC
-  stereo 192k. HDR is tone-mapped through libplacebo on Vulkan (the plan's bench: 7.5x
+  stereo 192k. HDR is tone-mapped through libplacebo on Vulkan (its brightness: the ffmpeg 9.1 notes, 2026-12-24; the plan's bench: 7.5x
   realtime with the colours right; `tonemap_opencl` 0.7x, unusable; without a tone-map the
   picture is flat grey), and the encoder flips to libopenh264 after ONE GPU refusal and
   stays there for the session. MEASURED THROUGH THE ROUTE (2026-09-06, RTX 5090, the built

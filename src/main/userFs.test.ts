@@ -13,7 +13,8 @@ import { describe, expect, it, vi } from 'vitest'
 const USER_FILE_MODULES = [
   'archive', 'archiveBrowse', 'argv', 'audioSidecar', 'binList', 'binOps', 'binRestore', 'binRoots',
   'binTrash', 'binWatch', 'browse', 'browseSearch', 'browseWatch', 'comic', 'copyCounted', 'copyJobs',
-  'dirList', 'docConvert', 'explorerListing', 'extractJob', 'fileOps', 'fileHash', 'fileTail',
+  'dirList', 'docConvert', 'explorerListing', 'extractJob', 'extractLanding', 'extractService',
+  'fileOps', 'fileHash', 'fileTail',
   'folderIconFiles', 'folderSize', 'folderSizeCache', 'fsUtil', 'heicWorker', 'heifExif', 'imageDecode',
   'imageEncode', 'ipc/archive', 'ipc/drag', 'ipc/files', 'ipc/props', 'liveVideo', 'mediaProtocol',
   'memberTemp', 'midi', 'moveOps', 'pasteCopy', 'pathWall', 'peaks', 'phone/phoneAccess', 'phone/server',

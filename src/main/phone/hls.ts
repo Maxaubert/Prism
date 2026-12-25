@@ -90,9 +90,14 @@ export interface Encoder {
 /** HDR to SDR on the GPU: libplacebo over Vulkan, bt.2390 tone-mapping to
  *  bt709 (measured 7.5x realtime at 4K; scale_cuda alone left the picture
  *  flat grey). The decoder hands system-memory p010 frames (no cuda output
- *  format on this path) and they are uploaded to Vulkan for the filter. */
+ *  format on this path) and they are uploaded to Vulkan for the filter.
+ *
+ *  `inverse_tonemapping=1` brightens nothing here: bt.2390 has no inverse curve.
+ *  In the libplacebo of ffmpeg 9.1 it turns off the dynamic target (its commit
+ *  79a1a2ba), which darkens a bright scene to make room for highlights, up to
+ *  33 of 255 levels on grey, and it keeps the peak detection (2026-12-24). */
 const TONEMAP_GPU = (h: number | null, turn = false): string =>
-  `format=p010,hwupload,libplacebo=${h ? (turn ? `w=${h}:h=-2:` : `w=-2:h=${h}:`) : ''}tonemapping=bt.2390:colorspace=bt709:color_primaries=bt709:color_trc=bt709:format=yuv420p,hwdownload,format=yuv420p`
+  `format=p010,hwupload,libplacebo=${h ? (turn ? `w=${h}:h=-2:` : `w=-2:h=${h}:`) : ''}tonemapping=bt.2390:inverse_tonemapping=1:colorspace=bt709:color_primaries=bt709:color_trc=bt709:format=yuv420p,hwdownload,format=yuv420p`
 /** The CPU fallback: zscale to linear, hable, back to bt709 (measured 6x). */
 const TONEMAP_CPU = (h: number | null, turn = false): string =>
   `${h ? `${scaleTo(h, turn)},` : ''}zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p`

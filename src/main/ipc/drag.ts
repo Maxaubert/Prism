@@ -1,4 +1,4 @@
-import { app, ipcMain, nativeImage, type WebContents } from 'electron'
+import { app, nativeImage, type WebContents } from 'electron'
 import { stat } from '../userFs'
 import { CALL, PUSH } from '@shared/channels'
 import { insideDesktop } from '../desktopAccess'
@@ -7,6 +7,7 @@ import { recordFakeDrag } from '../e2eDragOut'
 import { E2E, windows } from '../appState'
 import type { ArchiveBodies } from './archive'
 import type { MainCtx } from './context'
+import { handle, on } from './typed'
 
 const trimEntry = (e: string): string => e.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
 
@@ -90,9 +91,9 @@ export function registerDragIpc(ctx: MainCtx, bodies: ArchiveBodies): DragOut {
       extractDir: (real, entry, size) => bodies.extractDirTemp(real, entry, size)
     }
   })
-  ipcMain.handle(CALL.dragPrepare, (_e, req: unknown) => dragOut.prepare(req))
-  ipcMain.handle(CALL.dragOut, (e, req: unknown) => dragOut.out(e.sender, req))
+  handle(CALL.dragPrepare, (_e, req: unknown) => dragOut.prepare(req))
+  handle(CALL.dragOut, (e, req: unknown) => dragOut.out(e.sender, req))
   // The button came up after the page asked for a hand-off (see `cancel`).
-  ipcMain.on(CALL.dragOutCancel, (e) => dragOut.cancel(e.sender))
+  on(CALL.dragOutCancel, (e) => dragOut.cancel(e.sender))
   return dragOut
 }

@@ -1,4 +1,3 @@
-import { ipcMain } from 'electron'
 import { CALL } from '@shared/channels'
 import { ICON_CONVERT_PX, type IconList, type IconPick, type IconSave } from '@shared/folderIconFiles'
 import { E2E } from '../appState'
@@ -16,6 +15,7 @@ import { heicToJpegForCopy } from '../heicClient'
 import { decodeIconPng, shrinkIconPng } from '../imageDecode'
 import { userPaths } from '../paths'
 import { readRawPreview } from '../rawPreview'
+import { handle } from './typed'
 
 /** The viewer's own decoders, for the kinds the page cannot decode
  *  (2026-11-11). No ffmpeg in this install: those kinds are refused. */
@@ -42,18 +42,18 @@ const fresh = (): number => {
  * drew, and reads the kept copies as data URLs. All `fs/promises`.
  */
 export function registerFolderIconIpc(): void {
-  ipcMain.handle(CALL.folderIconPick, async (e): Promise<IconPick> => {
+  handle(CALL.folderIconPick, async (e): Promise<IconPick> => {
     const path = await pickIconFile(e.sender)
     if (!path) return null
     const read = await readIconSource(path, decoders())
     if ('bytes' in read) await rememberIconDir(path)
     return read
   })
-  ipcMain.handle(CALL.folderIconSave, (_e, bytes: unknown): Promise<IconSave> | IconSave =>
+  handle(CALL.folderIconSave, (_e, bytes: unknown): Promise<IconSave> | IconSave =>
     bytes instanceof Uint8Array ? saveIconPng(userPaths.folderIcons(), bytes) : { refused: 'not-picture' }
   )
-  ipcMain.handle(CALL.folderIconFiles, (): Promise<IconList> => listIconFiles(userPaths.folderIcons()))
-  ipcMain.handle(CALL.folderIconPrune, (_e, keep: unknown) =>
+  handle(CALL.folderIconFiles, (): Promise<IconList> => listIconFiles(userPaths.folderIcons()))
+  handle(CALL.folderIconPrune, (_e, keep: unknown) =>
     Array.isArray(keep)
       ? removeUnusedIcons(
           userPaths.folderIcons(),
