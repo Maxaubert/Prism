@@ -14,7 +14,7 @@
  * its own beginning if it is short, which is what opening a file means. This
  * only remembers what you were doing a moment ago.
  */
-interface Mark {
+export interface Mark {
   paused: boolean
   t: number
   /** Paused BY YOU (#491): not a film that reached its end, and not one the
@@ -143,11 +143,19 @@ export function sessionTime(key: string): number {
 }
 
 /** The whole mark, if there is one: what a torn-off tab carries to its new
- *  window (tab tear-off step 3), where `rememberTime`/`rememberPaused` put it
- *  back. Undefined for a file not seen this session. */
-export function markOf(key: string): { t: number; paused: boolean } | undefined {
+ *  window (tab tear-off step 3) and what a moved file keeps. `held` goes too,
+ *  or a film that ended comes back as one you paused. Undefined for a file not
+ *  seen this session. */
+export function markOf(key: string): Mark | undefined {
   const m = marks.get(key)
-  return m ? { t: m.t, paused: m.paused } : undefined
+  return m ? { ...m } : undefined
+}
+
+/** Put a `markOf` back, under the file's key as it is now. */
+export function restoreMark(key: string, m: Mark | undefined): void {
+  if (!m) return
+  if (m.t > 0) rememberTime(key, m.t)
+  rememberPaused(key, m.paused, m.held)
 }
 
 export function forgetPaused(key: string): void {

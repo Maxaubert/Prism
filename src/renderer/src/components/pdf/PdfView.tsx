@@ -122,7 +122,8 @@ export function PdfView({
   path?: string
   /** Full screen is black under every theme: only the error's ink asks. */
   fullscreen?: boolean
-  onToggleFullscreen: () => void
+  /** Absent in the preview window, which has no fullscreen: no button then. */
+  onToggleFullscreen?: () => void
 }): JSX.Element {
   const [docState, setDocState] = useState<DocState | null>(null)
   const [mode, setMode] = useState<FitMode>('manual')
@@ -695,7 +696,7 @@ export function PdfView({
         // The BARE F only: Ctrl+F is find (owner, 2026-11-04, `fullscreenKey.ts`).
         case 'f':
         case 'F':
-          if (isFullscreenKey(e)) onToggleFullscreen()
+          if (isFullscreenKey(e)) onToggleFullscreen?.()
           break
       }
     }
@@ -933,47 +934,49 @@ export function PdfView({
               }
             }}
             aria-label="Page number"
-            className="pointer-events-auto w-9 rounded-full bg-transparent text-center text-[12px] font-semibold tabular-nums outline-none hover:bg-white/15 focus:bg-white/15"
+            className="pointer-events-auto w-9 rounded-full bg-transparent text-center text-[12px] font-semibold tabular-nums outline-none hover:bg-[var(--p-hover-hi)] focus:bg-[var(--p-hover-hi)]"
           />
           <span className="text-[12px] text-[var(--p-dim)]">/ {pageCount}</span>
-          <div className="mx-1 h-5 w-px bg-white/15" />
+          <div className="mx-1 h-5 w-px bg-[var(--p-divider)]" />
           <button
-            className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-white/15"
+            className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-[var(--p-hover-hi)]"
             onClick={() => zoomBy(1 / STEP)}
             title="Zoom out (-)"
           >
             −
           </button>
           <button
-            className="pointer-events-auto min-w-[3.2rem] rounded-full px-2 text-[12px] font-semibold tabular-nums hover:bg-white/15"
+            className="pointer-events-auto min-w-[3.2rem] rounded-full px-2 text-[12px] font-semibold tabular-nums hover:bg-[var(--p-hover-hi)]"
             onClick={() => rescale(base)}
             title="Default zoom (0)"
           >
             {zoomPercent(scale, base)}%
           </button>
           <button
-            className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-white/15"
+            className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-[var(--p-hover-hi)]"
             onClick={() => zoomBy(STEP)}
             title="Zoom in (+)"
           >
             +
           </button>
-          <div className="mx-1 h-5 w-px bg-white/15" />
+          <div className="mx-1 h-5 w-px bg-[var(--p-divider)]" />
           <button
-            className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-white/15"
+            className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]"
             onClick={() => fitTo(mode === 'fit-width' ? 'fit-page' : 'fit-width')}
             title={mode === 'fit-width' ? 'Fit page (P)' : 'Fit width (W)'}
             aria-pressed={mode === 'fit-width'}
           >
             <FitWidthGlyph on={mode === 'fit-width'} />
           </button>
-          <button
-            className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-white/15"
-            onClick={onToggleFullscreen}
-            title="Fullscreen (F)"
-          >
-            {IconFull}
-          </button>
+          {onToggleFullscreen && (
+            <button
+              className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--p-hover-hi)]"
+              onClick={onToggleFullscreen}
+              title="Fullscreen (F)"
+            >
+              {IconFull}
+            </button>
+          )}
         </div>
       )}
     </div>

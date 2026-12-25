@@ -14,6 +14,8 @@ import { visitedDirectories } from '../lib/visitedDirectories'
 import { browseParent, navigateBrowseState, newBrowse } from '../lib/browse'
 import { intendToPlay } from '../lib/playState'
 import { nextTabId } from '../lib/sessionIds'
+import { sayFileFailed, sayFolderFailed } from '../lib/openFailed'
+import { say } from '../lib/say'
 import {
   addRestoredTab,
   addExplorerTab,
@@ -119,41 +121,43 @@ export function useAppOpening({
         // THE RECYCLE BIN IN A NEW TAB (Recycle Bin, D6): the tab is rooted at
         // Home, as a new tab is, with the bin as its first place in the history
         // (Back leads to Home). The bin is no folder to root a tab in.
+        const failed = (): void => say('The Recycle Bin could not be opened.', { op: 'open-folder', level: 'warn' })
         void (async () => {
           const home = (await window.prism.browseLocations()).find((p) => p.name === 'Home')?.path
-          if (!home) return
           const id = nextTabId()
-          const directory = await window.prism.browseDirectory(id, home)
-          if (!directory) return
+          const directory = home ? await window.prism.browseDirectory(id, home) : null
+          if (!home || !directory) return failed()
           visitedDirectories.remember(directory)
           const browse = navigateBrowseState(newBrowse(home), path)
           setTabState((s) =>
             addExplorerTab(s.tabs, { root: home, files: directory.listing.files, index: -1, browse }, id)
           )
-        })()
+        })().catch(failed)
         return
       }
+      // A click that opens nothing says why: the folder is gone, or its drive.
+      const failed = (): void => (knownFolder ? sayFolderFailed(path) : sayFileFailed(path))
       void (async () => {
         // Places know their kind even before their directory has a desktop grant.
         // browseDirectory validates that destination and grants desktop access;
         // statFile intentionally refuses paths outside the existing grants.
         const isFolder = knownFolder ?? (await window.prism.statFile(path))?.isFolder
-        if (isFolder === undefined) return
+        if (isFolder === undefined) return failed()
         const root = isFolder ? path : browseParent(path)
-        if (!root) return
+        if (!root) return failed()
         const id = nextTabId()
         const directory = await window.prism.browseDirectory(id, root)
-        if (!directory) return
+        if (!directory) return isFolder ? sayFolderFailed(path) : failed()
         visitedDirectories.remember(directory)
         const payload = isFolder
           ? { root, files: directory.listing.files, index: -1 }
           : await window.prism.openWithin(root, path)
-        if (!payload) return
+        if (!payload) return failed()
         // A file opens in the full viewer, with its folder behind it.
         setTabState((s) =>
           addExplorerTab(s.tabs, isFolder ? payload : { ...payload, browse: newBrowse(root, 'viewer') }, id)
         )
-      })()
+      })().catch(failed)
     },
     [setTabState, tabsRef]
   )

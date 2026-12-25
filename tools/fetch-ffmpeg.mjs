@@ -9,6 +9,9 @@
 // SHA-256. Shared, not static, on purpose: LGPL's relink clause is satisfied
 // by DLLs the user can replace. The GPL builds are deliberately not used - AC-3,
 // E-AC-3, DTS and TrueHD DECODERS are all LGPL, so the GPL half buys us nothing.
+// NOTHING IN IT IS GPL ONLY, and a re-pin must keep that (2026-12-24): BtbN's
+// builds before 2026-11-07 held FFTW (in Chromaprint) and ZVBI, both partly or
+// wholly GPL. docs/build-and-conventions.md says what to check.
 //
 // The binaries are NOT committed: this script is what a fresh clone (and CI)
 // runs before packaging. Re-running is free once vendor/ffmpeg is populated.
@@ -24,9 +27,9 @@ const OUT = join(ROOT, 'vendor', 'ffmpeg')
 // 09-19, and took three release builds down with it; the 08-23 one before it
 // went the same way). The last build of each month is KEPT - the release list
 // goes back two years of them - so a monthly tag is a pin that stays pinned.
-const TAG = 'autobuild-2026-08-31-13-27'
-const ASSET = 'ffmpeg-n9.0.1-11-ge47273f4d9-win64-lgpl-shared-9.0.zip'
-const SHA256 = '83a824f0729a69d143c9865125bb86988a11dd388325f0033711045522068aa0'
+const TAG = 'autobuild-2026-11-30-12-45'
+const ASSET = 'ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-shared-9.1.zip'
+const SHA256 = '6a8af335105d39a89a4314b03d913e5e2d37a54301ba3c88e9d4a02b04fdced7'
 const URL = `https://github.com/BtbN/FFmpeg-Builds/releases/download/${TAG}/${ASSET}`
 
 // ffmpeg.exe imports all of these at load time, so "only what we use" is not a
@@ -50,7 +53,7 @@ if (stampHolds(OUT, 'ffmpeg.exe', SHA256)) {
 }
 
 const buf = await pinnedDownload('ffmpeg', URL, SHA256, {
-  what: ASSET + ' (67 MB)',
+  what: ASSET + ' (83 MB)',
   // A 404 here is almost never a broken machine: BtbN's autobuild releases
   // are ROTATED, and a tag that existed when this was pinned is deleted a few
   // weeks later (measured: the 2026-08-23 build was gone by 2026-09-08, and
@@ -59,7 +62,7 @@ const buf = await pinnedDownload('ffmpeg', URL, SHA256, {
   hint: (status) =>
     status === 404
       ? 'ffmpeg: that build has been rotated away upstream. Re-pin TAG, ASSET and SHA256 above from\n' +
-        '  https://github.com/BtbN/FFmpeg-Builds/releases (the win64-lgpl-shared zip of the same 9.0 line),\n' +
+        '  https://github.com/BtbN/FFmpeg-Builds/releases (the win64-lgpl-shared zip of the same 9.1 line),\n' +
         '  and from an END-OF-MONTH tag: the dailies are deleted after about 12 days, the monthlies are kept.'
       : undefined
 })

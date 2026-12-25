@@ -14,3 +14,11 @@ describe('the setup pages in a short window', () => {
     expect(src).toMatch(/grid h-full place-items-center overflow-y-auto/)
   })
 })
+
+describe('the setup pages in a narrow window', () => {
+  it('the art and the room kept for it go together', () => {
+    expect(src).toMatch(/ob-tree hidden min-\[900px\]:block/)
+    expect(src).toContain("'min-[900px]:pl-[372px]'")
+    expect(src).toMatch(/data-ob-files="" className="hidden min-\[\d+px\]:block/)
+  })
+})

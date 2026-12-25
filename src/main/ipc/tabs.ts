@@ -5,6 +5,7 @@ import { validCarry, validStripReport, validTearRequest, type Point } from '@sha
 import { E2E, windows } from '../appState'
 import type { createTearOff } from '../tearOff'
 import type { createPreviewWindows } from '../previewWindow'
+import { handle, on } from './typed'
 
 type Tear = ReturnType<typeof createTearOff<BrowserWindow>>
 type PreviewWindows = ReturnType<typeof createPreviewWindows<BrowserWindow>>
@@ -36,33 +37,33 @@ export function registerPreviewWindowIpc(previewWindows: PreviewWindows): void {
 /** The tear's IPC: from the source page (tear, end, the e2e's pointer) and
  *  from the floating one (it has drawn the tab). A spare never starts one. */
 export function registerTearIpc(tear: Tear): void {
-  ipcMain.handle(CALL.tabTear, (e, req: unknown) => {
+  handle(CALL.tabTear, (e, req: unknown) => {
     const r = windows.of(e.sender)
     if (!r || r.spare || r.win.isDestroyed() || !validTearRequest(req)) return false
     return tear.start(r.win, req)
   })
   // A drop brings the tab as it is now (packed at the drop, owner
   // 2026-10-30: the source kept it on screen all through the drag).
-  ipcMain.handle(CALL.tabTearEnd, (e, how: unknown, carry: unknown) => {
+  handle(CALL.tabTearEnd, (e, how: unknown, carry: unknown) => {
     const r = windows.of(e.sender)
     if (!r || (how !== 'drop' && how !== 'cancel')) return { committed: false }
     return tear.end(r.win, how, validCarry(carry) ? carry : undefined)
   })
-  ipcMain.on(CALL.tabTearPoint, (e, p: unknown) => {
+  on(CALL.tabTearPoint, (e, p: unknown) => {
     const r = windows.of(e.sender)
     if (E2E && r && isPoint(p)) tear.point(r.win, p)
   })
-  ipcMain.on(CALL.tabAdopted, (e, _id: unknown, tab: unknown) => {
+  on(CALL.tabAdopted, (e, _id: unknown, tab: unknown) => {
     const r = windows.of(e.sender)
     if (r) tear.adopted(r.win, isPoint(tab) ? tab : null)
   })
   // Step 4: every window's strip, for the hit test, and the slot a strip has
   // open for a tab hovering over it.
-  ipcMain.on(CALL.tabStrip, (e, report: unknown) => {
+  on(CALL.tabStrip, (e, report: unknown) => {
     const r = windows.of(e.sender)
     if (r) r.strip = validStripReport(report) ? report : null
   })
-  ipcMain.on(CALL.tabHoverSlot, (e, id: unknown, slot: unknown) => {
+  on(CALL.tabHoverSlot, (e, id: unknown, slot: unknown) => {
     const r = windows.of(e.sender)
     if (r && typeof id === 'string' && typeof slot === 'number') tear.slot(r.win, id, slot)
   })

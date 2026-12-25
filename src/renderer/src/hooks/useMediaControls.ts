@@ -5,7 +5,7 @@ import { applyVolume, idleIfSilent, wakeAudioContext } from '../lib/audio'
 import { setTabRate, setTabVolume, tabRate, tabVolume } from '../lib/tabs/tabVolume'
 import { forgetPlayer, reportPlaying } from '../lib/awake'
 import { readStored } from '../lib/storage'
-import { isFormField } from '../lib/focusGuards'
+import { playerLeavesKey, tabMovesFocus } from '../lib/mediaKeys'
 import { isFullscreenKey } from '../lib/fullscreenKey'
 import { listenOn, useViewerWindows } from '../lib/ownWindow'
 
@@ -294,14 +294,21 @@ export function useMediaControls(ref: RefObject<HTMLMediaElement | null>, opts: 
   // user is paging through a folder and calls preventDefault; here we honour that
   // by yielding any key it already claimed. Otherwise the player owns ←/→ (seek)
   // and the rest of the standard media shortcuts.
+  // Whether the focus was last moved by Tab or by a press (`lib/mediaKeys`).
+  // `:focus-visible` cannot say: it turns true with the first key after a click.
+  const tabbed = useRef(false)
+  useEffect(() => {
+    const undo = [
+      listenOn(wins, 'keydown', (e: KeyboardEvent) => { if (tabMovesFocus(e)) tabbed.current = true }, true),
+      listenOn(wins, 'pointerdown', () => { tabbed.current = false }, true)
+    ]
+    return () => undo.forEach((u) => u())
+  }, [wins])
   useEffect(() => {
     if (!keys) return
     const onKey = (e: KeyboardEvent): void => {
-      // Never swallow keys meant for a text field: space would toggle playback
-      // instead of typing a space, and the letter shortcuts would fire too.
-      const el = e.target as HTMLElement | null
-      if (isFormField(el)) return
-      if (e.defaultPrevented) return // the app claimed this key (folder paging)
+      // A field's, a dialog's, a chord, or one the app claimed (folder paging).
+      if (playerLeavesKey(e, tabbed.current)) return
       const act = (): void => onActivity?.()
       switch (e.key) {
         case ' ':

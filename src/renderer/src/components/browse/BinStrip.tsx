@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { hiddenTitle } from 'prism-term-core/renderer/lib/hiddenTitle'
 import { FileMenuIcon } from '../icons/FileMenuIcon'
 import { binFacts, binStripLabels } from '../../lib/binView'
 import { PlaceStrip } from './PlaceStrip'
@@ -39,15 +40,15 @@ export function BinStrip({
     >
       <button className="browse-place-button" disabled={!marked} onClick={onRestore} data-bin-verb="restore">
         <FileMenuIcon name="restore" />
-        {label.restore}
+        <span className="browse-place-label">{label.restore}</span>
       </button>
       <button className="browse-place-button" disabled={!marked} onClick={onDelete} data-bin-verb="delete">
         <FileMenuIcon name="delete" />
-        {label.remove}
+        <span className="browse-place-label" {...hiddenTitle(label.remove)}>{label.remove}</span>
       </button>
       <button className="browse-place-button" disabled={!count} onClick={onEmpty} data-bin-verb="empty">
         <FileMenuIcon name="delete" />
-        Empty Recycle Bin
+        <span className="browse-place-label">Empty Recycle Bin</span>
       </button>
     </PlaceStrip>
   )

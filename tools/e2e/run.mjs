@@ -30,7 +30,7 @@ import {
 } from 'node:fs'
 import { join, dirname, basename } from 'node:path'
 import { crc32 as zlibCrc32, deflateSync } from 'node:zlib'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { BIG, buildBigFixtures, buildFixtures, FFMPEG, OTHER_ROOT } from './fixtures.mjs'
 import { assertCoreLink } from '../lib/coreLink.mjs'
@@ -19702,7 +19702,7 @@ async function opensInWindowsScenario(fixtures) {
     await typePath(win, setup)
     await handed('the path in the address field')
     ok(await inList(), 'the address field: the list stays where it is')
-    ok(!(await win.evaluate(() => document.body.innerText)).includes('This folder cannot be opened'), 'and it reports no error')
+    ok(!(await win.evaluate(() => document.body.innerText)).includes('cannot be opened'), 'and it reports no error')
 
     await pane(true)
     await pick('setup.exe')
@@ -21043,7 +21043,7 @@ const settingsLookOf = (win) =>
     const row = document.querySelector('[data-setting-row]')
     const label = row?.querySelector('label')
     const sub = row?.querySelector('label + [data-subtext], label + [title]')
-    const tile = row?.firstElementChild?.firstElementChild
+    const tile = row?.firstElementChild
     const warnEl = document.querySelector('[data-setting-row] :is([data-subtext], [title]) svg')?.closest('[data-subtext], [title]')
     const ink = (el) => over(parse(getComputedStyle(el).color), panelGround)
     const chosen = document.querySelector('[data-settings-tab][aria-current="page"]')
@@ -23457,6 +23457,66 @@ async function previewWindowScenario(fixtures) {
   }
 }
 
+/**
+ * THE APP'S PAGE STAYS WHERE IT IS (ownPage.ts): a link to another file is
+ * refused, and the refusal costs the window nothing: its preview window stays
+ * and it still takes files from outside. On a profile of its own, and nothing
+ * is located after a refusal: Playwright waits for ever for a navigation that
+ * was refused.
+ */
+async function pageWallsScenario(fixtures) {
+  console.log("the app's page stays where it is")
+  const dir = join(fixtures, 'pagewalls')
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'notes.txt'), 'the notes\n')
+  writeFileSync(join(dir, 'other.html'), '<h1>another page</h1>')
+  const profile = `${PROFILE}-walls`
+  rmSync(profile, { recursive: true, force: true })
+  seedPreferences(profile, { 'prism.onboarded': '1', 'prism.sidebar': '1', 'prism.newtab.mode': 'folder', 'prism.newtab.folder': dir, 'prism.preview.opens': 'window' })
+  const { app, win } = await launchProbed({ profile, env: NO_INDEX, tabs: { active: 0, tabs: [explorerTab('walls-explorer', dir)] } })
+  try {
+    // The page's process as Windows runs it, not only as the options say.
+    const renderers = () =>
+      app.evaluate(({ app: a, BrowserWindow }) => {
+        const pids = new Set(BrowserWindow.getAllWindows().map((w) => w.webContents.getOSProcessId()))
+        return a.getAppMetrics().filter((m) => pids.has(m.pid)).map((m) => m.sandboxed)
+      })
+    const before = await renderers()
+    ok(before.length > 0 && before.every((s) => s === true), `every window's page runs in the sandbox (${JSON.stringify(before)})`)
+    await listRow(win, 'notes.txt').click()
+    await listRow(win, 'notes.txt').focus()
+    await win.keyboard.press('Space')
+    const inside = () => win.evaluate(() => window.__prismPreviewWindow?.document.querySelector('[data-preview-window-body]')?.textContent ?? '').catch(() => '')
+    ok(await until(async () => (await inside()).includes('the notes'), 8000), 'the preview window shows the file')
+    const withPreview = await renderers()
+    ok(withPreview.length === before.length && withPreview.every((s) => s === true), `and the preview window shares it (${JSON.stringify(withPreview)})`)
+    // A page that left would lose the mark.
+    const stays = async (href) => {
+      await win.evaluate((h) => {
+        window.__stillHere = true
+        const a = document.createElement('a')
+        a.href = h
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+      }, href)
+      await sleep(800)
+      return win.evaluate(() => window.__stillHere === true).catch(() => false)
+    }
+    ok(await stays('phone.html'), 'it does not go to another file beside it')
+    ok(await stays(pathToFileURL(join(dir, 'other.html')).href), 'nor to a file elsewhere')
+    ok((await inside()).includes('the notes'), 'its preview window is still there')
+    const kept = await app.evaluate(() => globalThis.__e2eWindows().map((w) => w.restored))
+    ok(kept.length === 1 && kept[0] === true, `and it still takes files from outside (${JSON.stringify(kept)})`)
+  } finally {
+    await app.close()
+    await sleep(600)
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 /** A FILE'S PATH IN THE ADDRESS FIELD OPENS THE FILE (owner, 2026-11-09: "cant
  *  open this path directly in prism"), in its folder with its row selected,
  *  as a double-click would. Pasted spellings too. */
@@ -23503,8 +23563,14 @@ async function openByPathScenario(fixtures) {
     ok(await landed(win, join(dir, 'inside folder')), 'a folder path still goes to the folder')
     await explorerAt(win, dir)
     await typePath(win, join(dir, 'nothing here.md'))
-    ok(await until(async () => (await body()).includes('This folder cannot be opened'), 5000), `a path that is nothing says so (${JSON.stringify((await body()).slice(0, 160))})`)
+    ok(await until(async () => (await body()).includes('nothing here.md cannot be opened'), 5000), `a path that is nothing says so (${JSON.stringify((await body()).slice(0, 160))})`)
     ok((await win.locator(FOLDER_LIST).count()) > 0, 'and the list stays')
+    ok((await listRow(win, 'notes.txt').count()) === 1, 'with its rows')
+    const field = win.locator('.folder-browser input[aria-label="Folder path"]')
+    ok(
+      await until(async () => (await field.count()) === 1 && (await field.inputValue()) === join(dir, 'nothing here.md'), 3000),
+      'and the typed path is back in the field to be put right'
+    )
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })
@@ -23777,7 +23843,7 @@ async function markdownPreviewScenario(fixtures) {
     await win.waitForSelector('[data-testid="browse-list"] .browse-row', { timeout: 10000 })
     // A path that failed just before (the row selection it leaves is not the file's).
     await typePath(win, join(dir, 'nothing here'))
-    await until(async () => (await win.evaluate(() => document.body.innerText)).includes('This folder cannot be opened'), 5000)
+    await until(async () => (await win.evaluate(() => document.body.innerText)).includes('nothing here cannot be opened'), 5000)
     await typePath(win, dir)
     await landed(win, dir)
     await pick('README.md')
@@ -31015,6 +31081,7 @@ await run(zipFolderScenario)
 await run(previewClearsScenario)
 await run(previewSlideListScenario)
 await run(previewWindowScenario)
+await run(pageWallsScenario)
   await run(zipHandoffWindowScenario)
 await run(openByPathScenario)
 await run(markdownPreviewScenario)

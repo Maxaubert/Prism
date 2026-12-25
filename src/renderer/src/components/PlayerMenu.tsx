@@ -6,7 +6,7 @@ import { useDismiss } from '../hooks/useDismiss'
 import type { SubTrackInfo } from '../hooks/useSubtitles'
 import { Gear, Icon } from './icons/Icon'
 import { menuLimits } from '../lib/menuFit'
-import { MENU_PANEL, MENU_ROW, MENU_ROW_INK, stepRow } from './menuLook'
+import { MENU_PANEL, MENU_ROW, MENU_ROW_INK, nextRow } from './menuLook'
 
 // The cog at the right of both transports, where the speed button used to be.
 // SUBMENUS since #122 (owner: "things should be split into sub menus, not all
@@ -230,7 +230,7 @@ export function PlayerMenu({
     const list = menuRows(sheet.current)
     if (list.length === 0) return
     e.preventDefault()
-    list[stepRow(list.length, list.indexOf(document.activeElement as HTMLElement), e.key)].focus()
+    nextRow(list, e.key)?.focus()
   }
 
   const audioValue = audio ? (audio.tracks.find((t) => t.index === audio.active)?.label ?? 'Default') : ''

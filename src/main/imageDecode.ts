@@ -1,4 +1,4 @@
-import { execFile } from './spawnWorker'
+import { execFile } from './ffmpegRun'
 import { mkdtemp, rm, writeFile } from './userFs'
 import { tmpdir } from 'os'
 import { extname, join } from 'path'

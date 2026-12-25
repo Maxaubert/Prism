@@ -21,6 +21,15 @@ export class PhoneError extends Error {
   }
 }
 
+/** No answer at all: the Wi-Fi dropped, the PC sleeps, Prism is closed. */
+export const NO_CONTACT = 'Could not reach Prism. Is the phone on the same Wi-Fi?'
+
+/** What to say for a failed read: the PC's own reason when it gave one, and
+ *  otherwise that it did not answer (never the browser's "Failed to fetch"). */
+export function failText(e: unknown): string {
+  return e instanceof PhoneError && e.message ? e.message : NO_CONTACT
+}
+
 /** A phone paired by an older page still has its token in storage: it is
  *  not used any more, so it is removed rather than left lying there. */
 export function dropLegacyToken(): void {

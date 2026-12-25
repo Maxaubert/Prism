@@ -192,7 +192,7 @@ export default function Tooltips(): JSX.Element | null {
         animation: spot ? 'p-tip-in 120ms cubic-bezier(0.16,1,0.3,1) both' : undefined,
         ['--p-tip-lean' as string]: lean
       }}
-      className={`pointer-events-none fixed ${LAYER.tip} max-w-[320px] whitespace-pre-line rounded-[6px] border border-[color:var(--p-divider)] bg-[var(--p-side-flat)] px-2 py-1 text-[12px] leading-[1.35] text-[var(--p-text)] shadow-[0_6px_18px_-6px_rgba(0,0,0,.55)]`}
+      className={`pointer-events-none fixed ${LAYER.tip} w-max max-w-[320px] whitespace-pre-line [overflow-wrap:anywhere] rounded-[6px] border border-[color:var(--p-divider)] bg-[var(--p-side-flat)] px-2 py-1 text-[12px] leading-[1.35] text-[var(--p-text)] shadow-[0_6px_18px_-6px_rgba(0,0,0,.55)]`}
     >
       {shown.text}
       <style>{'@keyframes p-tip-in{from{opacity:0;transform:var(--p-tip-lean)}to{opacity:1;transform:none}}'}</style>

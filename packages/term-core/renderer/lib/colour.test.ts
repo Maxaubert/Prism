@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alphaHex,
   alphaPct,
   saysAlpha,
   snapAlphaStep,
@@ -10,9 +9,7 @@ import {
   format,
   hslToRgb,
   hsvToRgb,
-  inkOn,
   legibleOn,
-  legibleOnStrict,
   opaque,
   parseColour,
   rgbToHsl,
@@ -112,12 +109,6 @@ describe('round trips', () => {
 })
 
 describe('helpers', () => {
-  it('alphaHex is round(a * 255) in two digits, no clamp', () => {
-    expect(alphaHex(1)).toBe('ff')
-    expect(alphaHex(0)).toBe('00')
-    expect(alphaHex(0.5)).toBe('80')
-    expect(alphaHex(0.3)).toBe('4d')
-  })
   it('opaque, alphaOf and withAlpha', () => {
     expect(opaque('#aabbcc80')).toBe('#aabbcc')
     expect(opaque('junk', '#010203')).toBe('#010203')
@@ -158,30 +149,6 @@ describe('legibleOn', () => {
       expect(Math.abs(lum(next) - lum(prev)), `alpha ${a}`).toBeLessThanOrEqual(12)
       prev = next
     }
-  })
-  it('legibleOnStrict floors even an opaque pick', () => {
-    expect(contrastRatio(legibleOnStrict('#222222', '#111111', 3), '#111111')).toBeGreaterThanOrEqual(3)
-  })
-})
-
-describe('inkOn', () => {
-  it('a see-through light tint over a dark ground takes white', () => {
-    expect(inkOn('#ffd0a040', '#101010')).toBe('#ffffff')
-  })
-  it('a see-through tint over a light ground takes black', () => {
-    expect(inkOn('#3b82f680', '#fafafa')).toBe('#000000')
-  })
-  it('an opaque tint keeps the strip rule: white unless genuinely light', () => {
-    expect(inkOn('#ec9448', '#101010')).toBe('#ffffff')
-    expect(inkOn('#f0f0f0', '#101010')).toBe('#000000')
-  })
-  it('any see-through tint reads at 4.5:1 on its composite', () => {
-    for (const ground of ['#000000', '#1e1f29', '#808080', '#d4d4d4', '#ffffff'])
-      for (let h = 0; h < 360; h += 30)
-        for (let a = 1; a < 10; a += 1) {
-          const tint = withAlpha(toStored(hslToRgb({ h, s: 80, l: 55, a: 1 })), a / 10)
-          expect(contrastRatio(inkOn(tint, ground), composite(tint, ground))).toBeGreaterThanOrEqual(4.5)
-        }
   })
 })
 

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { TOAST_LONG_MS } from '../../lib/sayCore'
-import { flushSync } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { Glyph } from 'prism-term-core/renderer/settings/layout/Glyph'
 import {
   deletePreset,
@@ -15,6 +15,7 @@ import {
 } from '../../lib/theme'
 import { columnsFor, rowOf, visibleIndices, wallTarget, WALL_COLS } from '../../lib/themes/wall'
 import { useWallMotion } from '../../hooks/useWallMotion'
+import { DeleteThemeDialog } from '../../dialogs/DeleteThemeDialog'
 import { ThemeCard } from '../ThemeCard'
 import { PATHS } from '../icons/paths'
 
@@ -116,6 +117,26 @@ export function ThemeWall({
     else setStyle(id)
   }
 
+  // DELETING AN OWN COPY ASKS FIRST: the Delete key and the X both removed it
+  // for good at one press. The question takes the focus out of the wall, which
+  // is not a preview being kept, so the wall's blur looks at this ref.
+  const [asking, setAsking] = useState<Style | null>(null)
+  const askingNow = useRef(false)
+  const ask = (st: Style): void => {
+    askingNow.current = true
+    setAsking(st)
+  }
+  const answered = (): void => {
+    askingNow.current = false
+    setAsking(null)
+  }
+  const remove = (st: Style): void => {
+    answered()
+    deletePreset(st.id)
+    // Its card took the focus with it: the chosen card has it next.
+    requestAnimationFrame(() => wallRef.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus())
+  }
+
   const focusCard = (id: string): void => cards.current.get(id)?.focus()
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, st: Style): void => {
@@ -136,7 +157,7 @@ export function ThemeWall({
     }
     if (e.key === 'Delete' && st.custom) {
       e.preventDefault()
-      deletePreset(st.id)
+      ask(st)
       return
     }
     const j = wallTarget(chosen, e.key, themes.length, cols)
@@ -166,7 +187,7 @@ export function ThemeWall({
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
         onBlur={(e) => {
           // The focus leaving the wall keeps a previewed theme.
-          if (preview !== null && !e.currentTarget.contains(e.relatedTarget as Node | null)) keep(preview)
+          if (preview !== null && !askingNow.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) keep(preview)
         }}
       >
         {themes.map((st, i) => {
@@ -195,7 +216,7 @@ export function ThemeWall({
                 keep(st.id)
                 card.focus()
               }}
-              onDelete={st.custom ? () => deletePreset(st.id) : undefined}
+              onDelete={st.custom ? () => ask(st) : undefined}
               onKeyDown={(e) => onKeyDown(e, st)}
             />
           )
@@ -216,6 +237,12 @@ export function ThemeWall({
           </span>
         </button>
       </div>
+      {/* On the body: Settings is a zoomed layer, and a dialog is over it all. */}
+      {asking &&
+        createPortal(
+          <DeleteThemeDialog name={asking.name} onCancel={answered} onDelete={() => remove(asking)} />,
+          document.body
+        )}
       {/* In the page only while it has something to say: an idle live region
           is one more status line for Settings' own to be confused with. */}
       {say && (

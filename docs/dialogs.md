@@ -29,6 +29,7 @@ Every question and notice Prism puts up in a dialog, and where its text lives (s
 | `DeleteManyDialog` | The same for several: "Delete N items?", the first two names, "+rest" and the total size | App (`delete-many`): marked rows |
 | `ClashDialog` | A name already taken (#515): Cancel, Keep both (accent), Replace (red, left out inside a zip). Title "<name> is already there" | App (`move-clash`: drag, paste; `bin-clash`; `clash`: rename), `archive/useArchiveOps.tsx` (`where="archive"`) |
 | `PermanentDeleteDialog` | Delete for good: "Delete <name> permanently?" (or "N items"), the size. Cancel (the default) and Delete permanently. The middle button's second question, the bin's Delete permanently, and a zip's Delete | App (`delete-permanent`, `bin-delete`): the middle button, Delete key, the strip, the row menu |
+| `DeleteThemeDialog` | Delete one of your own themes: "Delete <name> permanently?". Cancel (the default) and Delete permanently | `settings/ThemeWall.tsx`: the Delete key on its card, the card's X |
 | `EmptyBinDialog` | "Empty the Recycle Bin?", "N items · size" and one bar per drive (used, in the accent the part it frees, "<free> free" left, "+<freed>" right). Cancel (the default) and Empty Recycle Bin | App (`bin-empty`): the strip, the list's empty space, the sidebar row |
 | `FileChangedDialog` | A file with unsaved edits changed on disk: Keep mine or Reload | App (`file-changed`) |
 | `UnsavedDialog` | Unsaved changes: Cancel, Discard, Save all changes | App (`close-dirty`, `close-tab`) |

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   sweepBase,
   bandBox,
+  createEdgeScroll,
   edgeSpeed,
-  onRowOwnPart,
   nearestRow,
   rowsInBand,
   rowsInBox,
@@ -86,6 +86,29 @@ describe('nearestRow', () => {
   })
 })
 
+describe('createEdgeScroll', () => {
+  const second = (hz: number, speed: number): number => {
+    const step = createEdgeScroll()
+    let moved = 0
+    for (let i = 0; i < hz; i++) moved += step(speed, 1000 + (i * 1000) / hz)
+    return moved
+  }
+  it('moves the same distance in a second on every screen, slow ramps included', () => {
+    for (const speed of [8, -8, 22, 1]) {
+      for (const hz of [60, 144, 240]) {
+        const off = Math.abs(second(hz, speed) - speed * 60)
+        expect(off, `${speed} at ${hz} Hz`).toBeLessThanOrEqual(Math.abs(speed) + 1)
+      }
+    }
+  })
+  it('does not leap after a stall, and stands still in the middle', () => {
+    const step = createEdgeScroll()
+    step(8, 0)
+    expect(step(8, 5000)).toBe(24)
+    expect(step(0, 5016)).toBe(0)
+  })
+})
+
 describe('edgeSpeed', () => {
   it('is still in the middle of the list', () => {
     expect(edgeSpeed(300, 0, 600)).toBe(0)
@@ -119,7 +142,7 @@ describe('sweepSelect', () => {
   })
 })
 
-describe('bandBox, onRowOwnPart, sameHits', () => {
+describe('bandBox, sameHits', () => {
   it('normalises a band dragged up and left', () => {
     expect(bandBox({ x0: 50, y0: 80, x1: 10, y1: 20 })).toEqual({
       left: 10,
@@ -127,16 +150,6 @@ describe('bandBox, onRowOwnPart, sameHits', () => {
       width: 40,
       height: 60
     })
-  })
-  it('gives the row everything up to the end of its name, gaps included', () => {
-    const icon = { right: 14 }
-    const name = { right: 90 }
-    expect(onRowOwnPart(-4, [icon, name])).toBe(true)
-    expect(onRowOwnPart(5, [icon, name])).toBe(true)
-    expect(onRowOwnPart(17, [icon, name])).toBe(true)
-    expect(onRowOwnPart(90, [icon, name])).toBe(true)
-    expect(onRowOwnPart(91, [icon, name])).toBe(false)
-    expect(onRowOwnPart(5, [])).toBe(false)
   })
   it('compares hit lists', () => {
     expect(sameHits(['a', 'b'], ['a', 'b'])).toBe(true)

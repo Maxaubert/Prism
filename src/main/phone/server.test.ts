@@ -12,6 +12,18 @@ import { emptyState, forget } from './pairing'
 import { PhoneServer, type PhoneDeps } from './server'
 import { fakeFfmpeg } from './testing/fakeFfmpeg'
 
+/** Every file stream opened through fs, so a test can see each one closed. */
+const streams = vi.hoisted(() => [] as Array<{ destroyed: boolean }>)
+vi.mock('fs', async (original) => {
+  const fs = await original<typeof import('fs')>()
+  const createReadStream = ((...a: Parameters<typeof fs.createReadStream>) => {
+    const s = fs.createReadStream(...a)
+    streams.push(s)
+    return s
+  }) as typeof fs.createReadStream
+  return { ...fs, createReadStream }
+})
+
 /**
  * The server over real loopback http: every route the phone page will call,
  * the wall in front of each, and pairing's single use and rate limit. The
@@ -370,14 +382,98 @@ describe('PhoneServer', () => {
     expect(fresh).not.toBe(token)
     expect(changes).toBeGreaterThan(before) // saved
     expect(idOf(fresh)).toBe(id) // the same phone: its grants are kept
-    // A request already in flight on the old token still lands, without a third token.
+    // A request already in flight on the old token still lands, without a third
+    // token, and is handed the current cookie again (#228): the answer that
+    // carried it first may never have reached the phone.
+    const saved = changes
     const late = await fetch(url('/api/me'), as(token))
     expect(late.status).toBe(200)
-    expect(late.headers.get('set-cookie')).toBeNull()
+    expect(cookieToken(late)).toBe(fresh)
+    expect(changes).toBe(saved) // nothing new to save
+    expect((await fetch(url('/api/me'), as(fresh))).headers.get('set-cookie')).toBeNull()
     expect((await fetch(url('/api/dir?path=' + encodeURIComponent(dir)), as(fresh))).status).toBe(200)
     clock += 10 * 60_000
     expect((await fetch(url('/api/me'), as(token))).status).toBe(401)
     expect((await fetch(url('/api/me'), as(fresh))).status).toBe(200)
+  })
+
+  /** Ask for `path` and hang up: at once, or after the first bytes arrive. */
+  function hangUp(path: string, token: string, when: 'asked' | 'reading'): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const r = request({ host: '127.0.0.1', port, path, headers: as(token).headers }, (res) => {
+        res.once('data', () => {
+          r.destroy()
+          resolve()
+        })
+      })
+      r.on('error', () => undefined)
+      r.on('close', () => (when === 'asked' ? resolve() : undefined))
+      r.end()
+      if (when === 'asked') void vi.waitFor(() => expect(asked).toBe(true), 5000).then(() => r.destroy(), reject)
+    })
+  }
+  let asked = false
+  const big = Buffer.alloc(8 * 1024 * 1024, 1)
+
+  it('opens no file for a phone that hung up while the answer was being made', async () => {
+    const token = await pair()
+    asked = false
+    let finish = (): void => undefined
+    const made = new Promise<void>((done) => (finish = done))
+    const pic = join(cache, 'big.jpg')
+    writeFileSync(pic, big)
+    let answered = false
+    deps.thumb = async () => {
+      asked = true
+      await made
+      answered = true
+      return pic
+    }
+    streams.length = 0
+    await hangUp(`/api/thumb?path=${encodeURIComponent(join(dir, 'a.jpg'))}`, token, 'asked')
+    await new Promise((r) => setTimeout(r, 50)) // the server hears the close
+    finish()
+    await vi.waitFor(() => expect(answered).toBe(true))
+    await new Promise((r) => setTimeout(r, 100))
+    expect(streams.filter((s) => !s.destroyed)).toHaveLength(0)
+  })
+
+  it('lets go of the media body when the phone hung up before it came', async () => {
+    const token = await pair()
+    asked = false
+    let finish = (): void => undefined
+    const ready = new Promise<void>((done) => (finish = done))
+    const cancelled = vi.fn()
+    deps.media = async () => {
+      asked = true
+      await ready
+      return new Response(new ReadableStream({ pull: (c) => c.enqueue(new Uint8Array(65536)), cancel: cancelled }))
+    }
+    await hangUp(`/m/${encodeURIComponent(join(dir, 'clip.mp4'))}`, token, 'asked')
+    await new Promise((r) => setTimeout(r, 50))
+    finish()
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalled(), 3000)
+  })
+
+  it('closes a file of the page itself when the phone hangs up half way', async () => {
+    writeFileSync(join(renderer, 'assets', 'big.js'), big)
+    streams.length = 0
+    await hangUp('/assets/big.js', '', 'reading')
+    await vi.waitFor(() => {
+      expect(streams).toHaveLength(1)
+      expect(streams[0].destroyed).toBe(true)
+    }, 3000)
+  })
+
+  it('sends the page and its assets with a content policy and nosniff', async () => {
+    for (const p of ['/', '/assets/a.js', '/assets/w.mjs']) {
+      const r = await fetch(url(p))
+      const csp = r.headers.get('content-security-policy') ?? ''
+      expect(csp).toContain("default-src 'self'")
+      expect(csp).toContain("frame-ancestors 'none'")
+      expect(csp).toMatch(/script-src 'self' 'wasm-unsafe-eval'(;|$)/)
+      expect(r.headers.get('x-content-type-options')).toBe('nosniff')
+    }
   })
 
   it('keeps what a phone may read across a rotation', async () => {
@@ -394,6 +490,8 @@ describe('PhoneServer', () => {
     expect((await fetch(url('/pair'))).status).toBe(405)
     expect((await fetch(url('/pair'), { method: 'POST', body: 'soup' })).status).toBe(400)
     expect((await fetch(url('/pair'), { method: 'POST', body: '{"name":"x"}' })).status).toBe(400)
+    const nul = await fetch(url('/pair'), { method: 'POST', body: 'null' })
+    expect([nul.status, await nul.json()]).toEqual([400, { error: 'no code' }])
   })
 
   it('answers 413 to an oversized pair body instead of dropping the socket', async () => {

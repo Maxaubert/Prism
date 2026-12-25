@@ -79,6 +79,10 @@ export function Settings({
         // the theme it had. With nothing previewed it does not, and Escape
         // closes the page as it always did.
         if ((e.target as Element | null)?.closest?.('[data-theme-wall][data-owns-escape]')) return
+        // AN OPEN DROPDOWN owns Escape: it closes itself (the core's Select, a
+        // window listener too, so it hears this key as well) and the page
+        // stays. Asked of the button, not of a listbox: Find's results are one.
+        if (document.querySelector('[data-settings-page] [aria-haspopup="listbox"][aria-expanded="true"]')) return
         // FIND A SETTING HOLDING TEXT owns Escape (spec 1.3): it clears the
         // field, and only an empty field lets Escape close Settings. The core
         // marks the field `data-owns-escape` only while it holds text.

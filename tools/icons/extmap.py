@@ -25,10 +25,15 @@ GROUPS = {
     "VIDEO": "video",
     "AUDIO": "audio",
     "DOC": "document",
+    "MARKDOWN": "code",
     "TEXT": "code",
     "ARCHIVE": "archive",
     "COMIC": "comic",
 }
+
+# Spellings of one format that share its icon: `.mdown` is Markdown, and the
+# band says MD. They get their own ProgID but no .ico of their own.
+ICON_AS = {"mdown": "md", "mkd": "md", "mkdn": "md"}
 
 
 def kinds():

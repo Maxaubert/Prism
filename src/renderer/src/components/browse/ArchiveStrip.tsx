@@ -42,11 +42,11 @@ export function ArchiveStrip({
     >
       <button className="browse-place-button" onClick={onExtractHere} data-archive-verb="extract-here">
         <FileMenuIcon name="extract" />
-        {done ? 'Extracted' : 'Extract here'}
+        <span className="browse-place-label">{done ? 'Extracted' : 'Extract here'}</span>
       </button>
       <button className="browse-place-button" onClick={onExtractTo} data-archive-verb="extract-to">
         <FileMenuIcon name="extract" />
-        Extract to…
+        <span className="browse-place-label">Extract to…</span>
       </button>
     </PlaceStrip>
   )

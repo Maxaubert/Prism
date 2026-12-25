@@ -5,6 +5,7 @@ import { buildDragRow } from './dragRow'
 import { DRAG_MIME, endNative, getDrag, setDrag, setNative } from './dragDrop'
 import { isReady, noteReady, requestOf } from './dragOut'
 import { pointerOut } from './edge'
+import { createEdgeScroll } from '../marquee'
 import { QUICK_ACCESS_PIN_MIME } from '../quickAccess'
 
 /** Chromium's native drag loop swallows Ctrl+Tab. Keep Prism cargo in the
@@ -31,6 +32,7 @@ export function useInternalFileDrag(stepTab: (delta: number) => void): void {
       pin: boolean
     } | null = null
     let frame = 0
+    let edgeScroll = createEdgeScroll()
     let suppressClick = false
     /** A hand-off was asked for and the button has not come up since. */
     let handing = false
@@ -101,18 +103,22 @@ export function useInternalFileDrag(stepTab: (delta: number) => void): void {
         }
       }
     }
-    const tick = (): void => {
+    const tick = (now: number): void => {
       if (!carry) return
+      let speed = 0
+      let list: HTMLElement | null = null
       // Scroll the innermost list under the pointer, never a hidden source tab.
       for (let el = targetAtPointer(); el; el = el.parentElement) {
         if (!(el instanceof HTMLElement) || el.scrollHeight <= el.clientHeight) continue
         if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY)) continue
         const box = el.getBoundingClientRect()
         const edge = Math.min(36, box.height / 4)
-        const delta = carry.y < box.top + edge ? -8 : carry.y > box.bottom - edge ? 8 : 0
-        if (delta) el.scrollTop += delta
+        speed = carry.y < box.top + edge ? -8 : carry.y > box.bottom - edge ? 8 : 0
+        list = el
         break
       }
+      const delta = edgeScroll(speed, now)
+      if (list && delta) list.scrollTop += delta
       // Parked on the edge (a maximized window) while main finished preparing.
       if (pointerOut(carry.x, carry.y, window.innerWidth, window.innerHeight) && handOff()) return
       hover()
@@ -248,6 +254,7 @@ export function useInternalFileDrag(stepTab: (delta: number) => void): void {
           .catch(() => noteReady(req, false))
       }
       hover()
+      edgeScroll = createEdgeScroll()
       frame = requestAnimationFrame(tick)
     }
     const move = (event: MouseEvent): void => {

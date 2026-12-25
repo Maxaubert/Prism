@@ -1,26 +1,8 @@
-// Small, pure colour maths, self-contained on purpose: the hex reader, the mix,
+// Small, pure colour maths, self-contained on purpose: the mix,
 // WCAG luminance and contrast, and the one direction rule a floor walk takes.
 // Moved out of termAnsi.ts (2026-10-26, explorer-only strip) so colour.ts, which
 // the settings picker and the themes keep, does not depend on the terminal's
 // palette module (which went with the terminal).
-
-/**
- * Any CSS colour a style can publish, flattened to opaque #rrggbb: #rgb,
- * #rrggbb, #rrggbbaa, rgb() and rgba(). Alpha is dropped - an acrylic
- * surface's tint is the best stand-in for what text actually sits on.
- * Unparseable input returns the fallback: the maths must NEVER see NaN,
- * which is exactly how every hue once walked itself to pure black.
- */
-export function normalizeColor(input: string, fallback: string): string {
-  const v = input.trim()
-  let m = /^#([0-9a-f]{3})$/i.exec(v)
-  if (m) return '#' + m[1].split('').map((c) => c + c).join('').toLowerCase()
-  m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(v)
-  if (m) return '#' + m[1].toLowerCase()
-  m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(v)
-  if (m) return rgbToHex(Number(m[1]), Number(m[2]), Number(m[3]))
-  return fallback
-}
 
 function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '')

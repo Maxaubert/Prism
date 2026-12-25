@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type JSX, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import { LAYER, SCRIM } from './layers'
 
 /**
@@ -17,7 +17,7 @@ import { LAYER, SCRIM } from './layers'
  * - A PRESS OUTSIDE cancels (unless `locked`). `no-drag` over the whole window:
  *   the title bar and the tab strip are window-drag regions, and Chromium hands
  *   those presses to the OS, so a press there never reached the scrim.
- * - FOCUS lands on `focus` (the primary action by default), again whenever
+ * - FOCUS lands on the primary action (the box itself when there is none), again whenever
  *   `focusKey` changes, and goes back to where it came from on close.
  * - THE LISTENERS ARE REGISTERED ONCE and read the latest callbacks through a
  *   ref. Keyed on an inline callback they were torn down and put back on every
@@ -60,18 +60,11 @@ export function Modal({
   onCancel,
   locked = false,
   label,
-  labelledBy,
-  describedBy,
-  role = 'dialog',
-  focus = '[data-primary="true"]',
   focusKey,
-  scrim = SCRIM,
   layer = LAYER.modal,
-  shadow = true,
   scrimAttrs,
   boxAttrs,
   boxClassName = '',
-  boxStyle,
   boxRef,
   onKeyDown,
   children
@@ -80,26 +73,15 @@ export function Modal({
   /** Escape and a press outside do nothing (still swallowed). */
   locked?: boolean
   label?: string
-  labelledBy?: string
-  describedBy?: string
-  role?: 'dialog' | 'alertdialog'
-  /** A selector inside the box to focus on open; the box itself when none. */
-  focus?: string
   /** Focus again when this changes (a new question in the same dialog). */
   focusKey?: unknown
-  /** The scrim's tint and blur: `SCRIM` unless a popup has its own blur. */
-  scrim?: string
   /** The stacking class: a dialog that must lie over another one (the extraction
    *  window over the update window) names a higher layer. */
   layer?: string
-  /** The box's drop shadow. Off where the owner's popup rule holds (a popup
-   *  blurs what is behind it and casts no shadow, 2026-09-22). */
-  shadow?: boolean
   scrimAttrs?: Record<string, string | boolean | undefined>
   boxAttrs?: Record<string, string | boolean | undefined>
   /** The box's size, padding and layout; its surface is the frame's own. */
   boxClassName?: string
-  boxStyle?: CSSProperties
   boxRef?: RefObject<HTMLDivElement | null>
   /** Keys the dialog reads itself (a list's arrows), after Escape and Tab. */
   onKeyDown?: (e: KeyboardEvent) => void
@@ -121,7 +103,7 @@ export function Modal({
     // A colour picker opened again inside it as it mounted keeps the focus.
     if (document.activeElement?.closest('[data-colour-popover]') && el.contains(document.activeElement)) return
     if (fieldHasFocus(el, document.activeElement)) return
-    ;(el.querySelector<HTMLElement>(focus) ?? el).focus()
+    ;(el.querySelector<HTMLElement>('[data-primary="true"]') ?? el).focus()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey])
 
@@ -162,7 +144,7 @@ export function Modal({
       data-modal-scrim
       {...scrimAttrs}
       role="presentation"
-      className={`no-drag fixed inset-0 ${layer} grid place-items-center p-6 ${scrim}`}
+      className={`no-drag fixed inset-0 ${layer} grid place-items-center p-6 ${SCRIM}`}
       onMouseDown={(e) => {
         if (e.target !== e.currentTarget) return
         // THE PRESS STOPS HERE (measured on deleteFocus, 2026-11-09): a dialog closing
@@ -182,14 +164,11 @@ export function Modal({
         ref={box}
         data-modal
         {...boxAttrs}
-        role={role}
+        role="dialog"
         aria-modal="true"
         aria-label={label}
-        aria-labelledby={labelledBy}
-        aria-describedby={describedBy}
         tabIndex={-1}
-        style={boxStyle}
-        className={`rounded-[var(--p-radius)] border border-[color:var(--p-divider)] bg-[var(--p-side-flat)] ${shadow ? 'shadow-[0_24px_70px_rgba(0,0,0,.6)]' : ''} focus:outline-none ${boxClassName}`}
+        className={`rounded-[var(--p-radius)] border border-[color:var(--p-divider)] bg-[var(--p-side-flat)] shadow-[0_24px_70px_rgba(0,0,0,.6)] focus:outline-none ${boxClassName}`}
       >
         {children}
       </div>

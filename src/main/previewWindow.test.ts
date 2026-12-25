@@ -153,8 +153,8 @@ describe('the preview windows', () => {
       show: false,
       skipTaskbar: true,
       opacity: 0,
-      // In its owner's process, or `window.open` answers null (Electron 45).
-      webPreferences: { sandbox: false }
+      // As its owner's page, so it shares its process (Electron 45).
+      webPreferences: { sandbox: true }
     })
     expect(pw.options(owner, 'about:blank', again)).toBeNull()
   })

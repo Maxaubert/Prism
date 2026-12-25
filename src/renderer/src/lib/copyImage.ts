@@ -17,6 +17,8 @@
  * shrunken picture with no way to tell.
  */
 
+import { decodePicture } from './decodePicture'
+
 /** Is there a frame to take? A file whose picture Prism cannot decode has none. */
 export function videoHasFrame(el: {
   readyState: number
@@ -33,20 +35,21 @@ async function encode(canvas: HTMLCanvasElement, type: string, quality?: number)
   return blob ? await blob.arrayBuffer() : null
 }
 
-/** The full-size picture, from the bytes it was decoded from. */
+/** The full-size picture, from the bytes it was decoded from. Null when it is
+ *  too large for a canvas; rejects when it does not decode. */
 export async function pngFromBlob(blob: Blob | null): Promise<ArrayBuffer | null> {
   if (!blob) return null
-  const bmp = await createImageBitmap(blob)
+  const pic = await decodePicture(blob)
   try {
     const canvas = document.createElement('canvas')
-    canvas.width = bmp.width
-    canvas.height = bmp.height
+    canvas.width = pic.width
+    canvas.height = pic.height
     const ctx = canvas.getContext('2d')
     if (!ctx) return null
-    ctx.drawImage(bmp, 0, 0)
+    ctx.drawImage(pic.source, 0, 0)
     return await encode(canvas, 'image/png')
   } finally {
-    bmp.close()
+    pic.close?.()
   }
 }
 
@@ -85,20 +88,20 @@ export async function encodeCopy(
   quality = 0.92
 ): Promise<ArrayBuffer | null> {
   if (!blob) return null
-  const bmp = await createImageBitmap(blob)
+  const pic = await decodePicture(blob)
   try {
     const canvas = document.createElement('canvas')
-    canvas.width = bmp.width
-    canvas.height = bmp.height
+    canvas.width = pic.width
+    canvas.height = pic.height
     const ctx = canvas.getContext('2d')
     if (!ctx) return null
     if (format === 'jpeg') {
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
     }
-    ctx.drawImage(bmp, 0, 0)
+    ctx.drawImage(pic.source, 0, 0)
     return await encode(canvas, format === 'png' ? 'image/png' : 'image/jpeg', quality)
   } finally {
-    bmp.close()
+    pic.close?.()
   }
 }

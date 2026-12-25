@@ -3,7 +3,7 @@ import type { Tab, TabState } from '../lib/tabs/tabs'
 import type { ReleaseFiles } from '../lib/binAway'
 import { captureMoveViews, releaseMoveViews, restoreMoveViews } from '../lib/moveViews'
 import { isInside } from '@shared/path'
-import { rememberPaused, rememberTime, sessionTime, wasPaused } from '../lib/playState'
+import { markOf, restoreMark } from '../lib/playState'
 
 /**
  * LET GO OF A FILE BEFORE IT GOES (2026-09-03, owner: "still getting the
@@ -31,7 +31,7 @@ export function useHeldFiles(
       const held = captureMoveViews(latest.current, paths).map((view) => {
         const path = view.tab.files[view.tab.index].path
         const url = window.prism.mediaUrl(path)
-        return { view, path, url, t: sessionTime(url), paused: wasPaused(url) }
+        return { view, path, url, mark: markOf(url) }
       })
       if (held.length) {
         const views = held.map((h) => h.view)
@@ -42,10 +42,7 @@ export function useHeldFiles(
         putBack: (stayed) => {
           const back = held.filter((h) => stayed.some((p) => isInside(p, h.path, { orEqual: true })))
           if (!back.length) return
-          for (const h of back) {
-            if (h.t > 0) rememberTime(h.url, h.t)
-            rememberPaused(h.url, h.paused)
-          }
+          for (const h of back) restoreMark(h.url, h.mark)
           const views = back.map((h) => h.view)
           setTabState((s) => ({ ...s, tabs: restoreMoveViews(s.tabs, views, []) }))
         }

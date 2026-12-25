@@ -68,7 +68,6 @@ export const PREF_KEYS = {
   'prism.viz.pos': 'shared',
   'prism.viz.presets': 'shared',
   'prism.viz.presetsSeed': 'shared',
-  'prism.viz.removedThemes': 'shared',
   'prism.viz.style': 'shared',
   'prism.viz.theme': 'shared',
   'prism.viz.width': 'shared'
@@ -105,7 +104,8 @@ export const RETIRED_PREF_KEYS: readonly string[] = [
   'prism.term.shell',
   'prism.term.theme',
   'prism.term.w',
-  'prism.tree.side'
+  'prism.tree.side',
+  'prism.viz.removedThemes'
 ]
 
 const RETIRED: ReadonlySet<string> = new Set(RETIRED_PREF_KEYS)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstAfter, matchRanges, stepMatch, keepMatch } from './findInText'
+import { matchRanges, stepMatch, keepMatch } from './findInText'
 
 describe('finding a string in a document', () => {
   it('finds nothing for an empty query, rather than everything', () => {
@@ -33,25 +33,6 @@ describe('finding a string in a document', () => {
 
   it('handles a query longer than the text', () => {
     expect(matchRanges('hi', 'hello')).toEqual([])
-  })
-})
-
-describe('which match to land on', () => {
-  const ms = [
-    { start: 10, end: 12 },
-    { start: 50, end: 52 },
-    { start: 90, end: 92 }
-  ]
-  it('is the first at or after where you are looking', () => {
-    expect(firstAfter(ms, 0)).toBe(0)
-    expect(firstAfter(ms, 20)).toBe(1)
-    expect(firstAfter(ms, 50)).toBe(1)
-  })
-  it('wraps to the top when everything is behind you', () => {
-    expect(firstAfter(ms, 999)).toBe(0)
-  })
-  it('says nowhere when there is nothing', () => {
-    expect(firstAfter([], 0)).toBe(-1)
   })
 })
 

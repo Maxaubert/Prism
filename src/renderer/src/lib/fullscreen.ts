@@ -76,14 +76,6 @@ export function fullscreenRoute(
   return 'none'
 }
 
-/** Whether the button is worth showing at all. */
-export function canFullscreen(
-  container: FullscreenContainer | null,
-  media: FullscreenMedia | null
-): boolean {
-  return fullscreenRoute(container, media) !== 'none'
-}
-
 /** Whether something is fullscreen NOW, asked of the host rather than
  *  remembered from the tap: a phone leaves fullscreen on its own (a swipe,
  *  the back gesture, the OS player's Done) and a flag that missed it is a

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type JSX, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { BIN_NAME, isBinPlace } from '@shared/binPlace'
 import { isPinnedExplorer, tabLabels, type Tab } from '../lib/tabs/tabs'
@@ -12,8 +12,6 @@ import {
   tearZone,
   type Point,
   type Rect,
-  type StripReport,
-  type TabHover,
   type TabLook,
   type TearEvent
 } from '@shared/tabTear'
@@ -26,9 +24,12 @@ import { createHoverSwitch, stillInside, type HoverSwitch } from '../lib/drag/ho
 import { ContextMenu } from './ContextMenu'
 import { plusButtonMenu, tabContextMenu } from '../menus/tabStrip'
 import { TabKindIcon } from './icons/TabKindIcon'
+import { wheelStep } from '../lib/tabs/tabScroll'
 import { tabWidthClass, useTabWidth } from '../lib/tabs/tabWidthPrefs'
 import { Icon } from './icons/Icon'
 import { PATHS } from './icons/paths'
+import { useIncomingTabHover } from './useIncomingTabHover'
+import { useStripReport } from './useStripReport'
 
 /**
  * HOW THE CARRIED TAB LOOKS, for the ghost that follows the cursor (owner,
@@ -189,7 +190,7 @@ export function TabStrip({
   // rect clear of the strip, one tab width of grace past the +) it tears, and
   // a real window under the cursor holds it, moved by main. Back over this
   // strip for 120 ms, it attaches again; over ANY other Prism window's strip
-  // it attaches there (step 4, the hover below). Escape, a right-click, a lost capture
+  // it attaches there (step 4, useIncomingTabHover.ts). Escape, a right-click, a lost capture
   // or the window losing focus put everything back. The numbers:
   // src/shared/tabTear.ts; the rules: docs/features.md.
   // While ANY drag is in flight the strip stops being a window-drag handle.
@@ -482,139 +483,16 @@ export function TabStrip({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
-  /**
-   * STEP 4: A TAB CARRIED IN ANOTHER WINDOW HOVERS OVER THIS STRIP (owner,
-   * 2026-10-29: "a torn tab hovering over ANY Prism window's strip attaches
-   * there LIVE"). The pointer is the other window's (its strip holds the
-   * capture), so main says where it is, every move: this strip opens a gap at
-   * the slot under the tab and draws the tab in it, sliding along, and tells
-   * main the slot (the drop lands there). Null: it left again, or the carry
-   * ended; the gap closes with the same slide. A drop (`tabs:merge`) puts the
-   * tab in the gap (useTabTear), and the gap goes without a slide, since the
-   * tab now fills it.
-   */
-  const [hover, setHover] = useState<{
-    tabId: string
-    label: string
-    width: number
-    slot: number
-    /** Null while the gap closes after it left. */
-    ghost: Rect | null
-    lifted: boolean
-  } | null>(null)
-  /** The lanes as they were when the hover began (frozen, as for a carry). */
-  const hoverLanes = useRef<{ mids: number[]; laneTop: number } | null>(null)
-  const hoverSlot = useRef<number | null>(null)
-  const hoverGone = useRef<number | null>(null)
-  useEffect(() => {
-    const clearSoon = (): void => {
-      if (hoverGone.current !== null) window.clearTimeout(hoverGone.current)
-      hoverGone.current = window.setTimeout(() => {
-        hoverGone.current = null
-        setHover(null)
-      }, 200)
-    }
-    const offHover = window.prism.onTabHover((h: TabHover | null) => {
-      const el = strip.current
-      if (!h || !el) {
-        hoverLanes.current = null
-        hoverSlot.current = null
-        // The gap closes with the slide; then nothing is left of it.
-        setHover((v) => (v ? { ...v, slot: Number.MAX_SAFE_INTEGER, ghost: null } : v))
-        clearSoon()
-        return
-      }
-      if (hoverGone.current !== null) {
-        window.clearTimeout(hoverGone.current)
-        hoverGone.current = null
-      }
-      const sb = el.getBoundingClientRect()
-      if (!hoverLanes.current) {
-        const boxes = [...el.querySelectorAll('[data-tab]')].map((b) => b.getBoundingClientRect())
-        hoverLanes.current = { mids: boxes.map((b) => b.left + b.width / 2), laneTop: boxes[0]?.top ?? sb.top }
-      }
-      const lanes = hoverLanes.current
-      const rect = { left: sb.left, top: sb.top, right: sb.right, bottom: sb.bottom }
-      const ghost = ghostRect(h.point, h.grab, h.size, rect, lanes.laneTop)
-      const slot = slotFor(lanes.mids, ghost.left + h.size.width / 2)
-      if (hoverSlot.current !== slot) {
-        hoverSlot.current = slot
-        window.prism.tabHoverSlot(h.tabId, slot)
-      }
-      setHover({
-        tabId: h.tabId,
-        label: h.label,
-        width: h.size.width,
-        slot,
-        ghost,
-        lifted: Math.abs(ghost.top - lanes.laneTop) > 0.5
-      })
-    })
-    const offMerge = window.prism.onTabMerge(() => {
-      if (hoverGone.current !== null) window.clearTimeout(hoverGone.current)
-      hoverGone.current = null
-      hoverLanes.current = null
-      hoverSlot.current = null
-      setHover(null)
-    })
-    return () => {
-      offHover()
-      offMerge()
-      if (hoverGone.current !== null) window.clearTimeout(hoverGone.current)
-    }
-  }, [])
-  /**
-   * WHERE THIS STRIP IS, FOR MAIN (step 4): every window reports its strip
-   * and the + button's right edge, so a tab carried in another window can be
-   * hit-tested against it. Sent only when it changed, never while a tab is
-   * carried here or hovers here (the + slides then), and null once the strip
-   * is gone (fullscreen, no tabs).
-   */
-  const stripSent = useRef('')
-  const observed = useRef<Element | null>(null)
-  const reportStrip = useCallback((): void => {
-    const el = strip.current
-    let report: StripReport | null = null
-    if (el) {
-      const sb = el.getBoundingClientRect()
-      report = {
-        strip: { left: sb.left, top: sb.top, right: sb.right, bottom: sb.bottom },
-        plusRight: plus.current?.getBoundingClientRect().right ?? sb.right
-      }
-    }
-    const key = JSON.stringify(report)
-    if (key === stripSent.current) return
-    stripSent.current = key
-    window.prism.tabStrip(report)
-  }, [])
+  // A tab carried in another window, over this strip (step 4).
+  const hover = useIncomingTabHover(strip)
   const stripBusy = carry !== null || hover !== null
-  const stripBusyRef = useRef(stripBusy)
-  useEffect(() => {
-    stripBusyRef.current = stripBusy
-    if (!stripBusy) reportStrip()
-  })
-  const resizes = useRef<ResizeObserver | null>(null)
-  useEffect(() => {
-    const on = (): void => {
-      if (!stripBusyRef.current) reportStrip()
-    }
-    resizes.current = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(on)
-    window.addEventListener('resize', on)
-    return () => {
-      resizes.current?.disconnect()
-      resizes.current = null
-      observed.current = null
-      window.removeEventListener('resize', on)
-      stripSent.current = ''
-      window.prism.tabStrip(null)
-    }
-  }, [reportStrip])
-  useEffect(() => {
-    const el = strip.current
-    if (el === observed.current) return
-    if (observed.current) resizes.current?.unobserve(observed.current)
-    observed.current = el
-    if (el) resizes.current?.observe(el)
+  const { reportStrip, stripBusyRef } = useStripReport({
+    stripRef: strip,
+    plusRef: plus,
+    stripBusy,
+    activeId,
+    count: tabs.length,
+    width
   })
   // While a tab is carried, the keyboard and the window can end it (spec 1.6).
   const carrying = carry !== null
@@ -690,6 +568,14 @@ export function TabStrip({
       role="tablist"
       aria-label="Open folders"
       ref={strip}
+      // A plain wheel turns it sideways. The + moves with the tabs, so main
+      // hears where it is now (a tab carried in another window lands by it).
+      onWheel={(e) => {
+        if (!stripBusyRef.current) e.currentTarget.scrollLeft += wheelStep(e)
+      }}
+      onScroll={() => {
+        if (!stripBusyRef.current) reportStrip()
+      }}
       onDragOver={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -760,7 +646,7 @@ export function TabStrip({
                     // turned the tab you are on into an opaque slab on glass
                     // (0.80 twice is 0.96, MEASURED on Onyx).
                     'text-[var(--p-text)]'
-                  : 'text-[var(--p-dim)] hover:bg-white/5 hover:text-[var(--p-text)]'
+                  : 'text-[var(--p-dim)] hover:bg-[var(--p-hover)] hover:text-[var(--p-text)]'
             }`}
             data-tab-id={t.id}
             style={{
@@ -802,6 +688,7 @@ export function TabStrip({
             // Tabs reorder by dragging (#70): the half of the tab the pointer
             // is over decides which side of it the dragged tab lands.
             data-tab
+            data-active={on || undefined}
             data-folder-drop={t.kind === 'settings' ? undefined : t.browse.path}
             data-drag-over={fileDropTab === t.id || undefined}
             onDragOver={(e) => {
@@ -898,7 +785,7 @@ export function TabStrip({
             {/* Every tab closes (owner, 2026-10-28), the home tab included:
                 no pin, the X like any other. */}
             <button
-              className={`grid h-4 w-4 shrink-0 place-items-center rounded-sm text-[var(--p-icon)] transition-opacity hover:bg-white/10 hover:text-[var(--p-text)] ${
+              className={`grid h-4 w-4 shrink-0 place-items-center rounded-sm text-[var(--p-icon)] transition-opacity hover:bg-[var(--p-hover-hi)] hover:text-[var(--p-text)] ${
                 on ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
               }`}
               data-tab-close
@@ -916,7 +803,7 @@ export function TabStrip({
       })}
       <button
         ref={plus}
-        className="no-drag my-1 grid w-7 shrink-0 place-items-center rounded text-[var(--p-icon)] transition-colors hover:bg-white/10 hover:text-[var(--p-text)]"
+        className="no-drag my-1 grid w-7 shrink-0 place-items-center rounded text-[var(--p-icon)] transition-colors hover:bg-[var(--p-hover-hi)] hover:text-[var(--p-text)]"
         // The + closes up behind a torn-off tab like the tabs do.
         style={{
           transform:

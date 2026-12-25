@@ -191,7 +191,8 @@ Filesmith's conventions.
   - which files are markdown: `isMarkdown` in `src/shared/fileKind.ts`.
   - main's small fs answers: `src/main/fsUtil.ts` (`exists`, `sleep`, `isBusyError`).
   - a file written whole or not at all: `writeAtomic` / `writeAtomicSync` (quit only) in
-    `src/main/latestWrite.ts`, beside `latestWriter`. Every state file goes through them.
+    `src/main/latestWrite.ts`, beside `latestWriter`. Every state file goes through them. A swap Windows refuses
+    because the file is open is tried again for a second (`latestWrite.test.ts`).
   - userData paths: `src/main/paths.ts` (`userPaths.tabs()`, `.converted()`, `.comics()`, ...).
     Folder icons from a file (2026-10-31): `.folderIcons()` (`folder-icons/<sha256>.png`, Prism's own
     64 px copies) and `.iconPicks()` (`icon-picks.json`, `{ "lastDir" }`, the folder the last pick came
@@ -298,6 +299,12 @@ Filesmith's conventions.
     `sendToTabOwner(tabId)` for a tab's push, `sendToAll` for app-wide news; every send is
     guarded. A sender is a Prism page when `windows.isPrismPage(sender)`, and its window is
     `windows.windowOf(sender)`; a window:* message acts on that window, never on another.
+  - an extraction out of an archive (audit #143, 2026-12-24): `src/main/extractLanding.ts` says where it lands
+    (`landingDir`, `unwrapSingleFolder`), `src/main/extractService.ts` (`createExtractService`) writes it and takes
+    back what a Cancel or a failure leaves (`extractAll`, `extractDir`, `extractDirTemp`), `src/main/extractJob.ts`
+    is the running job. `ipc/archive.ts` keeps the path checks, the dialogs and which window a job talks to, and
+    hands the service its jobs, passwords, member folder and choice of 7-Zip, so it needs no Electron. The one wall
+    check in the service is `mayRead` in `extractDirTemp`, which no handler stands in front of.
   - IPC channel names: `src/shared/channels.ts` (`PUSH` main to page, `CALL` page to main,
     `SWEEP_CHANNELS`). Main and the preload never spell a channel as a string;
     `channels.test.ts` fails on a bare one and on an entry one side lacks. The diagnostics
@@ -308,9 +315,14 @@ Filesmith's conventions.
     returns them, the preload promises them, the phone shim answers them.
   - the typed contract (#538 item 27): `src/shared/ipcContract.ts` maps a channel to its arguments and answer
     (`InvokeContract`, `SendContract`). The preload's `invoke`/`send` and main's `ipc/typed.ts`
-    `handle`/`on` read it, so one side drifting is a type error. Migrated so far: `open.ts`, `links.ts`,
-    `thumbs.ts`; a channel not in the map still uses the plain `ipcRenderer`/`ipcMain`. Move an area in
-    by adding its rows and switching its two ends.
+    `handle`/`on` read it, so one side drifting is a type error. A handler may still take `unknown` and
+    validate it. Migrated so far: `open.ts`, `links.ts`, `thumbs.ts`, `folderIcons.ts`, `drag.ts`, and
+    every `tabs:*` channel (`tabs.ts`, `tabs:changed` in `window.ts`; the preview window's three in
+    `tabs.ts` are not). A channel not in the map still uses the plain `ipcRenderer`/`ipcMain`, and nothing
+    checks its two sides against each other. `ipcContract.test.ts` lists those (audit 152, 2026-12-24),
+    and THE LIST ONLY GETS SHORTER: a new channel gets its row in the contract, never a line on the
+    list. The rest moves when an area is changed anyway: add its rows, switch its two ends, take its
+    names off the list.
   - the preload's listener and sync-ask shapes: `subscribe<T>(PUSH.x)` and `syncOr(CALL.x,
     fallback)` in `src/preload/index.ts`.
   - the phone's wire: `src/shared/phoneWire.ts` (`ROUTE` names, the `/pair` `/api/` `/m/` `/hls/`

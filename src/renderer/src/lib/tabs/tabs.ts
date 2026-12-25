@@ -350,17 +350,6 @@ export interface TabState {
 }
 
 /**
- * Add a tab, unconditionally.
- *
- * The strip's `+` is an explicit "give me a tab", not "show me this file":
- * pressing + and watching nothing happen is worse than two tabs on one folder.
- */
-export function addTab(tabs: readonly Tab[], p: OpenPayload, id: string): TabState {
-  const spawned = newTab(p, id)
-  return { tabs: [...tabs, spawned], activeId: spawned.id }
-}
-
-/**
  * A RESTORED tab goes back to its SAVED place (#271). Main sends the Explorer
  * tabs first and every other tab as soon as it is ready, so payloads arrive
  * out of order; each carries `restoreOrder`, and it is put before the first

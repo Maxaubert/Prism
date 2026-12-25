@@ -41,7 +41,7 @@ function StillRow({ chosen }: { chosen: Style }): JSX.Element {
 function TreeArt(): JSX.Element {
   const widths = [62, 84, 54, 96, 70, 48, 88, 60]
   return (
-    <div aria-hidden className="ob-tree absolute inset-y-0 left-0 w-[300px] border-r border-[var(--p-line)] bg-[var(--p-side)] py-6">
+    <div aria-hidden className="ob-tree hidden min-[900px]:block absolute inset-y-0 left-0 w-[300px] border-r border-[var(--p-line)] bg-[var(--p-side)] py-6">
       {widths.map((w, i) => (
         <div
           key={i}
@@ -72,7 +72,7 @@ function FilesArt(): JSX.Element {
     { ext: 'PDF', cls: 'left-[240px] top-[84px] rotate-[11deg]', delay: 0.36, badge: 1 }
   ]
   return (
-    <div aria-hidden className="absolute right-[76px] top-1/2 h-[300px] w-[380px] -translate-y-1/2">
+    <div aria-hidden data-ob-files="" className="hidden min-[1000px]:block absolute right-[76px] top-1/2 h-[300px] w-[380px] -translate-y-1/2">
       {tiles.map((t) => (
         <div
           key={t.ext}
@@ -250,7 +250,7 @@ export function Onboarding({ onDone }: { onDone: () => void }): JSX.Element {
       {step === 1 && <TreeArt />}
       {step === 2 && <FilesArt />}
 
-      <div className={`ob-deal absolute inset-0 z-20 flex flex-col overflow-y-auto px-[62px] py-[52px] [&>*]:shrink-0 ${step === 1 ? 'pl-[372px]' : ''}`}>
+      <div className={`ob-deal absolute inset-0 z-20 flex flex-col overflow-y-auto px-[62px] py-[52px] [&>*]:shrink-0 ${step === 1 ? 'min-[900px]:pl-[372px]' : ''}`}>
         <div className="text-[11px] font-extrabold uppercase tracking-[.22em] text-[var(--p-accent-hi)]">{c.kicker}</div>
         <h1 className="mt-3.5 max-w-[15ch] text-[58px] font-extrabold leading-[.98] tracking-[-.045em] text-[var(--p-text)]">
           {c.head.map((part, i) => (

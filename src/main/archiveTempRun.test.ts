@@ -24,8 +24,11 @@ describe('archive temp copies live in the run folder (audit #15, #26)', () => {
 
   it('the archive handlers make no folder of their own in temp', () => {
     const src = readFileSync(join(__dirname, 'ipc', 'archive.ts'), 'utf8')
-    expect(src).not.toMatch(/tmpdir\(\)/)
-    expect(src).not.toMatch(/prism-arcdir-/)
+    // The folder copies left it for extractService.ts (audit #143).
+    for (const code of [src, readFileSync(join(__dirname, 'extractService.ts'), 'utf8')]) {
+      expect(code).not.toMatch(/tmpdir\(\)/)
+      expect(code).not.toMatch(/prism-arcdir-/)
+    }
     // extractSeven and the zip unpack are handed the member folder's slot.
     expect(src).toMatch(/extractSeven\(exe, p, entry, pw, dir\)/)
   })

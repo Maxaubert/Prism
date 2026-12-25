@@ -20,18 +20,15 @@ export interface PcmSource {
   getChannelData(channel: number): Float32Array
 }
 
-/** Frames of envelope per slice before the async analysis lets the UI breathe. */
-const SLICE_FRAMES = 1500
-
 interface Envelopes {
   loud: Float32Array
   sub: Float32Array
   hop: number
   frames: number
   fps: number
-  /** Fills frames [f0, f1): mixes to mono, low-passes and takes the RMS in ONE pass over
+  /** Fills every frame: mixes to mono, low-passes and takes the RMS in ONE pass over
    *  the samples, so no whole-track mono or low-pass array is ever held (audit #61). */
-  fill(f0: number, f1: number): void
+  fill(): void
 }
 
 function envelopes(buffer: PcmSource): Envelopes {
@@ -49,8 +46,8 @@ function envelopes(buffer: PcmSource): Envelopes {
   const a = 1 - Math.exp((-2 * Math.PI * 120) / sr)
   let y1 = 0
   let y2 = 0
-  const fill = (f0: number, f1: number): void => {
-    for (let f = f0; f < f1; f++) {
+  const fill = (): void => {
+    for (let f = 0; f < frames; f++) {
       const s = f * hop
       let sl = 0
       let ss = 0
@@ -74,25 +71,7 @@ function envelopes(buffer: PcmSource): Envelopes {
 export function analyzeDrops(buffer: PcmSource, target = 12): number[] {
   if (buffer.length === 0) return []
   const env = envelopes(buffer)
-  env.fill(0, env.frames)
-  return pickDrops(env, target)
-}
-
-/** The same answer, computed in slices with a pause between them, so a long track does
- *  not freeze the window (audit #61). `signal` stops it early with no drops. */
-export async function analyzeDropsAsync(
-  buffer: PcmSource,
-  target = 12,
-  signal?: AbortSignal,
-  pause: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve, 0))
-): Promise<number[]> {
-  if (buffer.length === 0) return []
-  const env = envelopes(buffer)
-  for (let f = 0; f < env.frames; f += SLICE_FRAMES) {
-    if (signal?.aborted) return []
-    env.fill(f, Math.min(env.frames, f + SLICE_FRAMES))
-    await pause()
-  }
+  env.fill()
   return pickDrops(env, target)
 }
 

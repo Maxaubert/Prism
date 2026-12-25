@@ -31,7 +31,7 @@ describe('dialogs', () => {
   it('has one scrim, a layer to name, a press that keeps the focus and a locked window that takes no menu or drop (#513)', () => {
     const src = readFileSync(join(__dirname, 'Modal.tsx'), 'utf8')
     expect(SCRIM).toContain('--p-scrim')
-    expect(src).toContain('scrim = SCRIM')
+    expect(src).toContain('p-6 ${SCRIM}`')
     expect(src).toContain('layer = LAYER.modal')
     expect(src).toMatch(/e\.preventDefault\(\)\s+if \(!live\.current\.locked\)/)
     expect(src).toContain('onContextMenu={locked')

@@ -1,9 +1,10 @@
 import { ICON_PX, type IconRefusal } from '@shared/folderIconFiles'
+import { decodePicture, type Decoded } from './decodePicture'
 
 /**
  * A PICTURE FROM A FILE BECOMES A 64 PX PNG (folder icons, 2026-10-31). Main
  * hands over the picked file's bytes; here they are decoded (a bitmap for the
- * raster kinds and ICO, an `<img>` on a blob URL for SVG, where no script
+ * raster kinds and ICO, an `<img>` for SVG, where no script
  * runs), drawn centred into a 64 x 64 square with their aspect kept and a
  * transparent margin, and encoded as PNG for main to keep. A GIF gives its
  * first frame. A decode is full size, so main has already refused a picture
@@ -36,14 +37,6 @@ export function fitIcon(
   return { x: Math.floor((box - w) / 2), y: Math.floor((box - h) / 2), w, h }
 }
 
-/** A decoded picture: something a canvas can draw, and its own size. */
-export interface Decoded {
-  source: CanvasImageSource
-  width: number
-  height: number
-  close?: () => void
-}
-
 /** The browser's halves, swapped out by the tests. */
 export interface IconCodec {
   decode: (bytes: Uint8Array, type: string) => Promise<Decoded>
@@ -51,31 +44,8 @@ export interface IconCodec {
   encode: (box: number, draw: (ctx: CanvasRenderingContext2D) => void) => Promise<Uint8Array>
 }
 
-async function viaImg(blob: Blob): Promise<Decoded> {
-  const url = URL.createObjectURL(blob)
-  const img = new Image()
-  img.src = url
-  try {
-    await img.decode()
-  } catch (e) {
-    URL.revokeObjectURL(url)
-    throw e
-  }
-  return { source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) }
-}
-
 export const browserCodec: IconCodec = {
-  async decode(bytes, type) {
-    const blob = new Blob([bytes as BlobPart], { type })
-    if (type === 'image/svg+xml') return viaImg(blob)
-    try {
-      const bmp = await createImageBitmap(blob)
-      return { source: bmp, width: bmp.width, height: bmp.height, close: () => bmp.close() }
-    } catch {
-      // Not every decoder sits behind createImageBitmap; an <img> tries them all.
-      return viaImg(blob)
-    }
-  },
+  decode: (bytes, type) => decodePicture(new Blob([bytes as BlobPart], { type })),
   async encode(box, draw) {
     const canvas = document.createElement('canvas')
     canvas.width = box

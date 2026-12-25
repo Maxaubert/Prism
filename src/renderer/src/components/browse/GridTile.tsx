@@ -101,8 +101,9 @@ export function GridTile({
           style={{ left: TILE_PAD, top: TILE_PAD + rect.w - 2 * TILE_PAD - 4, width: rect.w - 2 * TILE_PAD }}
         />
       )}
-      <span className="browse-tile-name">
-        <span {...hiddenTitle(name)}>{bar ? bar.caption : name}</span>
+      {/* On the clamped box: an inline span has no size of its own to ask. */}
+      <span className="browse-tile-name" {...hiddenTitle(name, true)}>
+        <span>{bar ? bar.caption : name}</span>
       </span>
     </button>
   )

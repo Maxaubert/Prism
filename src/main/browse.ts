@@ -121,6 +121,23 @@ function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
   })
 }
 
+interface PlaceInfo {
+  isDirectory(): boolean
+}
+
+/** The looks still out, one per place. Places asks again on focus and after
+ *  every file operation, and a stat that hangs holds one of the few threads
+ *  every file call in main shares: a drive that does not answer holds one,
+ *  however often it is asked for. */
+const looking = new Map<string, Promise<PlaceInfo>>()
+export function lookOnce(path: string, look: (p: string) => Promise<PlaceInfo> = (p) => stat(p)): Promise<PlaceInfo> {
+  const out = looking.get(path)
+  if (out) return out
+  const run = look(path).finally(() => looking.delete(path))
+  looking.set(path, run)
+  return run
+}
+
 /**
  * The Places list. Each place is probed with its own time limit, and Home is
  * given without one (2026-10-16): all 26 drive letters were stat'ed with no
@@ -129,7 +146,7 @@ function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
  */
 export async function browseLocations(
   getPath: (key: CommonPath) => string,
-  probe: (path: string) => Promise<{ isDirectory(): boolean }> = (p) => stat(p),
+  probe: (path: string) => Promise<PlaceInfo> = (p) => lookOnce(p),
   ms = PLACE_STAT_MS
 ): Promise<BrowseShortcut[]> {
   const common: Array<[CommonPath, string]> = [

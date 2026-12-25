@@ -3,7 +3,8 @@ import { ROUTE, routePath, type PhoneDrive, type PlacesAnswer } from '@shared/ph
 import { freeLine, nearlyFull, usedFraction, usedWidth } from '../lib/driveUsage'
 import { PlaceIcon, type PlaceIconName } from '../components/icons/PlaceIcon'
 import { EntryIcon } from '../components/icons/EntryIcon'
-import { getJson } from './api'
+import { failText, getJson } from './api'
+import { Failed } from './Failed'
 import { ROW_CLASS } from './rows'
 
 /**
@@ -36,7 +37,7 @@ export function Places({
           setPlaces(p)
           setError(null)
         },
-        (e: unknown) => setError(e instanceof Error ? e.message : String(e))
+        (e: unknown) => setError(failText(e))
       ),
     [asPage]
   )
@@ -46,11 +47,7 @@ export function Places({
 
   return (
     <div className="flex flex-col pb-[env(safe-area-inset-bottom)]" data-phone-places>
-      {error && (
-        <p className="px-4 py-3 text-red-400" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <Failed text={error} onRetry={() => void load()} />}
       {places && (
         <>
           <Heading>Quick access</Heading>

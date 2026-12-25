@@ -24,9 +24,27 @@ export interface AudioFrame {
   drop: number
   /** Milliseconds since start. */
   t: number
+  /** Time since the last frame, in 60 Hz frames: 1 at 60 Hz, 0.25 at 240 Hz. */
+  step: number
   playing: boolean
   sampleRate: number
 }
+
+// THE LOOK DOES NOT DEPEND ON THE SCREEN'S REFRESH RATE. Every smoothing and
+// decay constant here was tuned per frame at 60 Hz, so each is scaled by the
+// frame's `step`: a decay with `fade`, a glide with `approach`, a straight
+// fall or an age by multiplying.
+
+const FRAME_MS = 1000 / 60
+/** A stall counts as at most this many frames, so nothing jumps after one. */
+const MAX_STEP = 6
+
+/** The `step` for a frame `elapsed` ms after the last one drawn. */
+export const frameStep = (elapsed: number): number => clamp(elapsed / FRAME_MS, 0, MAX_STEP)
+/** A per-frame decay factor over `step` frames. */
+export const fade = (keep: number, step: number): number => Math.pow(keep, step)
+/** A per-frame glide towards a target over `step` frames. */
+export const approach = (rate: number, step: number): number => 1 - Math.pow(1 - rate, step)
 
 export interface VizOpts {
   accent: string
@@ -40,11 +58,8 @@ export interface VizOpts {
    *  time; `move` scrolls the palette across the visual over time. */
   cycle?: boolean
   move?: boolean
-  /** Which drop-burst variant the Halo ring fires on a drop (1-10). */
+  /** Which drop-burst variant the Halo ring fires on a drop (1-11). */
   dropStyle?: number
-  /** A monotonically increasing nonce; when it changes, the ring fires one
-   *  full-power preview burst of the current variant (for click-to-preview). */
-  previewBurst?: number
 }
 
 /** A colour theme, applied on top of any style. The style provides the shape;
@@ -86,21 +101,35 @@ export interface VizStyle {
 }
 
 const BINS = 1024 // analyser.frequencyBinCount at fftSize 2048
-const NYQUIST = 22050
 
 /** Log-spaced bin ranges. Music energy bunches at the bottom, so linear bins
  *  leave the top of the spectrum permanently dead. */
-export function bandRanges(count: number, fMin = 30, fMax = 12000): Array<[number, number]> {
+export function bandRanges(count: number, fMin = 30, fMax = 12000, sampleRate = 44100): Array<[number, number]> {
+  const nyquist = sampleRate / 2
   const out: Array<[number, number]> = []
   for (let i = 0; i < count; i++) {
     const f0 = fMin * Math.pow(fMax / fMin, i / count)
     const f1 = fMin * Math.pow(fMax / fMin, (i + 1) / count)
-    const b0 = Math.floor((f0 / NYQUIST) * BINS)
-    let b1 = Math.ceil((f1 / NYQUIST) * BINS)
+    const b0 = Math.floor((f0 / nyquist) * BINS)
+    let b1 = Math.ceil((f1 / nyquist) * BINS)
     if (b1 <= b0) b1 = b0 + 1
     out.push([Math.min(b0, BINS - 1), Math.min(b1, BINS)])
   }
   return out
+}
+
+/** `bandRanges` for whatever rate the output device runs at (48 or 192 kHz as
+ *  often as 44.1): worked out on the first frame, and again only if it changes. */
+export function bandRangesFor(count: number, fMax = 12000): (sampleRate: number) => Array<[number, number]> {
+  let at = 0
+  let ranges: Array<[number, number]> = []
+  return (sampleRate) => {
+    if (sampleRate !== at) {
+      at = sampleRate
+      ranges = bandRanges(count, 30, fMax, sampleRate)
+    }
+    return ranges
+  }
 }
 
 /** Average+peak blend for one band: average alone reads mushy, peak alone jitters. */
@@ -127,8 +156,8 @@ export function shape(v: number, i: number, n: number, o: VizOpts): number {
 /** Per-band adaptive gain: each band is scaled against its own slowly decaying
  *  peak. Treble sits roughly ten times under bass, so absolute scaling leaves
  *  the high bands flat. The gate keeps real silence quiet. */
-export function adaptive(peaks: Float32Array, i: number, v: number, o: VizOpts): number {
-  peaks[i] = Math.max(v, peaks[i] * 0.993)
+export function adaptive(peaks: Float32Array, i: number, v: number, o: VizOpts, step: number): number {
+  peaks[i] = Math.max(v, peaks[i] * fade(0.993, step))
   const rel = v / Math.max(peaks[i], 0.045)
   const gate = clamp(v * 7, 0, 1)
   return clamp(rel * gate, 0, 1.05) * o.sensitivity * 0.82
@@ -258,7 +287,7 @@ export function makeBands(
   n: number,
   fMax = 12000
 ): { values: Float32Array; update: (d: AudioFrame, o: VizOpts, rate?: number) => void } {
-  const ranges = bandRanges(n, 30, fMax)
+  const rangesAt = bandRangesFor(n, fMax)
   const values = new Float32Array(n)
   const peaks = new Float32Array(n).fill(0.09)
   return {
@@ -270,13 +299,15 @@ export function makeBands(
       // (far less normalisation than the ring) stops the very top bands vanishing.
       // Temporal smoothing (rate) still glides everything; loudness collapses it.
       const dyn = clamp(d.level / 0.09, 0, 1)
+      const ranges = rangesAt(d.sampleRate)
+      const react = approach(rate, d.step)
       for (let i = 0; i < n; i++) {
         const frac = i / n
         const raw = bandValue(d.freq, ranges[i])
         const abs = Math.pow(raw, 1.55) * (1 + frac * 1.3) * o.sensitivity * 1.18
-        const norm = adaptive(peaks, i, raw, o)
+        const norm = adaptive(peaks, i, raw, o, d.step)
         const target = clamp(abs * 0.85 + norm * 0.15, 0, 1.35) * dyn
-        values[i] += (target - values[i]) * rate
+        values[i] += (target - values[i]) * react
       }
     }
   }

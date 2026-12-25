@@ -78,7 +78,7 @@ describe('the conversion command', () => {
     const a = convertArgs('in.flv', 'out.mp4', plan({ copyVideo: true, copyAudio: true })).join(' ')
     expect(a).toContain('-c:v copy')
     expect(a).toContain('-c:a copy')
-    expect(a).not.toContain('libopenh264')
+    expect(a).not.toContain('-c:v libopenh264')
   })
 
   it('encodes with the LGPL encoder, since there is no x264 here', () => {

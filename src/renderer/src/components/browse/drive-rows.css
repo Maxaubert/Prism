@@ -75,8 +75,23 @@
 .browse-place.browse-drive :is(.browse-drive-free, .browse-drive-pct, .browse-drive-nums) {
   font-weight: 400;
 }
+/* A narrow sidebar cuts the label, never the letter: two drives called
+   "Local Disk" are told apart by it alone. */
 .browse-place.browse-drive .browse-drive-name {
+  display: flex;
   min-width: 0;
+}
+.browse-place.browse-drive .browse-drive-label {
+  min-width: 0;
+}
+.browse-place.browse-drive .browse-drive-letter {
+  flex: none;
+  white-space: pre;
+}
+/* And the free line takes a second line before it loses the total. */
+.browse-place:is(.browse-drive-tiles, .browse-drive-ring) .browse-drive-free {
+  white-space: normal;
+  text-wrap: balance;
 }
 
 /* ---------- Tiles (A): each drive its own soft tile ---------- */

@@ -144,8 +144,14 @@ export function BrowseToolbar(props: Props): JSX.Element {
           onSubmit={(e) => {
             e.preventDefault()
             const destination = pastedPath(path)
-            if (destination) props.onNavigate(destination, true)
+            const asked = destination ? props.onNavigate(destination, true) : undefined
             setEditing(false)
+            // A path that did not open comes back into the field to be put
+            // right, unless the keyboard is typing somewhere else by now.
+            void Promise.resolve(asked).then((moved) => {
+              if (moved === false && !document.activeElement?.matches('input, textarea, [contenteditable="true"]'))
+                setEditing(true)
+            })
           }}
         >
           <input

@@ -79,9 +79,9 @@ const KIND_ICON: Record<FileKind, keyof typeof ICON_PATHS> = {
 function langFor(kind: FileKind, name?: string, ext?: string): keyof typeof LANG_PATHS | null {
   if (kind !== 'text' || !name) return null
   const e = (ext ?? '').replace(/^\./, '').toLowerCase()
-  if (e && e in LANG_BY_EXT) return LANG_BY_EXT[e]
+  if (e && Object.hasOwn(LANG_BY_EXT, e)) return LANG_BY_EXT[e]
   const n = name.toLowerCase()
-  return n in LANG_BY_NAME ? LANG_BY_NAME[n] : null
+  return Object.hasOwn(LANG_BY_NAME, n) ? LANG_BY_NAME[n] : null
 }
 
 /**
@@ -103,7 +103,9 @@ function identityFor(
 ): IconIdentity {
   if (lang) return lang
   const e = (ext ?? '').replace(/^\./, '').toLowerCase()
-  return IDENT_BY_EXT[e] ?? key
+  // Own keys only: `.constructor` is a legal extension, and a plain lookup
+  // answers it with what every object inherits.
+  return Object.hasOwn(IDENT_BY_EXT, e) ? IDENT_BY_EXT[e] : key
 }
 
 /**

@@ -8,7 +8,7 @@ import {
   type Dispatch,
   type SetStateAction
 } from 'react'
-import type { BrowseDirectory, BrowseLocation, BrowseShortcut } from '@shared/browse'
+import type { BrowseDirectory, BrowseLocation } from '@shared/browse'
 import type { ViewerFile } from '@shared/types'
 import {
   navigateBrowse,
@@ -35,6 +35,8 @@ import { wayOutPreview } from '../lib/wayOutPreview'
 import { useBrowseSearch } from './useBrowseSearch'
 import { createDirectoryRequests, directoryKey, readGeneration, visitedDirectories } from '../lib/visitedDirectories'
 import { usePendingHint, type ListPending } from './usePendingHint'
+import { usePlaceLocations } from './usePlaceLocations'
+import { fileFailedText, folderFailedText, sayFileFailed, sayFolderFailed } from '../lib/openFailed'
 import { crumb } from 'prism-term-core/renderer/lib/diag'
 import type { DirListing } from '@shared/types'
 import { pageDocuments } from '../lib/pageDocuments'
@@ -177,7 +179,7 @@ export function useFolderBrowsing(
   const tried = useRef(new Map<string, string>())
   const asking = useRef<ArchiveAsk | null>(null)
   /** The latest `navigate`, for a password's retry. */
-  const navigateRef = useRef<(target: string, tabId?: string) => Promise<void>>(async () => {})
+  const navigateRef = useRef<(target: string, tabId?: string) => Promise<false | void>>(async () => {})
   /** The latest `openFile`, for a typed path that names a file. */
   const openFileRef = useRef<(file: ViewerFile | string) => Promise<boolean | undefined>>(async () => undefined)
   /** A place inside an archive wants its password: main remembers the answer
@@ -201,7 +203,7 @@ export function useFolderBrowsing(
       void window.prism.archiveRememberPassword(container, password).then(() => retry())
     })
   }, [])
-  const [locations, setLocations] = useState<BrowseShortcut[]>([])
+  const locations = usePlaceLocations(refreshKey)
   const [revision, setRevision] = useState(0)
   /** Why the location effect's next read happens (#322); taken by that read. */
   const readReason = useRef<OpenReason | null>(null)
@@ -327,7 +329,6 @@ export function useFolderBrowsing(
     }
   }, [id, viewerFolder, folder])
   useEffect(() => {
-    void window.prism.browseLocations().then(setLocations)
     void window.prism.weekStart().then(setWeekStart).catch(() => {})
   }, [])
   // Sizes and dates of a names-first answer (#271), laid over the rows in
@@ -488,8 +489,15 @@ export function useFolderBrowsing(
       releaseSettled(path)
   }, [settling, readApplied, path, settleKey])
 
+  /** The list shows this tab's folder now. A place that then fails to open
+   *  (a mistyped address, a dead pin, a file that has gone) leaves it as it is
+   *  and is said over it: an error in its place reads as if the folder on
+   *  screen had broken. */
+  const rowsHeld = useRef(false)
+  /** Answers false when the place did not open and the tab stayed where it
+   *  was, so the address field can take the typed path back. */
   const navigate = useCallback(
-    async (requested: string, tabId = id, typed = false) => {
+    async (requested: string, tabId = id, typed = false): Promise<false | void> => {
       if (!tabId) return
       const target = pastedPath(requested)
       pauseTab(tabId)
@@ -570,6 +578,11 @@ export function useFolderBrowsing(
           }
         }
         if (visibleId.current === tabId) {
+          if (!refused && !cached) {
+            if (rowsHeld.current) sayFolderFailed(target)
+            else setError({ tabId, message: folderFailedText(target) })
+            return false
+          }
           if (cached) setResult(null)
           setError({
             tabId,
@@ -608,7 +621,17 @@ export function useFolderBrowsing(
           const { history, cursor } = active.browse
           const next = Math.max(0, Math.min(history.length - 1, cursor + Math.trunc(delta)))
           const target = history[next]?.path
-          if (next !== cursor) readReason.current = next < cursor ? 'back' : 'forward'
+          // A search and its folder are two entries on one path: the rows are
+          // already here and no read runs for the step, so neither an older
+          // copy nor a wait may take their place. With no rows, one is asked.
+          const here = folder && !!target && !!path && directoryKey(target) === directoryKey(path)
+          if (next !== cursor && !(here && rowsHeld.current))
+            readReason.current = next < cursor ? 'back' : 'forward'
+          if (here) {
+            if (!rowsHeld.current) setRevision((v) => v + 1)
+            setState((s) => ({ ...s, tabs: travelBrowse(s.tabs, id, delta) }))
+            return
+          }
           const cached = visitedDirectories.get(target) ?? (target ? rememberCached(target) : null)
           if (cached) setResult({ ...cached, tabId: id })
           // Not held anywhere: the folder on screen stays, as a navigation's
@@ -618,7 +641,7 @@ export function useFolderBrowsing(
         setState((s) => ({ ...s, tabs: travelBrowse(s.tabs, id, delta) }))
       }
     },
-    [active, id, setState]
+    [active, folder, id, path, setState]
   )
   const patch = useCallback(
     (patch: Partial<Omit<BrowseLocation, 'path'>>) => {
@@ -729,11 +752,10 @@ export function useFolderBrowsing(
           : null
       if (serial.current.get(id) !== request) return
       if (!payload) {
-        if (visibleId.current === id)
-          setError({
-            tabId: id,
-            message: 'This file cannot be opened. It may have moved or been deleted.'
-          })
+        if (visibleId.current === id) {
+          if (rowsHeld.current) sayFileFailed(filePath)
+          else setError({ tabId: id, message: fileFailedText(filePath) })
+        }
         return false
       }
       setState((s) => ({
@@ -823,6 +845,9 @@ export function useFolderBrowsing(
   const directoryListing = ownAnswer
     ? result!.listing
     : (visitedDirectories.get(path)?.listing ?? (error ? null : diskListing) ?? held)
+  useLayoutEffect(() => {
+    rowsHeld.current = folder && !!directoryListing
+  }, [folder, directoryListing])
   const waiting = !!waitingPath || (folder && !directoryListing && !error)
   const pending: ListPending = usePendingHint(waiting ? `${id}\0${waitingPath ?? path}` : null)
   const listing = useFrozen(heldNow, `${id}\0${path}`, search.result?.listing ?? directoryListing)

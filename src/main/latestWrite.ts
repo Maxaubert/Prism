@@ -2,6 +2,14 @@ import { randomUUID } from 'crypto'
 import { renameSync, rmSync, writeFileSync } from 'fs'
 import { rename, rm, writeFile } from 'fs/promises'
 
+/** Windows refuses the swap while anything has the old file open: another
+ *  window's read, a scanner. It lets go within a moment. Given up at once, a
+ *  changed setting never reached the disk and the next read there put the old
+ *  value back (2026-12-24). */
+const HELD = new Set(['EPERM', 'EACCES', 'EBUSY'])
+const SWAP_RETRIES = 20
+const SWAP_WAIT_MS = 50
+
 /**
  * One file written whole or not at all: the text goes to a tmp file beside it
  * (or at `tmp`) that a rename swaps in, so a crash mid-write leaves the old
@@ -10,7 +18,8 @@ import { rename, rm, writeFile } from 'fs/promises'
  *
  * `keep` is asked after the write, before the rename: a caller whose write went
  * stale meanwhile (a Clear, a quit flush, a newer value) answers false and the
- * tmp file is dropped instead. The tmp file never outlives the call. Resolves
+ * tmp file is dropped instead. A swap refused because the file is open is tried
+ * again for a second, and `keep` is asked before each try. The tmp file never outlives the call. Resolves
  * true when the file was swapped in; a failure throws, for the caller to judge.
  */
 export async function writeAtomic(
@@ -21,9 +30,16 @@ export async function writeAtomic(
   const tmp = opts.tmp ?? `${target}.${randomUUID()}.tmp`
   try {
     await writeFile(tmp, text, 'utf8')
-    if (opts.keep && !opts.keep()) return false
-    await rename(tmp, target)
-    return true
+    for (let tries = 0; ; tries += 1) {
+      if (opts.keep && !opts.keep()) return false
+      try {
+        await rename(tmp, target)
+        return true
+      } catch (e) {
+        if (tries >= SWAP_RETRIES || !HELD.has((e as NodeJS.ErrnoException).code ?? '')) throw e
+        await new Promise((done) => setTimeout(done, SWAP_WAIT_MS))
+      }
+    }
   } finally {
     await rm(tmp, { force: true }).catch(() => {})
   }

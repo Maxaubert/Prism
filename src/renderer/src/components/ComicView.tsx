@@ -42,7 +42,7 @@ export function ComicView({
 }: {
   path: string
   name: string
-  onToggleFullscreen: () => void
+  onToggleFullscreen?: () => void
   fullscreen?: boolean
 }): JSX.Element {
   // Its own window as well as the Explorer's (the preview window, `lib/ownWindow.ts`).
