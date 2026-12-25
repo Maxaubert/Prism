@@ -2,7 +2,7 @@
 // can you do your e2e or testing headless. the current way is constantly
 // stealing focus and distracting whatever im currently doing").
 //
-// Parking the window offscreen and making it unfocusable (run.mjs `park()`,
+// Parking the window offscreen and making it unfocusable (harness.mjs `park()`,
 // `--e2e`) was not enough: the suite also starts helpers and windows of its
 // own, and any of them can come to the front. So the whole run moves to a
 // second desktop in the same window station (CreateDesktop, HiddenDesktop.cs):

@@ -103,14 +103,14 @@ changing a feature: each entry records what the owner decided, why, and what hol
   401. Held by `src/renderer/src/phone/api.test.ts`.
 - **The phone's crumb row shows the folder you are in** (audit #38): it scrolls to the end of the trail on
   every folder and when its width changes. Held by `browse.test.ts` (`scrollCrumbsToEnd`) and the phone
-  scenario in `tools/e2e/run.mjs` (the current crumb is inside the row; not run here).
+  scenario in `tools/e2e/scenarios/phone.mjs` (the current crumb is inside the row; not run here).
 - **A phone search answer belongs to its folder** (audit #48): an answer for a query in folder A is never
   drawn as the answer, or narrowed into the preview, in folder B. Held by `browse.test.ts` (`answerFor`).
 - **The phone page keeps clear of a landscape notch** (audit #52): the page root, the drawer and the player's
   fixed menu pad the left and right with `env(safe-area-inset-*)`. Held by `phone/safeArea.test.ts`.
 - **A long archive name or crumb no longer runs off a phone screen** (audit #90): the name is capped by its
   column and the crumbs shrink and truncate. Held by `components/archiveNarrow.test.ts` and the phone archive
-  scenario in `tools/e2e/run.mjs` (page not wider than the screen; not run here).
+  scenario in `tools/e2e/scenarios/phone.mjs` (page not wider than the screen; not run here).
 - **Dynamic tabs keep a 64px floor** (audit #18): the strip scrolls instead of tabs overlapping and a click on one
   tab's X landing on its neighbour. Held by `lib/tabs/tabWidthPrefs.test.ts` (`tabWidthClass`).
 - **The find bar fits a narrow pane** (audit #84): capped at the pane's width less 24px, the field shrinks. Held by
@@ -473,7 +473,7 @@ Same PR (#534 #20, #21): `SECURITY.md` and private vulnerability reporting, `.gi
   inside" and "Delete N files" counts (a folder's Delete now says "Delete from archive" and removes the files
   inside). **What it gained:** Extract here and Extract to… on several marked rows.
 - Held by menus/archiveMenus.test.ts (the words) and menus/viewers/archivePanel.test.ts (the panel is the
-  table's rows, in its order); e2e `tools/e2e/run.mjs` compares the Explorer's menus against the same words.
+  table's rows, in its order); e2e `tools/e2e/scenarios/archives.mjs` compares the Explorer's menus against the same words.
 ## Shared dialog: one name clash question (owner, 2026-11-19, #515)
 
 - **One ClashDialog** asks every "that name is taken": a move, a paste, a Restore from the bin, a rename and

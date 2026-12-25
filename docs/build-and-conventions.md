@@ -78,8 +78,13 @@ The one scenario that calls the REAL clipboard is `realClipboard` (2026-12-23): 
 modules on a window station of their own (`tools/e2e/PrivateStation.cs`), which has its own clipboard.
 
 **THE E2E STAYS HEADLESS** (owner, 2026-10-03, after a windowed suite flashed the screen and
-was deleted): whatever is added to the e2e is added to `tools/e2e/run.mjs` and keeps its nature,
-parked offscreen and never taking the focus.
+was deleted): whatever is added to the e2e keeps its nature, parked offscreen and never taking the focus.
+
+**WHERE E2E CODE GOES** (audit #55, 2026-12-24): a scenario in `tools/e2e/scenarios/<area>.mjs`, exported,
+plus its `await run(...)` line in `tools/e2e/run.mjs`, which holds the order, the filter and the summary.
+A helper that more than one area uses goes in `tools/e2e/harness.mjs`, next to the shared state; another
+module changes that state through `setExtraEnv`, `setExtraArgs` and `addFailure`. An area file never
+imports another. `tools/lib/e2eSize.test.mjs` holds the sizes and that every scenario is run.
 
 **AND ON ITS OWN DESKTOP** (owner, 2026-10-28: "going forward can you do your e2e or testing
 headless. the current way is constantly stealing focus and distracting whatever im currently
@@ -92,7 +97,7 @@ The run's output goes to `.e2e/hidden-run.log`, which the wrapper follows to the
 exit code is the run's. Under `CI`, or with `PRISM_E2E_DESKTOP=same`, it runs directly.
 
 `npm run dev` / `npm test` for the inner loop; `npm run e2e` drives the built app through
-Playwright and runs OFFSCREEN (`tools/e2e/run.mjs` `park()`: opacity 0, position -4000,-4000,
+Playwright and runs OFFSCREEN (`tools/e2e/harness.mjs` `park()`: opacity 0, position -4000,-4000,
 off the taskbar) so it never covers what you are doing. Electron has no headless mode, and a
 truly hidden window stops answering clicks and screenshots, so parking it is the way.
 It also never takes the FOREGROUND (2026-08-28): the suite passes `--e2e`, and main then
