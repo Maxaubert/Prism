@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from 'os'
 import { join, relative, resolve, sep } from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { INPUT_FORMATS, OTHER_SOURCES, inputArgs, probeArgs } from './ffmpegInput'
+import { DECODERS, INPUT_FORMATS, OTHER_SOURCES, REFUSED_DECODERS, inputArgs, probeArgs } from './ffmpegInput'
 
 /**
  * Every file reaches ffmpeg and ffprobe through `ffmpegInput.ts`, which names
@@ -30,7 +30,19 @@ describe('the input arguments', () => {
     const a = inputArgs('C:\\f\\a, b.mkv')
     expect(a.slice(-2)).toEqual(['-i', 'C:\\f\\a, b.mkv'])
     expect(a[0]).toBe('-format_whitelist')
-    expect(probeArgs('C:\\f\\a.mkv')).toEqual([a[0], a[1], 'C:\\f\\a.mkv'])
+    expect(probeArgs('C:\\f\\a.mkv')).toEqual([...a.slice(0, -2), 'C:\\f\\a.mkv'])
+  })
+
+  it('allow the disk and no other protocol', () => {
+    const a = inputArgs('C:\\f\\a.mkv')
+    expect(a[a.indexOf('-protocol_whitelist') + 1]).toBe('file')
+  })
+
+  it('allow no decoder that is refused, and name none twice', () => {
+    const a = inputArgs('C:\\f\\a.mkv')
+    expect(a[a.indexOf('-codec_whitelist') + 1].split(',')).toEqual(DECODERS)
+    expect(new Set(DECODERS).size).toBe(DECODERS.length)
+    expect(DECODERS.filter((d) => REFUSED_DECODERS.includes(d))).toEqual([])
   })
 
   it('name no format twice, and none that is made of several files', () => {
@@ -50,6 +62,19 @@ describe('the input arguments', () => {
       if (/'-show_(entries|streams|format)'/.test(text) && !text.includes('...probeArgs(')) offenders.push(rel)
     }
     expect(offenders).toEqual([])
+  })
+
+  it('go through ffmpegRun.ts wherever a picture may be read, so a JPEG opens as one', () => {
+    // These read films, sound and subtitles only.
+    const NO_PICTURES = ['peaks.ts', 'phone/hls.ts', 'subtitles.ts', 'videoConvert.ts']
+    const without: string[] = []
+    for (const file of sources(__dirname)) {
+      const text = readFileSync(file, 'utf8')
+      if (!/from '(\.\.?\/)+ffmpegInput'/.test(text)) continue
+      const past = /import \{[^}]*\bexecFile\b[^}]*\} from '(\.\.?\/)+spawnWorker'/.test(text)
+      if (past || !/from '(\.\.?\/)+ffmpegRun'/.test(text)) without.push(relative(__dirname, file).split(sep).join('/'))
+    }
+    expect(without.sort()).toEqual(NO_PICTURES)
   })
 })
 
@@ -81,6 +106,16 @@ describe.skipIf(!HAS)('the formats, with the bundled ffmpeg', () => {
     expect(built.filter((n) => !known.has(n))).toEqual([])
     const has = new Set(built)
     expect(INPUT_FORMATS.filter((n) => !has.has(n))).toEqual([])
+  })
+
+  it('account for every decoder this build has, so an update cannot drop one unseen', () => {
+    const built = execFileSync(FFMPEG, ['-hide_banner', '-decoders'], { windowsHide: true })
+      .toString()
+      .split(/\r?\n/)
+      .map((l) => /^ [VAS][F.][S.][X.][B.][D.] (\S+)/.exec(l)?.[1])
+      .filter((n): n is string => !!n && n !== '=')
+    expect(built.length).toBeGreaterThan(400)
+    expect([...built].sort()).toEqual([...DECODERS, ...REFUSED_DECODERS].sort())
   })
 
   it('open real files of the kinds Prism views, as the same format as before', () => {
@@ -123,4 +158,65 @@ describe.skipIf(!HAS)('the formats, with the bundled ffmpeg', () => {
     expect(() => formatOf(probeArgs(list))).toThrow()
     expect(() => ff(...inputArgs(list), '-frames:v', '1', '-f', 'null', '-')).toThrow()
   })
+
+  it('never run a VapourSynth script, nor open one as anything else', () => {
+    const script = join(dir, 'film.vpy')
+    writeFileSync(script, 'import vapoursynth as vs\nvs.core.std.BlankClip().set_output()\n')
+    expect(() => formatOf(probeArgs(script))).toThrow()
+    // Even when the format is named, the list refuses it before it is read.
+    expect(() => ff('-f', 'vapoursynth', ...inputArgs(script), '-frames:v', '1', '-f', 'null', '-')).toThrow(
+      /Format not on whitelist/
+    )
+  })
+
+  it('never reach the SVG decoder, by content or by name', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48" fill="red"/></svg>'
+    // A comment longer than what ffmpeg looks at first: only the name says SVG.
+    const hidden = `<!-- ${'x'.repeat(9000)} -->${svg}`
+    const all: [string, string][] = [
+      ['plain.svg', svg],
+      ['a{b}.svg', svg],
+      ['hidden.svg', hidden],
+      ['HIDDEN2.SVG', hidden],
+      ['plain.png', svg],
+      ['a{b}.png', svg],
+      ['n%d.png', svg],
+      ['hidden.png', hidden]
+    ]
+    for (const [name, text] of all) {
+      const file = join(dir, name)
+      writeFileSync(file, text)
+      expect(() => ff(...inputArgs(file), '-frames:v', '1', '-f', 'null', '-'), name).toThrow()
+    }
+    // The control: without the lists this build does draw it.
+    ff('-i', join(dir, 'hidden.svg'), '-frames:v', '1', '-f', 'null', '-')
+  }, 60_000)
+
+  it('never draw an SVG cover, which an APE tag names itself, and still play the song', () => {
+    ff('-f', 'lavfi', '-i', 'sine=duration=1', '-c:a', 'wavpack', 'plain.wv')
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48" fill="red"/></svg>'
+    const u32 = (n: number): Buffer => {
+      const b = Buffer.alloc(4)
+      b.writeUInt32LE(n)
+      return b
+    }
+    // APEv2: one binary item (flag 2), then the 32 byte footer.
+    const value = Buffer.from(`cover.svg\0${svg}`, 'latin1')
+    const item = Buffer.concat([u32(value.length), u32(2), Buffer.from('Cover Art (Front)\0', 'latin1'), value])
+    const footer = Buffer.concat([Buffer.from('APETAGEX', 'latin1'), u32(2000), u32(item.length + 32), u32(1), u32(0), Buffer.alloc(8)])
+    const song = join(dir, 'song.wv')
+    writeFileSync(song, Buffer.concat([readFileSync(join(dir, 'plain.wv')), item, footer]))
+    const cover = ['-map', '0:v:0', '-frames:v', '1', '-f', 'null', '-']
+    // The control: without the lists this build draws it.
+    ff('-i', song, ...cover)
+    expect(() => ff(...inputArgs(song), ...cover)).toThrow(/librsvg\) not on whitelist/)
+    expect(() => formatOf(probeArgs(song))).toThrow(/librsvg\) not on whitelist/)
+    expect(ff(...inputArgs(song), '-map', '0:a:0', '-f', 's16le', '-').length).toBeGreaterThan(80_000)
+  }, 60_000)
+
+  it('open no address, whatever protocol the build has', () => {
+    // Refused by the list, before anything is asked of the network.
+    for (const url of ['http://127.0.0.1:9/a.mp4', 'https://127.0.0.1:9/a.mp4', 'libcurl:http://127.0.0.1:9/a.mp4', 'tcp://127.0.0.1:9', 'concat:a.mp4', 'data:text/plain,x'])
+      expect(() => ff(...inputArgs(url), '-f', 'null', '-'), url).toThrow(/not on whitelist 'file'/)
+  }, 60_000)
 })

@@ -15,6 +15,11 @@ the reasons behind them (what broke, what was measured).
   language list agree on one.
 - **After a re-pin of ffmpeg or FluidSynth**, update the list in `tools/gather-licences.mjs` and run it: it
   gathers the licence texts of the libraries built into them into `build/licences/`, which ships.
+- **A re-pin of ffmpeg must stay free of GPL-only code** (2026-12-24). Read BtbN's `scripts.d` at the new tag
+  as text: every library enabled for `win64 lgpl-shared`, what it pulls in, and its licence. Then look for GPL
+  names in the DLLs (`fftw`); `x264` and `rubberband` may show only as `--disable-` in the build's own
+  configure line. A library with two licences is fine under the other one. A new demuxer or decoder is placed
+  in `src/main/ffmpegInput.ts` by hand.
 
 **The root wall covers `fsmedia://` too** (2026-08-28): media is served only from a root, from
 an archive member main extracted on request, or from something main made itself (a converted

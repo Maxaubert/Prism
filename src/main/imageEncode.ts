@@ -2,7 +2,7 @@ import { stat } from './userFs'
 import { extOf } from '@shared/path'
 import type { CopyFormat } from '@shared/imageCopy'
 import { inputArgs, probeArgs } from './ffmpegInput'
-import { execFile } from './spawnWorker'
+import { execFile } from './ffmpegRun'
 
 /**
  * A PICTURE SAVED AS ANOTHER FORMAT, BY THE BUNDLED FFMPEG (#474; owner,

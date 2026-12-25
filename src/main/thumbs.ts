@@ -31,7 +31,7 @@
  * second tone-mapped pass for an HDR film, a 15 s timeout, failures
  * remembered in memory, the HEIC and camera-raw routes, and a cancel.
  */
-import { execFile } from './spawnWorker'
+import { execFile } from './ffmpegRun'
 import { createHash } from 'crypto'
 import * as fsp from './userFs'
 import { extname, join } from 'path'

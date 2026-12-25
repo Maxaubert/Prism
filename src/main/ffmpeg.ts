@@ -1,4 +1,4 @@
-import { execFile } from './spawnWorker'
+import { execFile } from './ffmpegRun'
 import { existsSync } from 'fs'
 import { delimiter, join } from 'path'
 import { inputArgs, probeArgs } from './ffmpegInput'
